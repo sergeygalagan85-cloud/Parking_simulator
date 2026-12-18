@@ -1,0 +1,1736 @@
+html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>parking_simulator_v32.html</title>
+<style>
+ :root { --bg:#0f141b; --panel:#171f2a; --border:#2a3749; --text:#e6edf5; --muted:#8fa1b7; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; }
+ * { box-sizing:border-box; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; }
+ html,body { margin:0; padding:0; width:100%; height:100%; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; overflow:hidden; display:flex; flex-direction:column; }
+ header { display:flex; align-items:center; justify-content:space-between; padding:5px 10px; background:var(--panel); border-bottom:1px solid var(--border); gap:6px; flex-wrap:wrap; z-index:5; position:relative; }
+ .brand { display:flex; align-items:center; gap:6px; font-weight:700; font-size:13px; }
+ .badge { font-size:10.5px; padding:2px 7px; border-radius:999px; background:rgba(56,189,248,0.15); color:var(--accent); border:1px solid rgba(56,189,248,0.35); }
+ .trophies { font-size:11px; color:#fbbf24; font-weight:700; }
+ .levels { display:flex; gap:4px; flex-wrap:wrap; }
+ button { background:#212c3c; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:4px 9px; font-size:11.5px; cursor:pointer; transition:background 0.15s, border-color 0.15s; font-family:inherit; }
+ button:hover { background:#2b3a4f; }
+ button.active { background:#183d5c; border-color:var(--accent); color:#fff; font-weight:600; }
+ button.toggle-on { background:#163b29; border-color:var(--ok); color:#bbf7d0; }
+ .stars { color:#fbbf24; font-size:10px; letter-spacing:1px; }
+ .controls-bar { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+ .zoom-box { display:flex; align-items:center; gap:5px; background:#121821; border:1px solid var(--border); border-radius:8px; padding:2px 8px; font-size:11px; color:var(--muted); }
+ .swatch { display:inline-block; width:10px; height:10px; border-radius:50%; border:1px solid rgba(255,255,255,0.4); vertical-align:middle; margin-left:4px; }
+ .settings-wrap { position:relative; }
+ .settings-menu { position:fixed; top:56px; right:10px; background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:8px; display:none; flex-direction:column; gap:6px; min-width:190px; max-width:calc(100vw - 20px); max-height:calc(100vh - 80px); overflow-y:auto; z-index:100; box-shadow:0 8px 24px rgba(0,0,0,0.5); }
+ .settings-menu.show { display:flex; }
+ .settings-menu button { text-align:left; }
+ .settings-menu .section { font-size:9px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-top:4px; }
+ .main { position:relative; flex:1; display:flex; overflow:hidden; }
+ canvas#gameCanvas { width:100%; height:100%; display:block; background:#0b0f15; touch-action:none; }
+ .hud { position:absolute; left:10px; top:10px; display:flex; flex-direction:column; gap:6px; pointer-events:none; }
+ .hud-card { background:rgba(15,20,27,0.85); backdrop-filter:blur(6px); border:1px solid var(--border); border-radius:10px; padding:6px 10px; font-size:11.5px; min-width:170px; }
+ .hud-row { display:flex; justify-content:space-between; margin:2px 0; gap:8px; }
+ .hud-row span:first-child { color:var(--muted); }
+ .hud-bar { height:5px; border-radius:3px; background:#1d2736; overflow:hidden; margin:3px 0; }
+ .hud-bar i { display:block; height:100%; width:0; transition:width 0.1s linear; }
+ .sensors { display:flex; flex-direction:column; gap:6px; min-width:170px; }
+ .sensor { display:flex; flex-direction:column; gap:3px; }
+ .sensor-head { display:flex; justify-content:space-between; color:var(--muted); }
+ .sensor-head b { color:var(--text); font-weight:700; }
+ .bar { height:5px; border-radius:3px; background:#1d2736; overflow:hidden; }
+ .bar i { display:block; height:100%; width:0; background:var(--ok); transition:width 0.08s linear; }
+ .sensor[data-level="warn"] .bar i { background:var(--warn); }
+ .sensor[data-level="danger"] .bar i { background:var(--err); }
+ .sensor[data-level="danger"] .sensor-head b { color:var(--err); }
+ .status-banner { position:absolute; top:10px; left:50%; transform:translateX(-50%); background:rgba(15,20,27,0.92); border:1px solid var(--border); padding:5px 13px; border-radius:999px; font-size:12px; font-weight:600; pointer-events:none; display:flex; align-items:center; gap:7px; box-shadow:0 6px 20px rgba(0,0,0,0.35); white-space:nowrap; }
+ .status-dot { width:8px; height:8px; border-radius:50%; background:var(--accent); }
+ .bottom-cockpit { position:absolute; bottom:28px; left:12px; right:12px; display:flex; justify-content:space-between; align-items:flex-end; pointer-events:none; gap:12px; }
+ .wheel-wrap { pointer-events:auto; display:flex; flex-direction:column; align-items:center; gap:3px; background:rgba(15,20,27,0.72); border:1px solid rgba(56,189,248,0.35); border-radius:26px; padding:10px 14px 8px; backdrop-filter:blur(6px); align-self:flex-end; }
+ .wheel-canvas { width:220px; height:220px; touch-action:none; cursor:grab; display:block; }
+ .wheel-canvas:active { cursor:grabbing; }
+ .wheel-caption { font-size:10px; color:var(--muted); text-align:center; max-width:220px; }
+ .wheel-caption.holding { color:var(--accent); font-weight:600; }
+ .right-pedals { pointer-events:auto; display:flex; align-items:flex-end; gap:10px; background:rgba(27,35,48,0.72); border:1px solid rgba(42,55,73,0.7); border-radius:22px 22px 14px 14px; padding:14px 16px 10px; box-shadow:inset 0 2px 0 rgba(255,255,255,0.05), 0 10px 24px rgba(0,0,0,0.45); backdrop-filter:blur(6px); margin-bottom:66px; touch-action:none; }
+ .pedals-col { display:flex; flex-direction:column; gap:8px; align-items:stretch; }
+ button.pedal { --pedal-bg:linear-gradient(180deg,#7b8aa0 0%,#56657c 40%,#303c52 100%); position:relative; padding:0; border:none; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; color:#fff; font-weight:700; font-size:14px; border-radius:12px 12px 14px 14px; background:var(--pedal-bg); box-shadow:inset 0 3px 0 rgba(255,255,255,0.22), inset 0 -4px 0 rgba(0,0,0,0.35), 0 8px 14px rgba(0,0,0,0.5); transition:transform 0.05s ease-out, filter 0.05s; touch-action:none; padding-bottom:10px; }
+ button.pedal:hover { filter:brightness(1.08); }
+ button.pedal::before { content:''; position:absolute; left:10px; right:10px; top:10px; bottom:30px; border-radius:6px; background:repeating-linear-gradient(180deg,rgba(0,0,0,0.38) 0 4px,rgba(255,255,255,0.06) 4px 10px); box-shadow:inset 0 1px 3px rgba(0,0,0,0.5); }
+ .pedal-label { position:relative; z-index:1; text-shadow:0 1px 2px rgba(0,0,0,0.6); font-size:15px; }
+ .pedal small { position:relative; z-index:1; font-size:8.5px; color:#dbe3ee; font-weight:600; letter-spacing:0.4px; }
+ button.pedal.brake { width:84px; height:150px; --pedal-bg:linear-gradient(180deg,#b45d5d 0%,#8a3a3a 40%,#4f2020 100%); }
+ button.pedal.gas { width:92px; height:92px; --pedal-bg:linear-gradient(180deg,#5fae7d 0%,#3c7d55 40%,#204a31 100%); }
+ button.pedal.rev { width:92px; height:78px; --pedal-bg:linear-gradient(180deg,#d9a441 0%,#a77520 40%,#5f4010 100%); }
+ button.pedal.pressed { filter:brightness(0.82); transform:translateY(2px); }
+ .modal { position:absolute; inset:0; background:rgba(9,13,19,0.68); backdrop-filter:blur(4px); display:none; align-items:center; justify-content:center; z-index:10; }
+ .modal.show { display:flex; }
+ .modal-card { background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:22px 26px; text-align:center; max-width:400px; width:92%; max-height:80vh; overflow-y:auto; }
+ .modal-card h2 { margin:0 0 8px; font-size:21px; }
+ .modal-card p { margin:6px 0 18px; color:var(--muted); font-size:13px; line-height:1.5; white-space:pre-line; text-align:left; }
+ .modal-actions { display:flex; gap:10px; justify-content:center; }
+ .btn-primary { background:#0284c7; border-color:#38bdf8; color:#fff; font-weight:600; padding:8px 16px; }
+ .grade-badge { font-size:34px; font-weight:800; display:block; margin:6px 0; }
+ .grade-S { color:#fbbf24; } .grade-A { color:#22c55e; } .grade-B { color:#38bdf8; } .grade-C { color:#f59e0b; } .grade-D { color:#ef4444; }
+ .bonus-list { margin:8px 0; padding:0; list-style:none; text-align:left; font-size:12px; }
+ .bonus-list li { padding:2px 0; color:var(--ok); }
+ .ach-list { margin:8px 0; padding:0; list-style:none; text-align:left; font-size:12px; }
+ .ach-list li { padding:3px 0; color:var(--muted); }
+ .ach-list li.unlocked { color:#fbbf24; }
+ .ach-list li.locked { opacity:0.5; }
+ @media (max-width:740px) {
+ header { padding:4px 6px; gap:4px; }
+ .brand { font-size:11px; } .badge { font-size:9px; }
+ .levels { order:3; width:100%; }
+ .levels button { flex:1 1 auto; font-size:10px; padding:4px 5px; }
+ .controls-bar { gap:3px; }
+ .controls-bar > button, .zoom-box { font-size:10px; padding:4px 6px; }
+ .zoom-box { gap:3px; padding:2px 4px; }
+ .hud { left:6px; top:6px; gap:4px; }
+ .hud-card { min-width:0; padding:4px 7px; font-size:10px; }
+ .sensors { min-width:120px; }
+ .opt { display:none; }
+ .status-banner { font-size:11px; max-width:48vw; white-space:normal; text-align:center; padding:4px 10px; }
+ .wheel-canvas { width:150px; height:150px; }
+ .wheel-wrap { padding:6px 8px 5px; }
+ .wheel-caption { font-size:9px; max-width:150px; }
+ .right-pedals { padding:8px 8px 6px; gap:8px; margin-bottom:40px; }
+ .pedals-col { gap:6px; }
+ button.pedal.brake { width:56px !important; height:120px !important; font-size:11px; }
+ button.pedal.gas { width:60px !important; height:62px !important; font-size:11px; }
+ button.pedal.rev { width:60px !important; height:52px !important; font-size:11px; }
+ .pedal-label { font-size:13px !important; }
+ button.pedal small { font-size:7px; }
+ .bottom-cockpit { left:6px; right:6px; bottom:20px; }
+ .settings-menu { top:50px; right:6px; max-width:calc(100vw - 12px); }
+ }
+</style>
+</head>
+<body>
+<header>
+ <div class="brand">
+ <span id="brandName">C5 Aircross v32</span>
+ <span class="badge">4.50×1.86 м · база 2.73 м</span>
+ <span class="trophies" id="trophies">🏆 0/6</span>
+ </div>
+ <div class="levels" id="levelBtns"></div>
+ <div class="controls-bar">
+ <div class="zoom-box" title="Щипок двумя пальцами или клавиши + и −">
+ <span>Масштаб</span>
+ <button id="btnZoomMode" class="toggle-on" title="Приближать поэтапно к месту парковки">АВТО</button>
+ <button id="btnZoomOut" title="Уменьшить (−)">−</button>
+ <span id="zoomVal">100%</span>
+ <button id="btnZoomIn" title="Приблизить (+)">+</button>
+ </div>
+ <button id="btnView" title="Вид камеры (C)">Вид: 3D</button>
+ <button id="btnPaint" title="Цвет кузова">Цвет <span class="swatch" id="paintSwatch"></span></button>
+ <button id="btnReset" title="Рестарт (R)">↺ (R)</button>
+ <button id="btnRandom" title="Случайный уровень">🎲</button>
+ <button id="btnFree" title="Свободная парковка">Свободно</button>
+ <button id="btnTrophies" title="Достижения">🏆</button>
+ <div class="settings-wrap">
+ <button id="btnSettings" title="Настройки">⚙</button>
+ <div class="settings-menu" id="settingsMenu">
+ <button id="btnGuides" class="toggle-on" title="Траектория (G)">Линии: ВКЛ</button>
+ <button id="btnAutoCenter" class="toggle-on" title="Автовозврат руля">Возврат: ВКЛ</button>
+ <button id="btnSound" class="toggle-on" title="Звук (M)">Звук: ВКЛ</button>
+ <button id="btnNight" title="Ночной режим">Ночь: ВЫКЛ</button>
+ <button id="btnInvert" title="Инвертировать управление">Инверт: ВЫКЛ</button>
+ <div class="section">Сложность</div>
+ <button id="btnDiffEasy" title="Лёгкий">Лёгкий</button>
+ <button id="btnDiffNormal" class="toggle-on" title="Средний">Средний</button>
+ <button id="btnDiffHard" title="Сложный">Сложный</button>
+ </div>
+ </div>
+ </div>
+</header>
+<div class="main">
+ <canvas id="gameCanvas"></canvas>
+ <div class="hud">
+ <div class="hud-card">
+ <div class="hud-row"><span>Уровень</span><strong id="hudLevel">1 / 7</strong></div>
+ <div class="hud-row"><span>Направление</span><strong id="hudGear">N</strong></div>
+ <div class="hud-row"><span>Скорость</span><strong id="hudSpeed">0 км/ч</strong></div>
+ <div class="hud-row opt"><span>Руль</span><strong id="hudWheel">0°</strong></div>
+ <div class="hud-row"><span>Время</span><strong id="hudTime">0:00.0</strong></div>
+ <div class="hud-row"><span>Касания</span><strong id="hudHits">0</strong></div>
+ <div class="hud-row opt"><span>Манёвры</span><strong id="hudManeuvers">0</strong></div>
+ <div class="hud-row"><span>В зоне</span><strong id="hudOverlap">0%</strong></div>
+ <div class="hud-row"><span>Прямо</span><strong id="hudStraight">—</strong></div>
+ <div class="hud-bar" id="hudWheelBar"><i></i></div>
+ <div class="hud-row"><span>До цели</span><strong id="hudDist">—</strong></div>
+ <div class="hud-bar" id="hudDistBar"><i></i></div>
+ </div>
+ <div class="hud-card sensors">
+ <div class="sensor" id="sensF"><div class="sensor-head"><span>Перед</span><b>—</b></div><div class="bar"><i></i></div></div>
+ <div class="sensor" id="sensR"><div class="sensor-head"><span>Зад</span><b>—</b></div><div class="bar"><i></i></div></div>
+ </div>
+ </div>
+ <div class="status-banner">
+ <span class="status-dot" id="statusDot"></span>
+ <span id="statusText">Заедь в зелёную зону и остановись</span>
+ </div>
+ <div class="bottom-cockpit">
+ <div class="wheel-wrap">
+ <canvas class="wheel-canvas" id="wheelCanvas" width="440" height="440"></canvas>
+ <div class="wheel-caption" id="wheelCaption">Крути пальцем · даблтап — прямо</div>
+ </div>
+ <div class="right-pedals">
+ <button class="pedal brake" id="btnBrake"><span class="pedal-label">СТОП</span><small>ТОРМОЗ</small></button>
+ <div class="pedals-col">
+ <button class="pedal gas" id="btnGas"><span class="pedal-label">ГАЗ</span><small>ВПЕРЁД</small></button>
+ <button class="pedal rev" id="btnRev"><span class="pedal-label">РЕВЕРС</span><small>НАЗАД</small></button>
+ </div>
+ </div>
+ </div>
+ <div class="modal" id="winModal">
+ <div class="modal-card">
+ <h2 id="winTitle">Идеальная парковка!</h2>
+ <span class="grade-badge" id="gradeBadge"></span>
+ <p id="winDesc"></p>
+ <ul class="bonus-list" id="bonusList"></ul>
+ <ul class="ach-list" id="achList"></ul>
+ <div class="modal-actions">
+ <button id="btnReplay">Ещё раз</button>
+ <button class="btn-primary" id="btnNext">Следующий</button>
+ </div>
+ </div>
+ </div>
+ <div class="modal" id="trophiesModal">
+ <div class="modal-card">
+ <h2>🏆 Достижения</h2>
+ <ul class="ach-list" id="trophiesList"></ul>
+ <div class="modal-actions">
+ <button id="btnCloseTrophies">Закрыть</button>
+ </div>
+ </div>
+ </div>
+</div>
+<script>
+(() => {
+ 'use strict';
+ // Полифилл roundRect (Safari < 16)
+ if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+   if (typeof r === 'number') r = [r, r, r, r];
+   else if (!Array.isArray(r)) r = [0, 0, 0, 0];
+   const [tl, tr, br, bl] = r;
+   this.moveTo(x + tl, y);
+   this.lineTo(x + w - tr, y); this.quadraticCurveTo(x + w, y, x + w, y + tr);
+   this.lineTo(x + w, y + h - br); this.quadraticCurveTo(x + w, y + h, x + w - br, y + h);
+   this.lineTo(x + bl, y + h); this.quadraticCurveTo(x, y + h, x, y + h - bl);
+   this.lineTo(x, y + tl); this.quadraticCurveTo(x, y, x + tl, y);
+   return this;
+  };
+ }
+ // 1. КОНСТАНТЫ
+ const VERSION = 'v32';
+ const STORAGE_KEY = 'c5_parking_progress_v9';
+ const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
+ const ACH_KEY = 'c5_parking_achievements_v1';
+ const PPM = 24;
+ const CAR = {
+ length: 4.50 * PPM, width: 1.86 * PPM, mirrorSpan: 2.10 * PPM,
+ wheelBase: 2.73 * PPM, trackWidth: 1.60 * PPM,
+ maxWheelAngle: 0.52, maxWheelTurns: 1.45,
+ maxSpeedFwd: 6 * PPM, maxSpeedRev: 6 * PPM,
+ accelFwd: 2.0 * PPM, accelRev: 2.0 * PPM,
+ brake: 11.0 * PPM, shiftBrake: 10.0 * PPM, rollingResistance: 0.5 * PPM
+ };
+ const LANE_W = 3.25 * PPM;
+ const LANE_OFFSET = LANE_W / 2;
+ const ROAD_HALF = LANE_W;
+ const MIN_TURN_R = 130;
+ const KB_STEER_RATE = 3.2;
+ const RECENTER_RATE = 12;
+ const WORLD_W = 1280;
+ const WORLD_H = 760;
+ const WORLD_RECT = { x: WORLD_W / 2, y: WORLD_H / 2, w: WORLD_W, h: WORLD_H, angle: 0 };
+ const SENSOR_MAX = 3.0 * PPM;
+ const WIN_ANGLE_TOL = 0.24;
+ const ZOOM_MIN = 0.5, ZOOM_MAX = 3;
+ const NEAR = 6;
+ const GROUND_Z = 0.3;
+ const FRAME_MARGIN = 60;
+ const STAGE_K = [1.4, 1.9, 2.5];
+ const STAGE_ENTER = [Infinity, 300, 130];
+ const STAGE_EXIT = [Infinity, 380, 190];
+ const TRAFFIC_SAFE_DIST = 18 * PPM;
+ const VIEW_MODES = ['chase', 'high', 'top'];
+ const VIEW_LABELS = { chase: '3D', high: 'Сверху', top: '2D' };
+ const CAM3 = { chase: { D: 420, H: 240 }, high: { D: 340, H: 560 } };
+ const PAINTS = ['#0284c7', '#dc2626', '#16a34a', '#e2e8f0', '#f59e0b'];
+ const ACHIEVEMENTS = [
+ { id: 'first', name: 'Первая парковка', desc: 'Пройти уровень 1' },
+ { id: 'idealist', name: 'Идеалист', desc: '0 касаний на 3 уровнях' },
+ { id: 'parallel_master', name: 'Мастер параллельной', desc: 'Уровни 1 и 4 на S' },
+ { id: 'fast', name: 'Быстрее 15 с', desc: 'Припарковаться за 15 с' },
+ { id: 'center', name: 'Точно в центр', desc: 'Точность 100%' },
+ { id: 'no_maneuvers', name: 'Без манёвров', desc: '0 манёвров D↔R' }
+ ];
+// 2. УРОВНИ
+const LEVELS = [
+{ name: '1. Параллельная', start: { x: 240, y: 149, angle: 0 }, target: { x: 788, y: 542, angle: 0, w: 144, h: 66 },
+obstacles: [
+{ x: 356, y: 542, w: CAR.length, h: CAR.width, angle: 0, type: 'car', color: '#475569' },
+{ x: 500, y: 542, w: CAR.length, h: CAR.width, angle: 0, type: 'car', color: '#64748b' },
+{ x: 644, y: 542, w: CAR.length, h: CAR.width, angle: 0, type: 'car', color: '#526071' },
+{ x: 932, y: 542, w: CAR.length, h: CAR.width, angle: 0, type: 'car', color: '#4a5568' }
+],
+route: { corners: [[95, 110], [1185, 110], [1185, 650], [95, 650]], r: 140 },
+traffic: [ { at: 0.30, v: 40, color: '#b45309' }, { at: 0.75, v: 36, color: '#0f766e' } ] },
+{ name: '2. Перпендикулярно', start: { x: 240, y: 339, angle: 0 }, target: { x: 640, y: 162, angle: Math.PI / 2, w: 130, h: 66 },
+obstacles: [
+{ x: 520, y: 162, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#526071' },
+{ x: 580, y: 162, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#3b4d63' },
+{ x: 700, y: 162, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#6b4f4f' },
+{ x: 760, y: 162, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#4a5568' },
+{ x: 820, y: 162, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#475569' },
+{ x: 880, y: 162, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#3d5a52' },
+{ x: 940, y: 162, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#5c4d63' }
+],
+route: { corners: [[95, 300], [1185, 300], [1185, 620], [95, 620]], r: MIN_TURN_R },
+traffic: [ { at: 0.45, v: 36, color: '#b45309' }, { at: 0.85, v: 34, color: '#7c3aed' } ] },
+{ name: '3. Задом в гараж', start: { x: 240, y: 239, angle: 0 }, target: { x: 610, y: 658, angle: Math.PI / 2, w: 130, h: 66 },
+obstacles: [
+{ x: 400, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#475569' },
+{ x: 460, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#3d5a52' },
+{ x: 520, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#526071' },
+{ x: 700, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#5c4d63' },
+{ x: 760, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#6b4f4f' },
+{ x: 820, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#4a5568' },
+{ x: 880, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#3b4d63' }
+],
+route: { corners: [[95, 200], [1185, 200], [1185, 520], [95, 520]], r: MIN_TURN_R },
+traffic: [ { at: 0.55, v: 32, color: '#b45309' }, { at: 0.10, v: 30, color: '#0f766e' } ] },
+{ name: '4. Параллельная', start: { x: 240, y: 239, angle: 0 }, target: { x: 588, y: 588, angle: 0, w: 144, h: 66 },
+obstacles: [
+{ x: 300, y: 588, w: CAR.length, h: CAR.width, angle: 0, type: 'car', color: '#64748b' },
+{ x: 444, y: 588, w: CAR.length, h: CAR.width, angle: 0, type: 'car', color: '#704e4e' },
+{ x: 732, y: 588, w: CAR.length, h: CAR.width, angle: 0, type: 'car', color: '#4b5563' },
+{ x: 876, y: 588, w: CAR.length, h: CAR.width, angle: 0, type: 'car', color: '#475569' },
+{ x: 1020, y: 588, w: CAR.length, h: CAR.width, angle: 0, type: 'car', color: '#526071' }
+],
+route: { corners: [[95, 200], [1180, 200], [1180, 480], [95, 480]], r: MIN_TURN_R },
+traffic: [ { at: 0.35, v: 26, color: '#b45309' }, { at: 0.80, v: 24, color: '#7c3aed' } ] },
+{ name: '5. Двор / Змейка', start: { x: 240, y: 159, angle: 0 }, target: { x: 1000, y: 300, angle: 0, w: 144, h: 66 },
+obstacles: [
+{ x: 856, y: 300, w: CAR.length, h: CAR.width, angle: 0, type: 'car', color: '#5b4c42' },
+{ x: 520, y: 460, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#475569' },
+{ x: 372, y: 335, w: 24, h: 190, type: 'curb' }, { x: 650, y: 410, w: 24, h: 220, type: 'curb' }
+],
+route: { corners: [[95, 120], [1185, 120], [1185, 640], [95, 640]], r: 150 },
+traffic: [ { at: 0.40, v: 28, color: '#b45309' } ] },
+{ name: '6. Выезд с парковки', start: { x: 640, y: 162, angle: Math.PI / 2 }, target: { x: 640, y: 580, angle: 0, w: 144, h: 66 },
+obstacles: [
+{ x: 520, y: 162, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#526071' },
+{ x: 580, y: 162, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#3b4d63' },
+{ x: 700, y: 162, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#6b4f4f' },
+{ x: 760, y: 162, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#4a5568' }
+],
+route: { corners: [[95, 300], [1185, 300], [1185, 660], [95, 660]], r: MIN_TURN_R },
+traffic: [] },
+{ name: '7. Заезд передом', start: { x: 240, y: 239, angle: 0 }, target: { x: 610, y: 658, angle: -Math.PI / 2, w: 130, h: 66 },
+obstacles: [
+{ x: 400, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#475569' },
+{ x: 460, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#3d5a52' },
+{ x: 520, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#526071' },
+{ x: 700, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#5c4d63' },
+{ x: 760, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#6b4f4f' },
+{ x: 820, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#4a5568' }
+],
+route: { corners: [[95, 200], [1185, 200], [1185, 520], [95, 520]], r: MIN_TURN_R },
+traffic: [ { at: 0.60, v: 32, color: '#b45309' } ] }
+];
+
+// 3. DOM И СОСТОЯНИЕ
+const $ = (id) => document.getElementById(id);
+const canvas = $('gameCanvas');
+const ctx = canvas.getContext('2d');
+const wheelCanvas = $('wheelCanvas');
+const wctx = wheelCanvas.getContext('2d');
+const dom = {
+brandName: $('brandName'), trophies: $('trophies'), levelBtns: $('levelBtns'),
+zoomVal: $('zoomVal'), btnZoomMode: $('btnZoomMode'), btnZoomIn: $('btnZoomIn'), btnZoomOut: $('btnZoomOut'),
+btnView: $('btnView'), btnPaint: $('btnPaint'), paintSwatch: $('paintSwatch'),
+btnGuides: $('btnGuides'), btnAutoCenter: $('btnAutoCenter'), btnSound: $('btnSound'),
+btnNight: $('btnNight'), btnInvert: $('btnInvert'),
+btnDiffEasy: $('btnDiffEasy'), btnDiffNormal: $('btnDiffNormal'), btnDiffHard: $('btnDiffHard'),
+btnReset: $('btnReset'), btnRandom: $('btnRandom'), btnFree: $('btnFree'), btnTrophies: $('btnTrophies'),
+btnSettings: $('btnSettings'), settingsMenu: $('settingsMenu'),
+btnReplay: $('btnReplay'), btnNext: $('btnNext'), btnCloseTrophies: $('btnCloseTrophies'),
+btnGas: $('btnGas'), btnRev: $('btnRev'), btnBrake: $('btnBrake'),
+hudLevel: $('hudLevel'), hudGear: $('hudGear'), hudSpeed: $('hudSpeed'), hudWheel: $('hudWheel'),
+hudTime: $('hudTime'), hudHits: $('hudHits'), hudManeuvers: $('hudManeuvers'), hudOverlap: $('hudOverlap'),
+hudStraight: $('hudStraight'), hudWheelBar: $('hudWheelBar'), hudDist: $('hudDist'), hudDistBar: $('hudDistBar'),
+sensF: $('sensF'), sensR: $('sensR'), statusDot: $('statusDot'), statusText: $('statusText'),
+wheelCaption: $('wheelCaption'), winModal: $('winModal'), winTitle: $('winTitle'),
+gradeBadge: $('gradeBadge'), winDesc: $('winDesc'), bonusList: $('bonusList'), achList: $('achList'),
+trophiesModal: $('trophiesModal'), trophiesList: $('trophiesList')
+};
+let levelIdx = 0;
+let showGuides = true, autoCenter = true, soundOn = true, nightMode = false, invertControl = false;
+let difficulty = 'normal', autoZoom = true, zoomMul = 1, zoomStage = 0, baseZoom = 1;
+let viewMode = 0, viewW = 800, viewH = 500, dpr = 1;
+let shakeX = 0, shakeY = 0, camSnap = true, c3 = null, activeGPoly = null;
+let traffic = [], beepTimer = 0, confetti = [], freeMode = false;
+let lastStatusKey = '';
+const keys = Object.create(null);
+const touch = { gas: false, rev: false, brake: false };
+const progress = loadProgress();
+const achievements = loadAchievements();
+let paintIdx = Number.isInteger(progress.paint) ? progress.paint % PAINTS.length : 0;
+const cam = { x: 0, y: 0, yaw: 0, scale: 1, dist: 1, targetYawOffset: 0 };
+const state = {
+x: 0, y: 0, angle: 0, speed: 0, gear: 'N',
+wheelAngle: 0, steer: 0,
+wheelGrabbed: false, wheelPointerId: null, lastPointerAngle: 0,
+wheelDownX: 0, wheelDownY: 0, wheelMoved: false, recenter: false,
+hits: 0, hitCooldown: 0, hitFlash: 0, shake: 0,
+won: false, overlapPct: 0, trail: [], time: 0, timerRunning: false,
+maneuvers: 0, jerk: 0, prevSpeed: 0,
+sensF: SENSOR_MAX, sensR: SENSOR_MAX, sensSR: SENSOR_MAX, sensSL: SENSOR_MAX,
+turnSignal: 0, distToTarget: 0
+};
+
+// 4. ПРОГРЕСС, УТИЛИТЫ
+function loadProgress() {
+try {
+let raw = localStorage.getItem(STORAGE_KEY);
+if (!raw) {
+const old = localStorage.getItem(OLD_STORAGE_KEY);
+if (old) {
+const data = JSON.parse(old);
+if (data && typeof data === 'object' && data.best) {
+const migrated = { best: {}, paint: data.paint || 0 };
+for (const k in data.best) {
+const b = data.best[k];
+migrated.best[k] = { hits: b.hits || 0, time: b.time || 0, maneuvers: b.maneuvers || 0, smoothness: b.smoothness || 0 };
+}
+try { localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated)); } catch (e) {}
+return migrated;
+}
+}
+return { best: {}, paint: 0 };
+}
+const data = JSON.parse(raw);
+if (data && typeof data === 'object' && data.best) return data;
+} catch (e) {}
+return { best: {}, paint: 0 };
+}
+function saveProgress() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (e) {} }
+function loadAchievements() {
+try { const raw = localStorage.getItem(ACH_KEY); if (raw) { const data = JSON.parse(raw); if (data && typeof data === 'object') return data; } } catch (e) {}
+return {};
+}
+function saveAchievements() { try { localStorage.setItem(ACH_KEY, JSON.stringify(achievements)); } catch (e) {} }
+function unlockAchievement(id) { if (achievements[id]) return false; achievements[id] = true; saveAchievements(); return true; }
+function countUnlockedAchievements() { return ACHIEVEMENTS.filter(a => achievements[a.id]).length; }
+function recordBest(idx, hits, time, maneuvers, smoothness) {
+if (idx < 0 || idx >= LEVELS.length) return;
+if (freeMode) return;
+const prev = progress.best[idx];
+const score = computeScore(hits, time, maneuvers, smoothness);
+const prevScore = prev ? computeScore(prev.hits, prev.time, prev.maneuvers || 0, prev.smoothness || 0) : -1;
+if (!prev || score > prevScore) {
+progress.best[idx] = { hits, time: Math.round(time * 100) / 100, maneuvers, smoothness: Math.round(smoothness * 100) / 100 };
+saveProgress();
+}
+}
+function starsFor(idx) {
+const b = progress.best[idx]; if (!b) return '';
+const g = gradeFor(b);
+if (g === 'S') return '★★★'; if (g === 'A' || g === 'B') return '★★☆'; return '★☆☆';
+}
+function gradeFor(b) {
+const score = computeScore(b.hits, b.time, b.maneuvers || 0, b.smoothness || 0);
+if (score >= 85) return 'S'; if (score >= 70) return 'A'; if (score >= 55) return 'B'; if (score >= 35) return 'C'; return 'D';
+}
+function computeScore(hits, time, maneuvers, smoothness) {
+let score = 100; score -= hits * 12; score -= Math.max(0, maneuvers - 2) * 5;
+score -= Math.min(20, smoothness * 4); score -= Math.min(10, Math.max(0, time - 25) * 0.3);
+return Math.max(0, Math.round(score));
+}
+function scoreBreakdown(hits, time, maneuvers, smoothness) {
+return { hits: -hits * 12, maneuvers: -Math.max(0, maneuvers - 2) * 5, smoothness: -Math.round(Math.min(20, smoothness * 4)), time: -Math.round(Math.min(10, Math.max(0, time - 25) * 0.3)) };
+}
+function playerPaint() { return PAINTS[paintIdx]; }
+function updatePaintButton() { dom.paintSwatch.style.background = playerPaint(); }
+function cyclePaint() { paintIdx = (paintIdx + 1) % PAINTS.length; progress.paint = paintIdx; saveProgress(); updatePaintButton(); }
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+function setText(node, value) { const s = String(value); if (node.textContent !== s) node.textContent = s; }
+function formatTime(t) { const m = Math.floor(t / 60); const s = (t - m * 60).toFixed(1).padStart(4, '0'); return `${m}:${s}`; }
+function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16); const r = Math.min(255, Math.round(((n >> 16) & 255) * f)); const g = Math.min(255, Math.round(((n >> 8) & 255) * f)); const b = Math.min(255, Math.round((n & 255) * f)); return `rgb(${r},${g},${b})`; }
+function angleDiff(from, to) { let d = (to - from) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; }
+const toPts = (corners) => corners.map(p => [p.x, p.y]);
+
+// 5. ВЕКТОРНАЯ МАТЕМАТИКА
+const v3sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const v3dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const v3cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const v3norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const v2sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+const v2dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+const v2norm = (a) => { const l = Math.hypot(a[0], a[1]); return l < 1e-9 ? [0, 0] : [a[0] / l, a[1] / l]; };
+const centroid = (pts) => { let x = 0, y = 0, z = 0; for (const p of pts) { x += p[0]; y += p[1]; z += p[2]; } const n = pts.length; return [x / n, y / n, z / n]; };
+const LIGHT = v3norm([-0.35, -0.5, 0.8]);
+
+function toCam(p) {
+const dx = p[0] - c3.P[0], dy = p[1] - c3.P[1], dz = p[2] - c3.P[2];
+const R = c3.R, U = c3.U, F = c3.F;
+return [ dx * R[0] + dy * R[1] + dz * R[2], dx * U[0] + dy * U[1] + dz * U[2], dx * F[0] + dy * F[1] + dz * F[2] ];
+}
+function projectPoly(camPts) {
+const out = [];
+for (let i = 0; i < camPts.length; i++) {
+const a = camPts[i], b = camPts[(i + 1) % camPts.length];
+const ain = a[2] >= NEAR, bin = b[2] >= NEAR;
+if (ain) out.push(a);
+if (ain !== bin) { const t = (NEAR - a[2]) / (b[2] - a[2]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]); }
+}
+if (out.length < 3) return null;
+return out.map(p => [c3.cx + p[0] * c3.focal / p[2], c3.cy - p[1] * c3.focal / p[2]]);
+}
+function fillScreen(scr, fill, stroke) {
+ctx.beginPath(); ctx.moveTo(scr[0][0], scr[0][1]);
+for (let i = 1; i < scr.length; i++) ctx.lineTo(scr[i][0], scr[i][1]);
+ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 0.8; ctx.stroke(); }
+}
+
+// 6. ГЕОМЕТРИЯ И КОЛЛИЗИИ
+function getRectCorners(cx, cy, w, h, angle = 0) {
+const cos = Math.cos(angle), sin = Math.sin(angle); const hw = w / 2, hh = h / 2;
+return [
+{ x: cx - hw * cos + hh * sin, y: cy - hw * sin - hh * cos },
+{ x: cx + hw * cos + hh * sin, y: cy + hw * sin - hh * cos },
+{ x: cx + hw * cos - hh * sin, y: cy + hw * sin + hh * cos },
+{ x: cx - hw * cos - hh * sin, y: cy - hw * sin + hh * cos }
+];
+}
+function getAxes(c) {
+return [0, 1].map(i => { const dx = c[i + 1].x - c[i].x, dy = c[i + 1].y - c[i].y; const len = Math.hypot(dx, dy) || 1; return { x: -dy / len, y: dx / len }; });
+}
+function project(c, axis) {
+let min = Infinity, max = -Infinity;
+for (const p of c) { const d = p.x * axis.x + p.y * axis.y; if (d < min) min = d; if (d > max) max = d; }
+return { min, max };
+}
+function polygonsCollide(c1, c2) {
+for (const axis of [...getAxes(c1), ...getAxes(c2)]) {
+const p1 = project(c1, axis), p2 = project(c2, axis);
+if (p1.max < p2.min || p2.max < p1.min) return false;
+}
+return true;
+}
+function pointInRect(px, py, rect) {
+const dx = px - rect.x, dy = py - rect.y; const cos = Math.cos(-rect.angle), sin = Math.sin(-rect.angle);
+return Math.abs(dx * cos - dy * sin) <= rect.w / 2 && Math.abs(dx * sin + dy * cos) <= rect.h / 2;
+}
+function carCorners(x, y, angle) { return getRectCorners(x, y, CAR.length, CAR.width, angle); }
+
+function rectsOverlap(r1, r2, margin = 10) {
+const c1 = getRectCorners(r1.x, r1.y, r1.w + margin * 2, r1.h + margin * 2, r1.angle || 0);
+const c2 = getRectCorners(r2.x, r2.y, r2.w + margin * 2, r2.h + margin * 2, r2.angle || 0);
+return polygonsCollide(c1, c2);
+}
+
+function rayRectDist(ox, oy, dx, dy, r) {
+const c = Math.cos(-r.angle), s = Math.sin(-r.angle);
+const lox = (ox - r.x) * c - (oy - r.y) * s; const loy = (ox - r.x) * s + (oy - r.y) * c;
+const ldx = dx * c - dy * s; const ldy = dx * s + dy * c;
+const hw = r.w / 2, hh = r.h / 2;
+let tmin = -Infinity, tmax = Infinity;
+if (Math.abs(ldx) < 1e-9) { if (lox < -hw || lox > hw) return null; }
+else { let t1 = (-hw - lox) / ldx, t2 = (hw - lox) / ldx; if (t1 > t2) [t1, t2] = [t2, t1]; tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2); }
+if (Math.abs(ldy) < 1e-9) { if (loy < -hh || loy > hh) return null; }
+else { let t1 = (-hh - loy) / ldy, t2 = (hh - loy) / ldy; if (t1 > t2) [t1, t2] = [t2, t1]; tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2); }
+if (tmin > tmax || tmax < 0) return null;
+return tmin >= 0 ? tmin : tmax;
+}
+function sensorDistance(ox, oy, dx, dy, lvl) {
+let best = SENSOR_MAX;
+const world = rayRectDist(ox, oy, dx, dy, WORLD_RECT); if (world !== null && world < best) best = world;
+for (const obs of lvl.obstacles) { const d = rayRectDist(ox, oy, dx, dy, { x: obs.x, y: obs.y, w: obs.w, h: obs.h, angle: obs.angle || 0 }); if (d !== null && d >= 0 && d < best) best = d; }
+for (const t of traffic) { const d = rayRectDist(ox, oy, dx, dy, { x: t.x, y: t.y, w: CAR.length, h: CAR.width, angle: t.angle }); if (d !== null && d >= 0 && d < best) best = d; }
+return best;
+}
+function collides(lvl) {
+const corners = carCorners(state.x, state.y, state.angle);
+if (corners.some(p => p.x < 10 || p.x > WORLD_W - 10 || p.y < 10 || p.y > WORLD_H - 10)) return true;
+for (const obs of lvl.obstacles) { if (polygonsCollide(corners, getRectCorners(obs.x, obs.y, obs.w, obs.h, obs.angle || 0))) return true; }
+for (const t of traffic) { if (polygonsCollide(corners, carCorners(t.x, t.y, t.angle))) return true; }
+return false;
+}
+function registerHit() {
+if (state.hitCooldown > 0) return;
+state.hits++; state.hitCooldown = 0.45; state.hitFlash = 0.35; state.shake = 1;
+beep(140, 0.12, 'sawtooth', 0.12); vibrate(30);
+}
+function pushTrail(x, y) {
+const last = state.trail[state.trail.length - 1];
+if (!last || Math.hypot(x - last.x, y - last.y) > 9) { state.trail.push({ x, y }); if (state.trail.length > 100) state.trail.shift(); }
+}
+
+// 7. ГЕОМЕТРИЯ МАРШРУТОВ
+function roundedRoute(corners, R) {
+const n = corners.length; const out = [];
+for (let i = 0; i < n; i++) {
+const P = corners[i], A = corners[(i - 1 + n) % n], B = corners[(i + 1) % n];
+const u1 = v2norm(v2sub(A, P)), u2 = v2norm(v2sub(B, P));
+const theta = Math.acos(clamp(v2dot(u1, u2), -1, 1));
+const t = R / Math.tan(theta / 2);
+const T1 = [P[0] + u1[0] * t, P[1] + u1[1] * t]; const T2 = [P[0] + u2[0] * t, P[1] + u2[1] * t];
+const bis = v2norm([u1[0] + u2[0], u1[1] + u2[1]]); const dC = R / Math.sin(theta / 2);
+const C = [P[0] + bis[0] * dC, P[1] + bis[1] * dC];
+const a1 = Math.atan2(T1[1] - C[1], T1[0] - C[0]); const a2 = Math.atan2(T2[1] - C[1], T2[0] - C[0]);
+let da = a2 - a1; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+for (let k = 0; k <= 8; k++) { const a = a1 + da * k / 8; out.push([C[0] + R * Math.cos(a), C[1] + R * Math.sin(a)]); }
+}
+return out;
+}
+function offsetClosed(pts, d) {
+const n = pts.length;
+return pts.map((p, i) => {
+const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
+const t1 = v2norm(v2sub(p, a)), t2 = v2norm(v2sub(b, p));
+const n1 = [-t1[1], t1[0]], n2 = [-t2[1], t2[0]];
+const m = v2norm([n1[0] + n2[0], n1[1] + n2[1]]);
+const k = d / Math.max(0.3, v2dot(m, n1));
+return [p[0] + m[0] * k, p[1] + m[1] * k];
+});
+}
+function resampleClosed(pts, step) {
+const out = []; const n = pts.length;
+for (let i = 0; i < n; i++) {
+const a = pts[i], b = pts[(i + 1) % n];
+const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+const k = Math.max(1, Math.round(len / step));
+for (let j = 0; j < k; j++) { const t = j / k; out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+}
+return out;
+}
+
+// 8. ФИЗИКА ИГРОКА
+function ackermannAngle(steer, sideY) {
+if (Math.abs(steer) < 0.001) return steer;
+const radius = CAR.wheelBase / Math.tan(steer);
+return Math.atan(CAR.wheelBase / (radius - sideY));
+}
+function updateSteering(dt) {
+const maxRad = CAR.maxWheelTurns * Math.PI * 2;
+if (state.recenter) {
+const step = RECENTER_RATE * dt;
+if (Math.abs(state.wheelAngle) <= step) { state.wheelAngle = 0; state.recenter = false; }
+else state.wheelAngle -= Math.sign(state.wheelAngle) * step;
+} else if (state.wheelGrabbed) {
+// держит палец
+} else {
+const left = keys.ArrowLeft || keys.KeyA; const right = keys.ArrowRight || keys.KeyD;
+if (left && !right) state.wheelAngle = Math.max(-maxRad, state.wheelAngle - KB_STEER_RATE * dt);
+else if (right && !left) state.wheelAngle = Math.min(maxRad, state.wheelAngle + KB_STEER_RATE * dt);
+else if (autoCenter && Math.abs(state.speed) > 6) {
+const speedFactor = Math.min(1.6, Math.abs(state.speed) / (1.8 * PPM));
+const rate = 4.6 * speedFactor * dt;
+if (Math.abs(state.wheelAngle) <= rate) state.wheelAngle = 0;
+else state.wheelAngle -= Math.sign(state.wheelAngle) * rate;
+}
+}
+state.steer = (state.wheelAngle / maxRad) * CAR.maxWheelAngle;
+const steerNorm = Math.abs(state.steer) / CAR.maxWheelAngle;
+if (steerNorm > 0.3) state.turnSignal = state.steer > 0 ? 1 : -1;
+else if (steerNorm < 0.15) state.turnSignal = 0;
+}
+function approachZero(value, amount) { return Math.abs(value) <= amount ? 0 : value - Math.sign(value) * amount; }
+function updateSpeed(dt) {
+let gas = keys.ArrowUp || keys.KeyW || touch.gas;
+let rev = keys.ArrowDown || keys.KeyS || touch.rev;
+if (invertControl) { [gas, rev] = [rev, gas]; }
+const brake = keys.Space || touch.brake;
+if (brake) { state.speed = approachZero(state.speed, CAR.brake * dt); if (Math.abs(state.speed) < 0.05) state.speed = 0; }
+else if (gas) {
+if (state.speed < 0) state.speed = approachZero(state.speed, CAR.shiftBrake * dt);
+else state.speed = clamp(state.speed + CAR.accelFwd * dt, 0, CAR.maxSpeedFwd);
+} else if (rev) {
+if (state.speed > 0) state.speed = approachZero(state.speed, CAR.shiftBrake * dt);
+else state.speed = clamp(state.speed - CAR.accelRev * dt, -CAR.maxSpeedRev, 0);
+} else {
+state.speed = approachZero(state.speed, CAR.rollingResistance * dt);
+if (Math.abs(state.speed) < 0.05) state.speed = 0;
+}
+state.speed = clamp(state.speed, -CAR.maxSpeedRev, CAR.maxSpeedFwd);
+let newGear;
+if (rev) newGear = 'R'; else if (gas) newGear = 'D';
+else newGear = state.speed > 5 ? 'D' : (state.speed < -5 ? 'R' : 'N');
+if (newGear !== state.gear) {
+if ((state.gear === 'D' && newGear === 'R') || (state.gear === 'R' && newGear === 'D')) state.maneuvers++;
+state.gear = newGear;
+}
+const dv = Math.abs(state.speed - state.prevSpeed) / dt;
+state.jerk += Math.max(0, dv - 2.5 * PPM) * dt;
+state.prevSpeed = state.speed;
+}
+function moveCar(dt, lvl) {
+if (Math.abs(state.speed) <= 0.1) return;
+const SUB = 4; const h = dt / SUB; const half = CAR.wheelBase / 2;
+for (let i = 0; i < SUB; i++) {
+const prev = { x: state.x, y: state.y, angle: state.angle, speed: state.speed };
+const a0 = state.angle;
+const rearX0 = state.x - Math.cos(a0) * half; const rearY0 = state.y - Math.sin(a0) * half;
+const d = state.speed * h;
+const dA = (d / CAR.wheelBase) * Math.tan(state.steer);
+const aMid = a0 + dA / 2;
+const rx = rearX0 + Math.cos(aMid) * d; const ry = rearY0 + Math.sin(aMid) * d;
+state.angle = a0 + dA;
+state.x = rx + Math.cos(state.angle) * half; state.y = ry + Math.sin(state.angle) * half;
+if (collides(lvl)) {
+state.x = prev.x; state.y = prev.y; state.angle = prev.angle;
+state.speed = -state.speed * 0.25; if (Math.abs(state.speed) < 6) state.speed = 0;
+registerHit(); break;
+}
+}
+const half2 = CAR.wheelBase / 2;
+pushTrail(state.x - Math.cos(state.angle) * half2, state.y - Math.sin(state.angle) * half2);
+state.timerRunning = true;
+}
+function evaluateParking(lvl) {
+if (freeMode || state.won) return;
+if (!lvl.target || lvl.target.w === 0) return;
+const corners = carCorners(state.x, state.y, state.angle);
+const inside = corners.every(p => pointInRect(p.x, p.y, lvl.target));
+const cos = Math.cos(state.angle), sin = Math.sin(state.angle);
+let n = 0, total = 0;
+for (const lx of [-CAR.length / 2 + 5, 0, CAR.length / 2 - 5]) {
+for (const ly of [-CAR.width / 2 + 4, 0, CAR.width / 2 - 4]) {
+total++;
+if (pointInRect(state.x + lx * cos - ly * sin, state.y + lx * sin + ly * cos, lvl.target)) n++;
+}
+}
+state.overlapPct = Math.round((n / total) * 100);
+let diff = Math.abs(((state.angle - lvl.target.angle) % Math.PI + Math.PI) % Math.PI);
+if (diff > Math.PI / 2) diff = Math.PI - diff;
+const aligned = diff < WIN_ANGLE_TOL;
+const stopped = Math.abs(state.speed) < 5;
+if (inside && aligned && stopped) { onWin(lvl); return; }
+if (state.hitFlash > 0) setStatus('err', 'Касание препятствия!');
+else if (inside && aligned) setStatus('warn', 'Остановись полностью (СТОП)');
+else if (inside) setStatus('warn', 'Выровняй машину по разметке');
+else setStatus('accent', 'Заедь в зелёную зону и остановись');
+}
+function onWin(lvl) {
+if (state.won) return;
+state.won = true; state.timerRunning = false;
+const smoothness = Math.min(1, state.jerk / (3 * PPM));
+recordBest(levelIdx, state.hits, state.time, state.maneuvers, smoothness);
+refreshLevelButtons(); setStatus('ok', 'Припарковано!');
+for (let i = 0; i < 30; i++) {
+confetti.push({ x: viewW / 2 + (Math.random() - 0.5) * 200, y: viewH / 2, vx: (Math.random() - 0.5) * 300, vy: -200 - Math.random() * 300, life: 1.5, color: ['#fbbf24', '#22c55e', '#38bdf8', '#ef4444', '#a855f7'][Math.floor(Math.random() * 5)] });
+}
+const isLast = levelIdx === LEVELS.length - 1;
+dom.winTitle.textContent = state.hits === 0 ? 'Идеальная парковка! 🏆' : 'Припарковано!';
+const score = computeScore(state.hits, state.time, state.maneuvers, smoothness);
+const grade = score >= 85 ? 'S' : score >= 70 ? 'A' : score >= 55 ? 'B' : score >= 35 ? 'C' : 'D';
+dom.gradeBadge.textContent = grade; dom.gradeBadge.className = 'grade-badge grade-' + grade;
+const bonuses = [];
+if (smoothness < 0.5) bonuses.push('Плавная парковка (+10)');
+if (state.maneuvers === 0) bonuses.push('Без манёвров (+15)');
+if (state.overlapPct === 100) bonuses.push('Точно в центр (+10)');
+dom.bonusList.innerHTML = bonuses.map(b => `<li>✓ ${b}</li>`).join('');
+const unlocked = [];
+if (levelIdx === 0 && unlockAchievement('first')) unlocked.push('Первая парковка');
+if (state.hits === 0) { const idealCount = Object.values(progress.best).filter(b => b.hits === 0).length; if (idealCount >= 3 && unlockAchievement('idealist')) unlocked.push('Идеалист'); }
+if ((levelIdx === 0 || levelIdx === 3) && grade === 'S') {
+const b1 = progress.best[0], b4 = progress.best[3];
+if (b1 && b4 && gradeFor(b1) === 'S' && gradeFor(b4) === 'S') { if (unlockAchievement('parallel_master')) unlocked.push('Мастер параллельной'); }
+}
+if (state.time < 15 && unlockAchievement('fast')) unlocked.push('Быстрее 15 с');
+if (state.overlapPct === 100 && unlockAchievement('center')) unlocked.push('Точно в центр');
+if (state.maneuvers === 0 && unlockAchievement('no_maneuvers')) unlocked.push('Без манёвров');
+dom.achList.innerHTML = unlocked.map(a => `<li class="unlocked">🏆 ${a}</li>`).join('');
+updateTrophiesDisplay();
+const bd = scoreBreakdown(state.hits, state.time, state.maneuvers, smoothness);
+let desc = `Уровень «${lvl.name}»\n`;
+desc += `Время: ${formatTime(state.time)} · касаний: ${state.hits}\n`;
+desc += `Манёвров D↔R: ${state.maneuvers} · точность: ${state.overlapPct}%\n`;
+desc += `\nШтрафы:\n`;
+desc += `• касания: ${bd.hits}\n• манёвры: ${bd.maneuvers}\n• резкость: ${bd.smoothness}\n• время: ${bd.time}\n`;
+desc += `\nОценка: ${score} / 100`;
+if (isLast) {
+const done = Object.keys(progress.best).length;
+const totalHits = Object.values(progress.best).reduce((s, b) => s + b.hits, 0);
+desc += `\n\nПройдено уровней: ${done} из ${LEVELS.length}\nВсего касаний в лучших прохождениях: ${totalHits}`;
+}
+dom.winDesc.textContent = desc;
+dom.btnNext.textContent = isLast ? 'В начало' : 'Следующий';
+dom.winModal.classList.add('show');
+beep(660, 0.15, 'sine', 0.1);
+setTimeout(() => beep(880, 0.2, 'sine', 0.1), 150);
+vibrate([40, 60, 40]);
+}
+function updateSensors(lvl) {
+const c = Math.cos(state.angle), s = Math.sin(state.angle);
+const half = CAR.length / 2; const hw = CAR.width / 2; const off = hw * 0.66;
+const rx = -s, ry = c;
+let f = SENSOR_MAX, r = SENSOR_MAX, sr = SENSOR_MAX, sl = SENSOR_MAX;
+for (const o of [-off, 0, off]) {
+const ox = state.x + rx * o, oy = state.y + ry * o;
+f = Math.min(f, sensorDistance(ox + c * half, oy + s * half, c, s, lvl));
+r = Math.min(r, sensorDistance(ox - c * half, oy - s * half, -c, -s, lvl));
+}
+for (const o of [-half * 0.6, 0, half * 0.6]) {
+const bx = state.x + c * o, by = state.y + s * o;
+sr = Math.min(sr, sensorDistance(bx + rx * hw, by + ry * hw, rx, ry, lvl));
+sl = Math.min(sl, sensorDistance(bx - rx * hw, by - ry * hw, -rx, -ry, lvl));
+}
+state.sensF = f; state.sensR = r; state.sensSR = sr; state.sensSL = sl;
+}
+
+// 9. ТРАФИК
+function trafficBlocked(t, lvl) {
+const cs = carCorners(t.x, t.y, t.angle);
+if (cs.some(p => p.x < 10 || p.x > WORLD_W - 10 || p.y < 10 || p.y > WORLD_H - 10)) return true;
+for (const obs of lvl.obstacles) { if (polygonsCollide(cs, getRectCorners(obs.x, obs.y, obs.w, obs.h, obs.angle || 0))) return true; }
+if (lvl.target && lvl.target.w > 0 && pointInRect(t.x, t.y, lvl.target)) return true;
+if (polygonsCollide(cs, carCorners(state.x, state.y, state.angle))) return true;
+for (const o of traffic) { if (o !== t && polygonsCollide(cs, carCorners(o.x, o.y, o.angle))) return true; }
+return false;
+}
+function aheadDistance(t, lvl) {
+const c = Math.cos(t.angle), s = Math.sin(t.angle), half = CAR.length / 2;
+const ox = t.x + c * half, oy = t.y + s * half;
+let best = SENSOR_MAX * 2;
+const consider = (rect) => { const d = rayRectDist(ox, oy, c, s, rect); if (d !== null && d >= 0 && d < best) best = d; };
+for (const obs of lvl.obstacles) consider({ x: obs.x, y: obs.y, w: obs.w, h: obs.h, angle: obs.angle || 0 });
+for (const o of traffic) if (o !== t) consider({ x: o.x, y: o.y, w: CAR.length, h: CAR.width, angle: o.angle });
+consider({ x: state.x, y: state.y, w: CAR.length, h: CAR.width, angle: state.angle });
+return best;
+}
+function updateTraffic(dt) {
+const lvl = LEVELS[levelIdx];
+for (const t of traffic) {
+const ahead = aheadDistance(t, lvl);
+let target = t.base;
+if (ahead < 40) target = 0; else if (ahead < 120) target = t.base * 0.5;
+const accel = target < t.v ? 140 : 45;
+t.v += clamp(target - t.v, -accel * dt, accel * dt);
+const n = t.path.length; let tgt = t.path[t.wp];
+if (Math.hypot(tgt[0] - t.x, tgt[1] - t.y) < 40) { t.wp = (t.wp + 1) % n; tgt = t.path[t.wp]; }
+const desired = Math.atan2(tgt[1] - t.y, tgt[0] - t.x);
+const err = angleDiff(t.angle, desired);
+const wantSteer = clamp(err * 1.6, -CAR.maxWheelAngle * 0.9, CAR.maxWheelAngle * 0.9);
+t.steer += (wantSteer - t.steer) * Math.min(1, dt * 3);
+const half = CAR.wheelBase / 2; const SUB = 2, h = dt / SUB;
+for (let i = 0; i < SUB; i++) {
+const prev = { x: t.x, y: t.y, angle: t.angle };
+const a0 = t.angle;
+const rearX0 = t.x - Math.cos(a0) * half; const rearY0 = t.y - Math.sin(a0) * half;
+const d = Math.max(0, t.v) * h;
+const dA = (d / CAR.wheelBase) * Math.tan(t.steer);
+const rx = rearX0 + Math.cos(a0 + dA / 2) * d; const ry = rearY0 + Math.sin(a0 + dA / 2) * d;
+t.angle = a0 + dA;
+t.x = rx + Math.cos(t.angle) * half; t.y = ry + Math.sin(t.angle) * half;
+if (trafficBlocked(t, lvl)) { t.x = prev.x; t.y = prev.y; t.angle = prev.angle; t.v = 0; break; }
+}
+}
+}
+function spawnTraffic(lvl, rt) {
+if (!rt || !rt.lane) return [];
+const path = rt.lane; const n = path.length;
+if (n === 0) return [];
+return lvl.traffic.map(cfg => {
+let i = Math.floor(cfg.at * n) % n;
+for (let k = 0; k < n; k++) {
+const p = path[i];
+const tooCloseStart = Math.hypot(p[0] - lvl.start.x, p[1] - lvl.start.y) < TRAFFIC_SAFE_DIST;
+const tooCloseTarget = lvl.target && lvl.target.w > 0 && pointInRect(p[0], p[1], lvl.target);
+if (!tooCloseStart && !tooCloseTarget) break;
+i = (i + 1) % n;
+}
+const p = path[i], q = path[(i + 1) % n];
+return { x: p[0], y: p[1], angle: Math.atan2(q[1] - p[1], q[0] - p[0]), color: cfg.color, base: cfg.v * (0.9 + Math.random() * 0.2), v: cfg.v * 0.6, steer: 0, wp: (i + 1) % n, path };
+});
+}
+function stepPhysics(dt) {
+const lvl = LEVELS[levelIdx];
+if (state.hitCooldown > 0) state.hitCooldown -= dt;
+if (state.hitFlash > 0) state.hitFlash -= dt;
+if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 3);
+if (state.timerRunning && !state.won && !freeMode) state.time += dt;
+if (!state.won) { updateTraffic(dt); updateSteering(dt); updateSpeed(dt); moveCar(dt, lvl); }
+updateSensors(lvl);
+if (!state.won) evaluateParking(lvl);
+updateHud();
+updateEngineSound();
+for (let i = confetti.length - 1; i >= 0; i--) {
+const c = confetti[i]; c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 400 * dt; c.life -= dt;
+if (c.life <= 0) confetti.splice(i, 1);
+}
+const minDist = Math.min(state.sensF, state.sensR) / PPM;
+if (minDist < 0.8 && Math.abs(state.speed) > 5) {
+beepTimer -= dt;
+if (beepTimer <= 0) { const freq = 600 + (0.8 - minDist) * 1200; beep(freq, 0.06, 'sine', 0.06); beepTimer = 0.12 + minDist * 0.4; }
+} else beepTimer = 0;
+}
+
+// 10. КАМЕРА И МАСШТАБ
+function computeBaseZoom() {
+const lvl = LEVELS[levelIdx];
+if (freeMode) return 1.0;
+const pts = [[lvl.start.x, lvl.start.y]];
+if (lvl.target && lvl.target.w > 0) {
+pts.push(...toPts(getRectCorners(lvl.target.x, lvl.target.y, lvl.target.w, lvl.target.h, lvl.target.angle)));
+}
+if (lvl.route) { for (const c of lvl.route.corners) pts.push(c); }
+const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+const sw = Math.max(...xs) - Math.min(...xs) + 2 * FRAME_MARGIN;
+const sh = Math.max(...ys) - Math.min(...ys) + 2 * FRAME_MARGIN;
+return clamp(Math.min(viewW / sw, viewH / sh), 0.55, 1.6);
+}
+function updateCamera(dt) {
+const lvl = LEVELS[levelIdx];
+const hasTarget = lvl.target && lvl.target.w > 0;
+const dist = (freeMode || !hasTarget) ? 0 : Math.hypot(lvl.target.x - state.x, lvl.target.y - state.y);
+state.distToTarget = dist;
+if (!freeMode && hasTarget) {
+if (zoomStage < 2 && dist < STAGE_ENTER[zoomStage + 1]) zoomStage++;
+else if (zoomStage > 0 && dist > STAGE_EXIT[zoomStage]) zoomStage--;
+}
+const k = autoZoom ? STAGE_K[zoomStage] : 1;
+const snap = camSnap;
+camSnap = false;
+const aScale = snap ? 1 : 1 - Math.exp(-dt * 2.0);
+const aPos = snap ? 1 : 1 - Math.exp(-dt * 6.0);
+const aYaw = snap ? 1 : 1 - Math.exp(-dt * 4.0);
+cam.scale += (baseZoom * zoomMul * k - cam.scale) * aScale;
+cam.dist += (1 / (zoomMul * k) - cam.dist) * aScale;
+if (snap && VIEW_MODES[viewMode] === 'top') {
+cam.x = (freeMode || !hasTarget) ? state.x : (state.x + lvl.target.x) / 2;
+cam.y = (freeMode || !hasTarget) ? state.y : (state.y + lvl.target.y) / 2;
+} else {
+cam.x += (state.x - cam.x) * aPos;
+cam.y += (state.y - cam.y) * aPos;
+}
+cam.targetYawOffset = state.steer * 0.4;
+const targetYaw = state.angle + cam.targetYawOffset;
+if (snap) cam.yaw = targetYaw;
+else cam.yaw += angleDiff(cam.yaw, targetYaw) * aYaw;
+}
+function updateZoomLabel() {
+setText(dom.zoomVal, Math.round(zoomMul * 100) + '%');
+dom.btnZoomMode.textContent = autoZoom ? 'АВТО' : 'РУЧН';
+dom.btnZoomMode.classList.toggle('toggle-on', autoZoom);
+}
+function zoomIn() { zoomMul = clamp(zoomMul * 1.25, ZOOM_MIN, ZOOM_MAX); updateZoomLabel(); }
+function zoomOut() { zoomMul = clamp(zoomMul / 1.25, ZOOM_MIN, ZOOM_MAX); updateZoomLabel(); }
+const pointers = new Map();
+let pinchDist = 0;
+function pinchSpan() { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }
+canvas.addEventListener('pointerdown', (e) => {
+pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+if (pointers.size === 2) pinchDist = pinchSpan();
+});
+canvas.addEventListener('pointermove', (e) => {
+if (!pointers.has(e.pointerId)) return;
+pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+if (pointers.size === 2) {
+const d = pinchSpan();
+if (pinchDist > 0 && d > 0) { zoomMul = clamp(zoomMul * (d / pinchDist), ZOOM_MIN, ZOOM_MAX); pinchDist = d; updateZoomLabel(); }
+}
+});
+const endPointer = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinchDist = 0; };
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+function resizeView() {
+const r = canvas.getBoundingClientRect();
+dpr = window.devicePixelRatio || 1;
+viewW = r.width || window.innerWidth;
+viewH = r.height || window.innerHeight;
+canvas.width = Math.round(viewW * dpr);
+canvas.height = Math.round(viewH * dpr);
+baseZoom = computeBaseZoom();
+}
+function cycleView() { viewMode = (viewMode + 1) % VIEW_MODES.length; dom.btnView.textContent = 'Вид: ' + VIEW_LABELS[VIEW_MODES[viewMode]]; camSnap = true; }
+
+// 11. HUD, КНОПКИ УРОВНЕЙ, ДАТЧИКИ
+function buildLevelButtons() {
+LEVELS.forEach((_, i) => {
+const b = document.createElement('button');
+b.addEventListener('click', () => { freeMode = false; loadLevel(i); });
+dom.levelBtns.appendChild(b);
+});
+refreshLevelButtons();
+}
+function refreshLevelButtons() {
+Array.from(dom.levelBtns.children).forEach((b, i) => {
+const stars = starsFor(i);
+b.textContent = ''; b.append(LEVELS[i].name);
+if (stars) { const s = document.createElement('span'); s.className = 'stars'; s.textContent = ' ' + stars; b.appendChild(s); }
+b.classList.toggle('active', i === levelIdx && !freeMode);
+});
+}
+function setSensor(wrap, d) {
+const valEl = wrap.querySelector('.sensor-head b'); const bar = wrap.querySelector('.bar i');
+if (d >= SENSOR_MAX - 0.01) { setText(valEl, '—'); bar.style.width = '0%'; wrap.dataset.level = 'ok'; return; }
+const m = d / PPM;
+setText(valEl, Math.round(m * 100) + ' см');
+bar.style.width = Math.round((1 - d / SENSOR_MAX) * 100) + '%';
+wrap.dataset.level = m < 0.4 ? 'danger' : (m < 1.0 ? 'warn' : 'ok');
+}
+function updateHud() {
+setText(dom.hudSpeed, `${Math.round(Math.abs(state.speed) / PPM * 3.6)} км/ч`);
+setText(dom.hudGear, state.gear);
+setText(dom.hudWheel, `${Math.round(state.wheelAngle * 180 / Math.PI)}°`);
+setText(dom.hudTime, formatTime(state.time));
+setText(dom.hudHits, state.hits);
+setText(dom.hudManeuvers, state.maneuvers);
+setText(dom.hudOverlap, `${state.overlapPct}%`);
+setSensor(dom.sensF, state.sensF);
+setSensor(dom.sensR, state.sensR);
+const caption = state.recenter ? 'Руль возвращается...' : (state.wheelGrabbed ? 'Руль зафиксирован пальцем' : 'Крути пальцем · даблтап — прямо');
+setText(dom.wheelCaption, caption);
+dom.wheelCaption.classList.toggle('holding', state.wheelGrabbed);
+const wa = Math.abs(state.wheelAngle);
+const straightEl = dom.hudStraight; const barEl = dom.hudWheelBar.querySelector('i');
+if (wa < 0.1) { setText(straightEl, '✓'); straightEl.style.color = 'var(--ok)'; barEl.style.background = 'var(--ok)'; barEl.style.width = '100%'; }
+else if (wa < 0.5) { setText(straightEl, '~'); straightEl.style.color = 'var(--warn)'; barEl.style.background = 'var(--warn)'; barEl.style.width = Math.round((1 - wa / 0.5) * 100) + '%'; }
+else { setText(straightEl, '↺'); straightEl.style.color = 'var(--err)'; barEl.style.background = 'var(--err)'; barEl.style.width = '10%'; }
+if (!freeMode) {
+const maxDist = 800;
+setText(dom.hudDist, `${Math.round(state.distToTarget)} px`);
+const pct = clamp(100 - (state.distToTarget / maxDist) * 100, 0, 100);
+dom.hudDistBar.querySelector('i').style.width = pct + '%';
+dom.hudDistBar.querySelector('i').style.background = pct > 90 ? 'var(--ok)' : (pct > 50 ? 'var(--warn)' : 'var(--accent)');
+} else { setText(dom.hudDist, '—'); dom.hudDistBar.querySelector('i').style.width = '0%'; }
+}
+function toggleGuides() { showGuides = !showGuides; dom.btnGuides.textContent = `Линии: ${showGuides ? 'ВКЛ' : 'ВЫКЛ'}`; dom.btnGuides.classList.toggle('toggle-on', showGuides); }
+function toggleSound() { soundOn = !soundOn; dom.btnSound.textContent = `Звук: ${soundOn ? 'ВКЛ' : 'ВЫКЛ'}`; dom.btnSound.classList.toggle('toggle-on', soundOn); if (!soundOn && engineGain) engineGain.gain.value = 0; }
+function toggleAutoCenter() { autoCenter = !autoCenter; dom.btnAutoCenter.textContent = `Возврат: ${autoCenter ? 'ВКЛ' : 'ВЫКЛ'}`; dom.btnAutoCenter.classList.toggle('toggle-on', autoCenter); }
+function toggleNight() { nightMode = !nightMode; dom.btnNight.textContent = `Ночь: ${nightMode ? 'ВКЛ' : 'ВЫКЛ'}`; dom.btnNight.classList.toggle('toggle-on', nightMode); }
+function toggleInvert() { invertControl = !invertControl; dom.btnInvert.textContent = `Инверт: ${invertControl ? 'ВКЛ' : 'ВЫКЛ'}`; dom.btnInvert.classList.toggle('toggle-on', invertControl); }
+function setDifficulty(d) {
+difficulty = d;
+dom.btnDiffEasy.classList.toggle('toggle-on', d === 'easy');
+dom.btnDiffNormal.classList.toggle('toggle-on', d === 'normal');
+dom.btnDiffHard.classList.toggle('toggle-on', d === 'hard');
+if (d === 'easy') { CAR.maxSpeedFwd = 5 * PPM; CAR.maxSpeedRev = 5 * PPM; CAR.brake = 12 * PPM; }
+else if (d === 'hard') { CAR.maxSpeedFwd = 8 * PPM; CAR.maxSpeedRev = 8 * PPM; CAR.brake = 9 * PPM; }
+else { CAR.maxSpeedFwd = 6 * PPM; CAR.maxSpeedRev = 6 * PPM; CAR.brake = 11 * PPM; }
+}
+function updateTrophiesDisplay() { const unlocked = countUnlockedAchievements(); setText(dom.trophies, `🏆 ${unlocked}/${ACHIEVEMENTS.length}`); }
+function showTrophies() {
+const list = ACHIEVEMENTS.map(a => { const u = !!achievements[a.id]; return `<li class="${u ? 'unlocked' : 'locked'}">${u ? '🏆' : '🔒'} <b>${a.name}</b> — ${a.desc}</li>`; }).join('');
+dom.trophiesList.innerHTML = list; dom.trophiesModal.classList.add('show');
+}
+
+// 12. 3D-ГЕОМЕТРИЯ
+function roundedLocal(hx, hy, r, seg) {
+const pts = [];
+const corners = [[hx - r, -hy + r, -Math.PI / 2], [hx - r, hy - r, 0], [-hx + r, hy - r, Math.PI / 2], [-hx + r, -hy + r, Math.PI]];
+for (const [cx, cy, a0] of corners) { for (let i = 0; i <= seg; i++) { const a = a0 + (Math.PI / 2) * i / seg; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } }
+return pts;
+}
+function rectLocal(hx, hy) { return [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]]; }
+function drawPrism3D(s) {
+const c = Math.cos(s.ang), sn = Math.sin(s.ang);
+const W = (lx, ly, z) => [s.x + lx * c - ly * sn, s.y + lx * sn + ly * c, z];
+const n = s.base.length;
+const B = s.base.map(p => W(p[0], p[1], s.z0)); const T = (s.top || s.base).map(p => W(p[0], p[1], s.z1));
+const body = [s.x, s.y, (s.z0 + s.z1) / 2];
+const faces = [{ pts: T, n: [0, 0, 1] }];
+for (let i = 0; i < n; i++) {
+const j = (i + 1) % n;
+const e = v3sub(B[j], B[i]); const up = v3sub(T[i], B[i]);
+let nn = v3cross(e, up); const len = Math.hypot(nn[0], nn[1], nn[2]);
+if (len < 1e-6) continue;
+nn = [nn[0] / len, nn[1] / len, nn[2] / len];
+const quad = [B[i], B[j], T[j], T[i]];
+if (v3dot(nn, v3sub(centroid(quad), body)) < 0) nn = [-nn[0], -nn[1], -nn[2]];
+faces.push({ pts: quad, n: nn });
+}
+for (const f of faces) {
+const fc = centroid(f.pts); if (v3dot(f.n, v3sub(c3.P, fc)) <= 0) continue;
+const lit = Math.max(0, v3dot(f.n, LIGHT)); const k = 0.45 + 0.55 * lit;
+const scr = projectPoly(f.pts.map(toCam));
+if (scr) fillScreen(scr, shade(s.color, k), shade(s.color, k * 0.7));
+}
+}
+function makeCarGroup(x, y, ang, paint, steer = 0, braking = false, turnSignal = 0) {
+const c = Math.cos(ang), s = Math.sin(ang);
+const at = (lx, ly) => [x + lx * c - ly * s, y + lx * s + ly * c];
+const hl = CAR.length / 2, hw = CAR.width / 2, wb = CAR.wheelBase / 2;
+const sp = [];
+const add = (lx, ly, a, base, top, z0, z1, color) => { const [px, py] = at(lx, ly); sp.push({ x: px, y: py, ang: a, base, top, z0, z1, color }); };
+const wheel = roundedLocal(7.8, 3.2, 2.5, 1);
+const halfTrack = CAR.trackWidth / 2;
+const steerLeft = ackermannAngle(steer, -halfTrack); const steerRight = ackermannAngle(steer, halfTrack);
+add(wb, -halfTrack, ang + steerLeft, wheel, null, 0, 15, '#111827');
+add(wb, halfTrack, ang + steerRight, wheel, null, 0, 15, '#111827');
+add(-wb, -halfTrack, ang, wheel, null, 0, 15, '#111827');
+add(-wb, halfTrack, ang, wheel, null, 0, 15, '#111827');
+add(hl + 0.5, -hw + 5, ang, rectLocal(1.5, 3.5), null, 11, 15, '#fde68a');
+add(hl + 0.5, hw - 5, ang, rectLocal(1.5, 3.5), null, 11, 15, '#fde68a');
+const tail = braking ? '#ff2222' : '#7f1d1d';
+add(-hl - 0.5, -hw + 5, ang, rectLocal(2, 5), null, 10, 16, tail);
+add(-hl - 0.5, hw - 5, ang, rectLocal(2, 5), null, 10, 16, tail);
+add(14, -hw - 1.5, ang, rectLocal(2.5, 1.8), null, 19, 23, paint);
+add(14, hw + 1.5, ang, rectLocal(2.5, 1.8), null, 19, 23, paint);
+add(0, 0, ang, roundedLocal(hl, hw, 9, 2), null, 4, 20, paint);
+add(-6, 0, ang, roundedLocal(27, 18.5, 8, 2), roundedLocal(21, 15, 6, 2), 20, 35, '#14213a');
+add(-6, 0, ang, roundedLocal(21, 15, 6, 2), null, 35, 36.5, paint);
+for (let i = -2; i <= 2; i++) add(hl - 1, i * 2.5, ang, rectLocal(0.6, 0.8), null, 8, 12, '#1f2937');
+add(-hl - 0.2, 0, ang, rectLocal(0.4, 6), null, 8, 12, '#f1f5f9');
+if (turnSignal !== 0) {
+const sgn = turnSignal; const blinkOn = Math.floor(performance.now() / 300) % 2 === 0;
+if (blinkOn) {
+add(hl + 0.5, sgn * (hw - 3), ang, rectLocal(1.5, 1.5), null, 14, 17, '#fb923c');
+add(-hl - 0.5, sgn * (hw - 3), ang, rectLocal(1.5, 1.5), null, 14, 17, '#fb923c');
+}
+}
+return { x, y, ang, specs: sp };
+}
+function splitBox(obs) {
+const ang = obs.angle || 0;
+const h = obs.type === 'curb' ? 5 : 30; const color = obs.type === 'curb' ? '#64748b' : '#475569';
+const alongX = obs.w >= obs.h; const L = alongX ? obs.w : obs.h; const T = alongX ? obs.h : obs.w;
+const n = Math.max(1, Math.ceil(L / 110)); const seg = L / n;
+const out = [];
+for (let i = 0; i < n; i++) {
+const off = -L / 2 + (i + 0.5) * seg;
+const lx = alongX ? off : 0, ly = alongX ? 0 : off;
+const cx = obs.x + lx * Math.cos(ang) - ly * Math.sin(ang);
+const cy = obs.y + lx * Math.sin(ang) + ly * Math.cos(ang);
+const hx = alongX ? seg / 2 : T / 2; const hy = alongX ? T / 2 : seg / 2;
+out.push({ x: cx, y: cy, specs: [{ x: cx, y: cy, ang, base: rectLocal(hx, hy), top: null, z0: 0, z1: h, color }] });
+}
+return out;
+}
+function buildRuntime(lvl) {
+const groups = [];
+for (const obs of lvl.obstacles) {
+if (obs.type === 'car') groups.push(makeCarGroup(obs.x, obs.y, obs.angle || 0, obs.color || '#475569', 0));
+else groups.push(...splitBox(obs));
+}
+const rt = { groups, center: null, lane: null, edgeIn: null, edgeOut: null };
+if (lvl.route) {
+rt.center = roundedRoute(lvl.route.corners, lvl.route.r);
+rt.lane = resampleClosed(offsetClosed(rt.center, LANE_OFFSET), 60);
+rt.edgeIn = offsetClosed(rt.center, ROAD_HALF);
+rt.edgeOut = offsetClosed(rt.center, -ROAD_HALF);
+}
+return rt;
+}
+const runtime = LEVELS.map(buildRuntime);
+
+// 13. ЗАГРУЗКА УРОВНЯ
+function loadLevel(idx) {
+levelIdx = (idx + LEVELS.length) % LEVELS.length;
+const lvl = LEVELS[levelIdx]; const rt = runtime[levelIdx];
+Object.assign(state, {
+x: lvl.start.x, y: lvl.start.y, angle: lvl.start.angle,
+speed: 0, gear: 'N', wheelAngle: 0, steer: 0,
+wheelGrabbed: false, wheelPointerId: null, wheelMoved: false, recenter: false,
+hits: 0, hitCooldown: 0, hitFlash: 0, shake: 0,
+won: false, overlapPct: 0, trail: [], time: 0, timerRunning: false,
+maneuvers: 0, jerk: 0, prevSpeed: 0, turnSignal: 0, distToTarget: 0
+});
+traffic = rt ? spawnTraffic(lvl, rt) : [];
+zoomStage = 0; baseZoom = computeBaseZoom(); camSnap = true;
+dom.winModal.classList.remove('show');
+setText(dom.hudLevel, `${levelIdx + 1} / ${LEVELS.length}`);
+lastStatusKey = ''; refreshLevelButtons(); updateZoomLabel();
+setStatus('accent', 'Заедь в зелёную зону и остановись');
+}
+// Свободный режим: пустая площадка
+function loadFreeMode() {
+freeMode = true;
+levelIdx = 0;
+const lvl = LEVELS[0];
+const rt = runtime[0];
+Object.assign(state, {
+x: 240, y: 380, angle: 0,
+speed: 0, gear: 'N', wheelAngle: 0, steer: 0,
+wheelGrabbed: false, wheelPointerId: null, wheelMoved: false, recenter: false,
+hits: 0, hitCooldown: 0, hitFlash: 0, shake: 0,
+won: false, overlapPct: 0, trail: [], time: 0, timerRunning: false,
+maneuvers: 0, jerk: 0, prevSpeed: 0, turnSignal: 0, distToTarget: 0
+});
+traffic = [];
+// для свободного режима рисуем без target и без препятствий
+const freeLvl = { ...lvl, obstacles: [], target: { x: 0, y: 0, angle: 0, w: 0, h: 0 }, route: null, traffic: [] };
+LEVELS.push(freeLvl);
+runtime.push({ groups: [], center: null, lane: null, edgeIn: null, edgeOut: null });
+levelIdx = LEVELS.length - 1;
+zoomStage = 0; baseZoom = 1; camSnap = true;
+dom.winModal.classList.remove('show');
+setText(dom.hudLevel, '∞');
+lastStatusKey = ''; refreshLevelButtons(); updateZoomLabel();
+setStatus('accent', 'Свободная парковка — тренируйся');
+}
+// Выход из свободного режима (при выборе обычного уровня)
+function leaveFreeModeIfNeeded() {
+if (LEVELS.length > 7) {
+LEVELS.pop();
+runtime.pop();
+}
+freeMode = false;
+}
+
+// 14. РАЗМЕТКА
+function gPoly(pts, color) { activeGPoly(pts, color); }
+function gPoly2D(pts, color) {
+ctx.beginPath();
+pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+}
+function gPoly3D(pts, color) {
+const scr = projectPoly(pts.map(p => toCam([p[0], p[1], GROUND_Z])));
+if (scr) fillScreen(scr, color, null);
+}
+function dashify(a, b, on, off) {
+const out = []; const len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 1e-6) return out;
+const ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
+let t = 0;
+while (t < len) {
+const t2 = Math.min(len, t + on);
+out.push([[a[0] + ux * t, a[1] + uy * t], [a[0] + ux * t2, a[1] + uy * t2]]);
+t = t2 + off;
+}
+return out;
+}
+function gLine(pts, width, color, dash) {
+const hw = width / 2;
+for (let i = 0; i < pts.length - 1; i++) {
+const a = pts[i], b = pts[i + 1];
+const segs = dash ? dashify(a, b, dash[0], dash[1]) : [[a, b]];
+for (const [p, q] of segs) {
+const dx = q[0] - p[0], dy = q[1] - p[1]; const len = Math.hypot(dx, dy);
+if (len < 1e-6) continue;
+const nx = -dy / len * hw, ny = dx / len * hw;
+gPoly([[p[0] + nx, p[1] + ny], [q[0] + nx, q[1] + ny], [q[0] - nx, q[1] - ny], [p[0] - nx, p[1] - ny]], color);
+}
+}
+}
+const closed = (pts) => (pts ? [...pts, pts[0]] : null);
+
+function predictedTracks() {
+const half = CAR.wheelBase / 2;
+const dir = (touch.rev || state.gear === 'R') ? -1 : 1;
+const steps = 22, stepLen = 8 * dir;
+let a = state.angle;
+let rx = state.x - Math.cos(a) * half; let ry = state.y - Math.sin(a) * half;
+const left = [], right = [], rearLeft = [], rearRight = [], frontLeft = [], frontRight = [];
+const halfW = CAR.width / 2, halfTrack = CAR.trackWidth / 2;
+for (let i = 0; i < steps; i++) {
+const dA = (stepLen / CAR.wheelBase) * Math.tan(state.steer);
+rx += Math.cos(a + dA / 2) * stepLen; ry += Math.sin(a + dA / 2) * stepLen; a += dA;
+const cx = rx + Math.cos(a) * half; const cy = ry + Math.sin(a) * half;
+const c = Math.cos(a), sn = Math.sin(a), nx = -sn, ny = c;
+left.push([cx + nx * halfW, cy + ny * halfW]); right.push([cx - nx * halfW, cy - ny * halfW]);
+rearLeft.push([rx + nx * halfTrack, ry + ny * halfTrack]); rearRight.push([rx - nx * halfTrack, ry - ny * halfTrack]);
+frontLeft.push([rx + c * CAR.wheelBase + nx * halfTrack, ry + sn * CAR.wheelBase + ny * halfTrack]);
+frontRight.push([rx + c * CAR.wheelBase - nx * halfTrack, ry + sn * CAR.wheelBase - ny * halfTrack]);
+}
+return { left, right, rearLeft, rearRight, frontLeft, frontRight, dir };
+}
+
+function drawGround(lvl) {
+const rt = runtime[levelIdx];
+const PAD = 400;
+gPoly([[-PAD, -PAD], [WORLD_W + PAD, -PAD], [WORLD_W + PAD, WORLD_H + PAD], [-PAD, WORLD_H + PAD]], '#1a2230');
+gPoly([[0, 0], [WORLD_W, 0], [WORLD_W, WORLD_H], [0, WORLD_H]], nightMode ? '#0a0e14' : '#242e3c');
+gLine([[0, 0], [WORLD_W, 0], [WORLD_W, WORLD_H], [0, WORLD_H], [0, 0]], 4, '#3b4b61', null);
+if (rt && rt.center) {
+gLine(closed(rt.edgeIn), 3, '#e2e8f0', null);
+gLine(closed(rt.edgeOut), 3, '#e2e8f0', null);
+gLine(closed(rt.center), 2.5, 'rgba(226,232,240,0.7)', [16, 12]);
+for (let i = 20; i < rt.center.length - 2; i += 40) {
+const a = rt.center[i], b = rt.center[(i + 1) % rt.center.length];
+const dx = b[0] - a[0], dy = b[1] - a[1]; const len = Math.hypot(dx, dy) || 1;
+const ux = dx / len, uy = dy / len; const nx = -uy, ny = ux;
+const tip = [a[0] + ux * 12, a[1] + uy * 12];
+const base1 = [a[0] - ux * 4 + nx * 6, a[1] - uy * 4 + ny * 6];
+const base2 = [a[0] - ux * 4 - nx * 6, a[1] - uy * 4 - ny * 6];
+gPoly([tip, base1, base2], 'rgba(226,232,240,0.5)');
+}
+}
+const footprints = lvl.obstacles.filter(o => o.type === 'car');
+for (const t of traffic) footprints.push({ x: t.x, y: t.y, w: CAR.length, h: CAR.width, angle: t.angle });
+footprints.push({ x: state.x, y: state.y, w: CAR.length, h: CAR.width, angle: state.angle });
+for (const f of footprints) gPoly(toPts(getRectCorners(f.x, f.y, f.w + 6, f.h + 6, f.angle || 0)), 'rgba(0,0,0,0.28)');
+for (const o of lvl.obstacles) {
+if (o.type !== 'car') continue;
+const c = toPts(getRectCorners(o.x, o.y, CAR.length + 20, CAR.width + 20, o.angle || 0));
+gLine([c[0], c[1], c[2], c[3], c[0]], 2.5, 'rgba(241,245,249,0.85)', null);
+}
+if (!freeMode && lvl.target && lvl.target.w > 0) {
+const ok = state.overlapPct === 100;
+const tz = toPts(getRectCorners(lvl.target.x, lvl.target.y, lvl.target.w, lvl.target.h, lvl.target.angle));
+gPoly(tz, ok ? 'rgba(34,197,94,0.5)' : 'rgba(34,197,94,0.3)');
+gLine([tz[0], tz[1], tz[2], tz[3], tz[0]], 3.5, ok ? '#4ade80' : '#22c55e', [10, 6]);
+const pSize = Math.min(lvl.target.w, lvl.target.h) * 0.4;
+if (viewMode === 2) {
+ctx.save(); ctx.translate(lvl.target.x, lvl.target.y); ctx.rotate(lvl.target.angle);
+ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.font = `bold ${pSize}px sans-serif`;
+ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('P', 0, 0); ctx.restore();
+}
+}
+if (state.trail.length > 1) {
+const halfTrack = CAR.trackWidth / 2;
+for (let side of [-1, 1]) {
+const path = [];
+for (let i = 0; i < state.trail.length; i++) {
+const p = state.trail[i]; const q = state.trail[Math.min(i + 1, state.trail.length - 1)];
+const dx = q.x - p.x, dy = q.y - p.y; const len = Math.hypot(dx, dy) || 1;
+const nx = -dy / len, ny = dx / len;
+path.push([p.x + nx * halfTrack * side, p.y + ny * halfTrack * side]);
+}
+const alpha = Math.min(0.35, state.trail.length / 100 * 0.35);
+gLine(path, 3, `rgba(20,20,20,${alpha})`, null);
+}
+}
+if (showGuides) {
+const tr = predictedTracks();
+const col = tr.dir < 0 ? 'rgba(245,158,11,0.7)' : 'rgba(56,189,248,0.7)';
+gLine(tr.left, 2.2, col, null); gLine(tr.right, 2.2, col, null);
+gLine(tr.rearLeft, 1.2, 'rgba(226,232,240,0.42)', [5, 5]);
+gLine(tr.rearRight, 1.2, 'rgba(226,232,240,0.42)', [5, 5]);
+gLine(tr.frontLeft, 1.2, 'rgba(226,232,240,0.42)', [5, 5]);
+gLine(tr.frontRight, 1.2, 'rgba(226,232,240,0.42)', [5, 5]);
+}
+}
+
+// 15. РЕНДЕР 2D
+function computeBraking() {
+const gas = keys.ArrowUp || keys.KeyW || touch.gas;
+const rev = keys.ArrowDown || keys.KeyS || touch.rev;
+return !!(touch.brake || keys.Space || keys.ArrowDown || keys.KeyS || (touch.rev && state.speed > 5) || (state.speed > 20 && !gas && !rev));
+}
+function drawCarBody2D(x, y, w, h, angle, color, isPlayer = false, steer = 0) {
+ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+ctx.fillStyle = isPlayer ? '#0369a1' : '#334155';
+ctx.fillRect(w * 0.14, -CAR.mirrorSpan / 2, 9, 6); ctx.fillRect(w * 0.14, CAR.mirrorSpan / 2 - 6, 9, 6);
+const wheelL = 18, wheelW = 7;
+const frontX = isPlayer ? CAR.wheelBase / 2 : w / 2 - 18;
+const rearX = isPlayer ? -CAR.wheelBase / 2 : -w / 2 + 18;
+const wheelY = CAR.trackWidth / 2;
+const steerLeft = ackermannAngle(steer, -wheelY); const steerRight = ackermannAngle(steer, wheelY);
+const drawWheel = (wx, wy, wa) => { ctx.save(); ctx.translate(wx, wy); ctx.rotate(wa); ctx.fillStyle = '#0d1117'; ctx.beginPath(); ctx.roundRect(-wheelL / 2, -wheelW / 2, wheelL, wheelW, 2); ctx.fill(); ctx.restore(); };
+drawWheel(rearX, -wheelY, 0); drawWheel(rearX, wheelY, 0);
+drawWheel(frontX, -wheelY, steerLeft); drawWheel(frontX, wheelY, steerRight);
+ctx.fillStyle = isPlayer && state.hitFlash > 0 ? '#ef4444' : color;
+ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 9); ctx.fill();
+ctx.lineWidth = 1.6; ctx.strokeStyle = isPlayer ? '#7dd3fc' : 'rgba(255,255,255,0.2)'; ctx.stroke();
+ctx.fillStyle = '#0c1624';
+ctx.beginPath(); ctx.roundRect(w / 2 - 32, -h / 2 + 4, 15, h - 8, 3); ctx.fill();
+ctx.beginPath(); ctx.roundRect(-w / 2 + 12, -h / 2 + 5, 11, h - 10, 2); ctx.fill();
+ctx.fillStyle = isPlayer ? '#fef08a' : '#cbd5e1';
+ctx.fillRect(w / 2 - 3, -h / 2 + 4, 3, 8); ctx.fillRect(w / 2 - 3, h / 2 - 12, 3, 8);
+const braking = isPlayer && computeBraking();
+if (braking) {
+const g = ctx.createRadialGradient(-w / 2 - 2, 0, 4, -w / 2 - 2, 0, 18);
+g.addColorStop(0, 'rgba(255,60,60,0.55)'); g.addColorStop(1, 'rgba(255,60,60,0)');
+ctx.fillStyle = g; ctx.fillRect(-w / 2 - 20, -h / 2 - 6, 36, h + 12);
+}
+ctx.fillStyle = braking ? '#ff2222' : '#7f1d1d';
+ctx.fillRect(-w / 2 - 2, -h / 2 + 3, 4, 10); ctx.fillRect(-w / 2 - 2, h / 2 - 13, 4, 10);
+if (isPlayer && state.turnSignal !== 0) {
+const sgn = state.turnSignal; const blink = Math.floor(performance.now() / 300) % 2 === 0;
+if (blink) {
+ctx.fillStyle = '#fb923c';
+ctx.fillRect(w / 2 - 6, sgn * (h / 2 - 10) - 3, 6, 6);
+ctx.fillRect(-w / 2, sgn * (h / 2 - 10) - 3, 6, 6);
+}
+}
+ctx.restore();
+}
+function render2D(lvl) {
+if (nightMode) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, viewW, viewH); }
+else { ctx.fillStyle = '#0b0f15'; ctx.fillRect(0, 0, viewW, viewH); }
+const s = cam.scale; const cx = cam.x; const cy = cam.y;
+ctx.save(); ctx.translate(viewW / 2 + shakeX, viewH / 2 + shakeY); ctx.scale(s, s); ctx.translate(-cx, -cy);
+activeGPoly = gPoly2D;
+drawGround(lvl);
+if (nightMode) {
+const c = Math.cos(state.angle), sn = Math.sin(state.angle);
+const hl = CAR.length / 2, hw = CAR.width / 2; const lightLen = 220;
+for (const side of [-1, 1]) {
+const fx = state.x + c * (hl - 2) - sn * (side * hw * 0.6);
+const fy = state.y + sn * (hl - 2) + c * (side * hw * 0.6);
+const g = ctx.createRadialGradient(fx, fy, 5, fx + c * lightLen * 0.5, fy + sn * lightLen * 0.5, lightLen);
+g.addColorStop(0, 'rgba(255,250,200,0.35)'); g.addColorStop(1, 'rgba(255,250,200,0)');
+ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(fx, fy);
+const a1 = state.angle - 0.35, a2 = state.angle + 0.35;
+ctx.lineTo(fx + Math.cos(a1) * lightLen, fy + Math.sin(a1) * lightLen);
+ctx.lineTo(fx + Math.cos(a2) * lightLen, fy + Math.sin(a2) * lightLen);
+ctx.closePath(); ctx.fill();
+}
+}
+for (const obs of lvl.obstacles) {
+if (obs.type === 'car') drawCarBody2D(obs.x, obs.y, obs.w, obs.h, obs.angle || 0, obs.color || '#475569', false, 0);
+else {
+ctx.save(); ctx.translate(obs.x, obs.y); ctx.rotate(obs.angle || 0);
+if (obs.type === 'curb') {
+const stripes = 8; const sw = obs.w / stripes, sh = obs.h / stripes;
+for (let i = 0; i < stripes; i++) for (let j = 0; j < stripes; j++) {
+ctx.fillStyle = (i + j) % 2 === 0 ? '#f59e0b' : '#1f2937';
+ctx.fillRect(-obs.w / 2 + i * sw, -obs.h / 2 + j * sh, sw, sh);
+}
+} else {
+ctx.fillStyle = '#334155'; ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2;
+ctx.fillRect(-obs.w / 2, -obs.h / 2, obs.w, obs.h); ctx.strokeRect(-obs.w / 2, -obs.h / 2, obs.w, obs.h);
+}
+ctx.restore();
+}
+}
+for (const t of traffic) drawCarBody2D(t.x, t.y, CAR.length, CAR.width, t.angle, t.color, false, t.steer);
+drawCarBody2D(state.x, state.y, CAR.length, CAR.width, state.angle, playerPaint(), true, state.steer);
+ctx.restore();
+if (nightMode) {
+const g = ctx.createRadialGradient(viewW / 2, viewH / 2, 80, viewW / 2, viewH / 2, 400);
+g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.6, 'rgba(0,0,0,0.7)'); g.addColorStop(1, 'rgba(0,0,0,0.95)');
+ctx.fillStyle = g; ctx.fillRect(0, 0, viewW, viewH);
+}
+}
+
+// 16. РЕНДЕР 3D
+function buildCamera3D(mode) {
+const yaw = cam.yaw; const base = CAM3[mode]; const D = base.D; const H = base.H;
+const P = [cam.x - Math.cos(yaw) * D, cam.y - Math.sin(yaw) * D, H];
+const Q = [cam.x + Math.cos(yaw) * 30, cam.y + Math.sin(yaw) * 30, 14];
+const F = v3norm(v3sub(Q, P)); const R = v3norm(v3cross([0, 0, 1], F)); const U = v3cross(F, R);
+const focal = viewH * 0.95 * clamp(cam.scale, 0.4, 2.0);
+c3 = { P, F, R, U, focal, cx: viewW / 2 + shakeX, cy: viewH / 2 + shakeY };
+}
+function drawCarShadow3D(x, y, ang, length, width) {
+const c = Math.cos(ang), s = Math.sin(ang); const rx = length / 2, ry = width / 2;
+const pts = [];
+for (let i = 0; i < 16; i++) {
+const a = i / 16 * Math.PI * 2; const lx = rx * Math.cos(a), ly = ry * Math.sin(a);
+pts.push([x + lx * c - ly * s, y + lx * s + ly * c, 0.35]);
+}
+const scr = projectPoly(pts.map(toCam)); if (scr) fillScreen(scr, 'rgba(0,0,0,0.35)', null);
+}
+function drawHeadlights3D() {
+const c = Math.cos(state.angle), sn = Math.sin(state.angle);
+const hl = CAR.length / 2, hw = CAR.width / 2; const lightLen = 220;
+for (const side of [-1, 1]) {
+const fx = state.x + c * (hl - 2) - sn * (side * hw * 0.6);
+const fy = state.y + sn * (hl - 2) + c * (side * hw * 0.6);
+const a1 = state.angle - 0.35, a2 = state.angle + 0.35;
+const p1 = toCam([fx, fy, 10]); const p2 = toCam([fx + Math.cos(a1) * lightLen, fy + Math.sin(a1) * lightLen, 0.35]);
+const p3 = toCam([fx + Math.cos(a2) * lightLen, fy + Math.sin(a2) * lightLen, 0.35]);
+if (p1[2] < NEAR || p2[2] < NEAR || p3[2] < NEAR) continue;
+const s1 = [c3.cx + p1[0] * c3.focal / p1[2], c3.cy - p1[1] * c3.focal / p1[2]];
+const s2 = [c3.cx + p2[0] * c3.focal / p2[2], c3.cy - p2[1] * c3.focal / p2[2]];
+const s3 = [c3.cx + p3[0] * c3.focal / p3[2], c3.cy - p3[1] * c3.focal / p3[2]];
+const grd = ctx.createLinearGradient(s1[0], s1[1], (s2[0] + s3[0]) / 2, (s2[1] + s3[1]) / 2);
+grd.addColorStop(0, 'rgba(255,250,200,0.4)'); grd.addColorStop(1, 'rgba(255,250,200,0)');
+ctx.fillStyle = grd; ctx.beginPath(); ctx.moveTo(s1[0], s1[1]); ctx.lineTo(s2[0], s2[1]); ctx.lineTo(s3[0], s3[1]); ctx.closePath(); ctx.fill();
+}
+}
+function render3D(lvl) {
+const g = ctx.createLinearGradient(0, 0, 0, viewH);
+if (nightMode) { g.addColorStop(0, '#050810'); g.addColorStop(0.5, '#02040a'); g.addColorStop(1, '#000000'); }
+else { g.addColorStop(0, '#1a2536'); g.addColorStop(0.5, '#0c121b'); g.addColorStop(1, '#0b0f15'); }
+ctx.fillStyle = g; ctx.fillRect(0, 0, viewW, viewH);
+buildCamera3D(VIEW_MODES[viewMode]);
+activeGPoly = gPoly3D;
+drawGround(lvl);
+if (nightMode) drawHeadlights3D();
+const groups = runtime[levelIdx] ? runtime[levelIdx].groups.slice() : [];
+for (const t of traffic) groups.push(makeCarGroup(t.x, t.y, t.angle, t.color, t.steer));
+const braking = computeBraking();
+groups.push(makeCarGroup(state.x, state.y, state.angle, state.hitFlash > 0 ? '#ef4444' : playerPaint(), state.steer, braking, state.turnSignal));
+const eye = c3.P;
+for (const grp of groups) grp.dist = Math.hypot(grp.x - eye[0], grp.y - eye[1], 20 - eye[2]);
+groups.sort((a, b) => b.dist - a.dist);
+for (const grp of groups) {
+if (grp.specs.length > 8) drawCarShadow3D(grp.x, grp.y, grp.ang || 0, CAR.length, CAR.width);
+for (const sp of grp.specs) drawPrism3D(sp);
+}
+if (braking) {
+const c = Math.cos(state.angle), sn = Math.sin(state.angle);
+const hl = CAR.length / 2;
+const rx = state.x - c * (hl + 4), ry = state.y - sn * (hl + 4);
+const p = toCam([rx, ry, 12]);
+if (p[2] >= NEAR) {
+const sx = c3.cx + p[0] * c3.focal / p[2]; const sy = c3.cy - p[1] * c3.focal / p[2];
+const grd = ctx.createRadialGradient(sx, sy, 2, sx, sy, 28);
+grd.addColorStop(0, 'rgba(255,60,60,0.55)'); grd.addColorStop(1, 'rgba(255,60,60,0)');
+ctx.fillStyle = grd; ctx.fillRect(sx - 28, sy - 28, 56, 56);
+}
+}
+if (nightMode) {
+const vg = ctx.createRadialGradient(viewW / 2, viewH / 2, 100, viewW / 2, viewH / 2, 400);
+vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.7, 'rgba(0,0,0,0.7)'); vg.addColorStop(1, 'rgba(0,0,0,0.95)');
+ctx.fillStyle = vg; ctx.fillRect(0, 0, viewW, viewH);
+}
+}
+
+// 17. ПАРКТРОНИК — ПОДСВЕТКА КРАЁВ
+function drawEdgeGlow(v, intensity, rgb) {
+const band = Math.min(viewW, viewH) * 0.28;
+const edges = [];
+if (v[1] < -0.05) edges.push({ w: -v[1], side: 'top' });
+if (v[1] > 0.05) edges.push({ w: v[1], side: 'bottom' });
+if (v[0] < -0.05) edges.push({ w: -v[0], side: 'left' });
+if (v[0] > 0.05) edges.push({ w: v[0], side: 'right' });
+for (const e of edges) {
+let g, x, y, w, h;
+if (e.side === 'top') { g = ctx.createLinearGradient(0, 0, 0, band); x = 0; y = 0; w = viewW; h = band; }
+else if (e.side === 'bottom') { g = ctx.createLinearGradient(0, viewH, 0, viewH - band); x = 0; y = viewH - band; w = viewW; h = band; }
+else if (e.side === 'left') { g = ctx.createLinearGradient(0, 0, band, 0); x = 0; y = 0; w = band; h = viewH; }
+else { g = ctx.createLinearGradient(viewW, 0, viewW - band, 0); x = viewW - band; y = 0; w = band; h = viewH; }
+const a = clamp(intensity * e.w, 0, 1) * 0.6;
+g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+}
+}
+function drawParkGlow() {
+const is2D = VIEW_MODES[viewMode] === 'top';
+const c = Math.cos(state.angle), s = Math.sin(state.angle);
+const rx = -s, ry = c;
+const sides = [
+{ d: state.sensF, v2: [c, s], v3: [0, -1] },
+{ d: state.sensR, v2: [-c, -s], v3: [0, 1] },
+{ d: state.sensSR, v2: [rx, ry], v3: [1, 0] },
+{ d: state.sensSL, v2: [-rx, -ry], v3: [-1, 0] }
+];
+for (const sd of sides) {
+const m = sd.d / PPM;
+const intensity = clamp((2.0 - m) / 1.6, 0, 1);
+if (intensity <= 0.01) continue;
+const rgb = m < 0.4 ? '255,70,70' : (m < 1.0 ? '251,191,36' : '56,189,248');
+drawEdgeGlow(is2D ? sd.v2 : sd.v3, intensity, rgb);
+}
+}
+
+// 18. ОБЩИЙ РЕНДЕР
+function render() {
+ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+const lvl = LEVELS[levelIdx];
+const k = state.shake * 6;
+shakeX = state.shake > 0 ? (Math.random() - 0.5) * k : 0;
+shakeY = state.shake > 0 ? (Math.random() - 0.5) * k : 0;
+if (VIEW_MODES[viewMode] === 'top') render2D(lvl); else render3D(lvl);
+drawParkGlow();
+drawSteeringWheel();
+for (const c of confetti) {
+ctx.globalAlpha = clamp(c.life / 1.5, 0, 1);
+ctx.fillStyle = c.color; ctx.fillRect(c.x - 4, c.y - 4, 8, 8);
+}
+ctx.globalAlpha = 1;
+}
+function drawSteeringWheel() {
+const size = wheelCanvas.width; const cx = size / 2, cy = size / 2; const r = size * 0.41;
+wctx.clearRect(0, 0, size, size);
+wctx.save();
+wctx.strokeStyle = state.wheelGrabbed ? 'rgba(56,189,248,0.65)' : 'rgba(148,163,184,0.25)';
+wctx.lineWidth = 5; wctx.beginPath(); wctx.arc(cx, cy, r + 10, 0, Math.PI * 2); wctx.stroke();
+wctx.translate(cx, cy); wctx.rotate(state.wheelAngle);
+wctx.strokeStyle = state.wheelGrabbed ? '#38bdf8' : '#cbd5e1';
+wctx.lineWidth = 30; wctx.beginPath(); wctx.arc(0, 0, r - 10, 0, Math.PI * 2); wctx.stroke();
+wctx.fillStyle = '#f59e0b'; wctx.fillRect(-8, -(r + 5), 16, 30);
+wctx.strokeStyle = '#64748b'; wctx.lineWidth = 20;
+wctx.beginPath(); wctx.moveTo(-r + 20, 0); wctx.lineTo(r - 20, 0); wctx.moveTo(0, 0); wctx.lineTo(0, r - 16); wctx.stroke();
+wctx.fillStyle = '#1e293b'; wctx.beginPath(); wctx.arc(0, 0, 44, 0, Math.PI * 2); wctx.fill();
+wctx.strokeStyle = '#475569'; wctx.lineWidth = 5; wctx.stroke();
+wctx.restore();
+}
+function getPointerAngle(e) {
+const rect = wheelCanvas.getBoundingClientRect();
+return Math.atan2(e.clientY - (rect.top + rect.height / 2), e.clientX - (rect.left + rect.width / 2));
+}
+let lastTapTime = 0, lastTapX = 0, lastTapY = 0;
+wheelCanvas.addEventListener('pointerdown', (e) => {
+e.preventDefault();
+try { wheelCanvas.setPointerCapture(e.pointerId); } catch (err) {}
+state.wheelGrabbed = true; state.wheelPointerId = e.pointerId;
+state.lastPointerAngle = getPointerAngle(e);
+state.wheelDownX = e.clientX; state.wheelDownY = e.clientY; state.wheelMoved = false;
+});
+wheelCanvas.addEventListener('pointermove', (e) => {
+if (!state.wheelGrabbed || e.pointerId !== state.wheelPointerId) return;
+e.preventDefault();
+const cur = getPointerAngle(e);
+let delta = cur - state.lastPointerAngle;
+if (delta > Math.PI) delta -= Math.PI * 2; if (delta < -Math.PI) delta += Math.PI * 2;
+state.lastPointerAngle = cur;
+const maxRad = CAR.maxWheelTurns * Math.PI * 2;
+const newAngle = clamp(state.wheelAngle + delta, -maxRad, maxRad);
+if (Math.abs(newAngle - state.wheelAngle) > 0.05) state.wheelMoved = true;
+state.wheelAngle = newAngle; state.recenter = false;
+});
+function releaseWheel(e) {
+if (e && e.pointerId !== state.wheelPointerId) return;
+if (e && e.type === 'pointerup') {
+const now = performance.now();
+const dx = e.clientX - lastTapX, dy = e.clientY - lastTapY;
+if (now - lastTapTime < 320 && Math.hypot(dx, dy) < 40) {
+state.recenter = true; beep(520, 0.05, 'sine', 0.05);
+lastTapTime = 0; lastTapX = 0; lastTapY = 0;
+} else {
+lastTapTime = now; lastTapX = e.clientX; lastTapY = e.clientY;
+}
+}
+state.wheelGrabbed = false; state.wheelPointerId = null; state.wheelMoved = false;
+}
+wheelCanvas.addEventListener('pointerup', releaseWheel);
+wheelCanvas.addEventListener('pointercancel', releaseWheel);
+wheelCanvas.addEventListener('lostpointercapture', releaseWheel);
+
+// 19. ВВОД
+function resetInput() {
+for (const k in keys) keys[k] = false;
+touch.gas = touch.rev = touch.brake = false;
+dom.btnGas.classList.remove('pressed'); dom.btnRev.classList.remove('pressed'); dom.btnBrake.classList.remove('pressed');
+}
+const BLOCKED_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'];
+window.addEventListener('keydown', (e) => {
+if (BLOCKED_KEYS.includes(e.code)) e.preventDefault();
+keys[e.code] = true; if (e.repeat) return;
+if (e.code === 'KeyR') loadLevel(levelIdx);
+else if (e.code === 'KeyG') toggleGuides();
+else if (e.code === 'KeyC') cycleView();
+else if (e.code === 'KeyM') toggleSound();
+else if (e.code === 'Equal' || e.code === 'NumpadAdd') zoomIn();
+else if (e.code === 'Minus' || e.code === 'NumpadSubtract') zoomOut();
+});
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+window.addEventListener('blur', resetInput);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { resetInput(); if (engineGain) engineGain.gain.value = 0; } });
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) b.blur(); });
+function bindPedal(btn, key) {
+const on = (e) => { e.preventDefault(); touch[key] = true; btn.classList.add('pressed'); try { btn.setPointerCapture(e.pointerId); } catch (err) {} };
+const off = (e) => { e.preventDefault(); touch[key] = false; btn.classList.remove('pressed'); };
+btn.addEventListener('pointerdown', on); btn.addEventListener('pointerup', off);
+btn.addEventListener('pointercancel', off); btn.addEventListener('lostpointercapture', off);
+}
+bindPedal(dom.btnGas, 'gas'); bindPedal(dom.btnRev, 'rev'); bindPedal(dom.btnBrake, 'brake');
+
+// 20. ЗВУК
+let audioCtx = null, engineGain = null, engineOsc = null, engineOsc2 = null;
+function ensureAudio() {
+if (!soundOn) return;
+if (!audioCtx) {
+try {
+audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+} catch (e) { audioCtx = null; return; }
+}
+if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+if (!engineGain && audioCtx) {
+try {
+engineOsc = audioCtx.createOscillator();
+engineOsc2 = audioCtx.createOscillator();
+engineGain = audioCtx.createGain();
+engineOsc.type = 'sawtooth';
+engineOsc2.type = 'triangle';
+engineOsc.frequency.value = 60;
+engineOsc2.frequency.value = 90;
+engineGain.gain.value = 0;
+const filter = audioCtx.createBiquadFilter();
+filter.type = 'lowpass'; filter.frequency.value = 420;
+engineOsc.connect(filter); engineOsc2.connect(filter);
+filter.connect(engineGain); engineGain.connect(audioCtx.destination);
+engineOsc.start(); engineOsc2.start();
+} catch (e) {}
+}
+}
+function beep(freq, dur, type = 'sine', vol = 0.1) {
+if (!soundOn) return;
+ensureAudio();
+if (!audioCtx) return;
+try {
+const o = audioCtx.createOscillator();
+const g = audioCtx.createGain();
+o.type = type; o.frequency.value = freq;
+g.gain.setValueAtTime(0, audioCtx.currentTime);
+g.gain.linearRampToValueAtTime(vol, audioCtx.currentTime + 0.01);
+g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+o.connect(g); g.connect(audioCtx.destination);
+o.start(); o.stop(audioCtx.currentTime + dur + 0.02);
+} catch (e) {}
+}
+function updateEngineSound() {
+if (!soundOn || !engineGain || !engineOsc || !engineOsc2) return;
+const spd = Math.abs(state.speed) / CAR.maxSpeedFwd;
+const targetGain = 0.015 + spd * 0.055;
+const targetFreq = 55 + spd * 180;
+try {
+engineGain.gain.value += (targetGain - engineGain.gain.value) * 0.1;
+engineOsc.frequency.value += (targetFreq - engineOsc.frequency.value) * 0.15;
+engineOsc2.frequency.value += (targetFreq * 1.5 - engineOsc2.frequency.value) * 0.15;
+} catch (e) {}
+}
+function setStatus(kind, text) {
+const key = kind + '|' + text;
+if (key === lastStatusKey) return;
+lastStatusKey = key;
+const colors = { ok: 'var(--ok)', warn: 'var(--warn)', err: 'var(--err)', accent: 'var(--accent)' };
+dom.statusDot.style.background = colors[kind] || colors.accent;
+setText(dom.statusText, text);
+}
+
+// 21. ИГРОВОЙ ЦИКЛ
+let lastTime = performance.now();
+let acc = 0;
+const FIXED_DT = 1 / 60;
+function frame(now) {
+const dt = Math.min(0.1, (now - lastTime) / 1000);
+lastTime = now;
+acc += dt;
+let steps = 0;
+while (acc >= FIXED_DT && steps < 4) {
+stepPhysics(FIXED_DT);
+updateCamera(FIXED_DT);
+acc -= FIXED_DT;
+steps++;
+}
+if (steps === 4) acc = 0;
+render();
+requestAnimationFrame(frame);
+}
+
+// 22. ИНИЦИАЛИЗАЦИЯ
+dom.btnZoomMode.addEventListener('click', () => { autoZoom = !autoZoom; updateZoomLabel(); });
+dom.btnZoomOut.addEventListener('click', zoomOut); dom.btnZoomIn.addEventListener('click', zoomIn);
+dom.btnView.addEventListener('click', cycleView); dom.btnPaint.addEventListener('click', cyclePaint);
+dom.btnGuides.addEventListener('click', toggleGuides); dom.btnSound.addEventListener('click', toggleSound);
+dom.btnAutoCenter.addEventListener('click', toggleAutoCenter); dom.btnNight.addEventListener('click', toggleNight);
+dom.btnInvert.addEventListener('click', toggleInvert);
+dom.btnDiffEasy.addEventListener('click', () => setDifficulty('easy'));
+dom.btnDiffNormal.addEventListener('click', () => setDifficulty('normal'));
+dom.btnDiffHard.addEventListener('click', () => setDifficulty('hard'));
+dom.btnReset.addEventListener('click', () => loadLevel(levelIdx));
+dom.btnReplay.addEventListener('click', () => { dom.winModal.classList.remove('show'); loadLevel(levelIdx); });
+dom.btnNext.addEventListener('click', () => { dom.winModal.classList.remove('show'); if (freeMode) { leaveFreeModeIfNeeded(); } loadLevel(levelIdx + 1); });
+dom.btnRandom.addEventListener('click', () => { leaveFreeModeIfNeeded(); loadLevel(Math.floor(Math.random() * 7)); });
+dom.btnFree.addEventListener('click', () => { leaveFreeModeIfNeeded(); loadFreeMode(); });
+dom.btnTrophies.addEventListener('click', showTrophies);
+dom.btnCloseTrophies.addEventListener('click', () => dom.trophiesModal.classList.remove('show'));
+dom.btnSettings.addEventListener('click', (e) => { e.stopPropagation(); dom.settingsMenu.classList.toggle('show'); });
+document.addEventListener('click', (e) => {
+if (!dom.settingsMenu.contains(e.target) && e.target !== dom.btnSettings) dom.settingsMenu.classList.remove('show');
+});
+window.addEventListener('resize', resizeView);
+window.addEventListener('orientationchange', () => setTimeout(resizeView, 150));
+
+updatePaintButton();
+updateTrophiesDisplay();
+buildLevelButtons();
+setDifficulty('normal');
+resizeView();
+loadLevel(0);
+requestAnimationFrame(frame);
+
+// Разблокировка звука по первому взаимодействию
+const unlockAudio = () => { ensureAudio(); window.removeEventListener('pointerdown', unlockAudio); window.removeEventListener('keydown', unlockAudio); };
+window.addEventListener('pointerdown', unlockAudio);
+window.addEventListener('keydown', unlockAudio);
+
+})();
+</script>
+</body>
+</html>

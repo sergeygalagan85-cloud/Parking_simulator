@@ -32,6 +32,7 @@ const STAGE_K_TOP = [1.0, 1.35, 1.8]; // 2D: стадия 0 вмещает ма�
  const STAGE_ENTER = [Infinity, 300, 130];
  const STAGE_EXIT = [Infinity, 380, 190];
  const TRAFFIC_SAFE_DIST = 18 * PPM;
+const LAYER_K = 1.5, LAYER_PAD = 40; // разрешение и поле статичного слоя 2D
 const TRAFFIC_STUCK_TIME = 3;     // сек. без движения, после которых машину переставляем
 const TRAFFIC_STUCK_PLAYER = 8;   // то же, если её держит игрок (даём время уехать)
  const VIEW_MODES = ['chase', 'high', 'top'];

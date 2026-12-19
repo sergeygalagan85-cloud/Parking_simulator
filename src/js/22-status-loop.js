@@ -23,6 +23,7 @@ acc -= FIXED_DT;
 steps++;
 }
 if (steps === 4) acc = 0;
+updateSparks(dt);
 render();
 requestAnimationFrame(frame);
 }

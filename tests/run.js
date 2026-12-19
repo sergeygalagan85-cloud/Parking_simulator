@@ -123,5 +123,26 @@ test('в 2D машина и место парковки помещаются в 
     }
   }
 });
+
+test('отрисовка во всех трёх видах работает на каждом уровне без ошибок', () => {
+  for (let i = 0; i < LEVELS.length; i++) {
+    game.loadLevel(i);
+    for (const want of [0, 1, 2]) {
+      for (let k = 0; k < 3 && game.viewMode !== want; k++) game.cycleView();
+      for (let f = 0; f < 3; f++) { game.stepPhysics(DT); game.render(); }
+    }
+  }
+});
+
+test('на каждом уровне есть декорации за пределами поля (деревья и здания)', () => {
+  for (let i = 0; i < LEVELS.length; i++) {
+    assert.ok(runtime[i].props.length >= 10, 'уровень ' + (i + 1) + ': декораций ' + runtime[i].props.length);
+    for (const p of runtime[i].props) {
+      const inside = p.x > 0 && p.x < 1280 && p.y > 0 && p.y < 760;
+      assert.ok(!inside, 'декорация внутри поля на уровне ' + (i + 1));
+    }
+  }
+});
+
 console.log(failed ? `\nПровалено тестов: ${failed}` : '\nВсе тесты прошли');
 process.exitCode = failed ? 1 : 0;

@@ -1,5 +1,6 @@
 // 13. ЗАГРУЗКА УРОВНЯ
 function loadLevel(idx) {
+sparks = [];
 levelIdx = (idx + LEVELS.length) % LEVELS.length;
 const lvl = LEVELS[levelIdx]; const rt = runtime[levelIdx];
 Object.assign(state, {

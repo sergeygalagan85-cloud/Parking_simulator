@@ -27,7 +27,7 @@ for (const f of faces) {
 const fc = centroid(f.pts); if (v3dot(f.n, v3sub(c3.P, fc)) <= 0) continue;
 const lit = Math.max(0, v3dot(f.n, LIGHT)); const k = 0.45 + 0.55 * lit;
 const scr = projectPoly(f.pts.map(toCam));
-if (scr) fillScreen(scr, shade(s.color, k), shade(s.color, k * 0.7));
+if (scr) { const dz = toCam(fc)[2]; fillScreen(scr, fogFill(shade(s.color, k), dz), fogFill(shade(s.color, k * 0.7), dz)); }
 }
 }
 function makeCarGroup(x, y, ang, paint, steer = 0, braking = false, turnSignal = 0) {
@@ -80,13 +80,39 @@ out.push({ x: cx, y: cy, specs: [{ x: cx, y: cy, ang, base: rectLocal(hx, hy), t
 }
 return out;
 }
-function buildRuntime(lvl) {
+// Деревья и здания за пределами поля: декорации для 3D (детерминированы по номеру уровня)
+function makeTree(x, y, rnd) {
+const r = 13 + rnd() * 8, h = 34 + rnd() * 20;
+const trunk = { x, y, ang: 0, base: rectLocal(3, 3), top: null, z0: 0, z1: h * 0.45, color: '#5b4632' };
+const crown = { x, y, ang: 0, base: roundedLocal(r, r, r * 0.45, 3), top: null, z0: h * 0.45, z1: h, color: rnd() < 0.5 ? '#2f6b3a' : '#3a7a44' };
+return { x, y, ang: 0, specs: [trunk, crown] };
+}
+function makeBuilding(x, y, rnd) {
+const hx = 45 + rnd() * 40, hy = 35 + rnd() * 35, h = 90 + rnd() * 150;
+const wall = ['#6b7280', '#8b8478', '#4b5563', '#7c6f64'][Math.floor(rnd() * 4)];
+const body = { x, y, ang: 0, base: rectLocal(hx, hy), top: null, z0: 0, z1: h, color: wall };
+const roof = { x, y, ang: 0, base: rectLocal(hx - 6, hy - 6), top: null, z0: h, z1: h + 6, color: '#374151' };
+return { x, y, ang: 0, specs: [body, roof] };
+}
+function buildProps(seed) {
+let s = 1234567 + seed * 9973;
+const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+const out = [];
+let tries = 0;
+while (out.length < 34 && tries++ < 400) {
+const x = -300 + rnd() * (WORLD_W + 600), y = -300 + rnd() * (WORLD_H + 600);
+if (x > -60 && x < WORLD_W + 60 && y > -60 && y < WORLD_H + 60) continue;
+out.push(rnd() < 0.7 ? makeTree(x, y, rnd) : makeBuilding(x, y, rnd));
+}
+return out;
+}
+function buildRuntime(lvl, idx = 0) {
 const groups = [];
 for (const obs of lvl.obstacles) {
 if (obs.type === 'car') groups.push(makeCarGroup(obs.x, obs.y, obs.angle || 0, obs.color || '#475569', 0));
 else groups.push(...splitBox(obs));
 }
-const rt = { groups, center: null, lane: null, edgeIn: null, edgeOut: null };
+const rt = { groups, props: buildProps(idx), center: null, lane: null, edgeIn: null, edgeOut: null };
 if (lvl.route) {
 rt.center = roundedRoute(lvl.route.corners, lvl.route.r);
 rt.lane = resampleClosed(offsetClosed(rt.center, LANE_OFFSET), 60);

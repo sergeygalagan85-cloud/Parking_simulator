@@ -24,6 +24,7 @@ for (const t of traffic) {
 const ahead = aheadDistance(t, lvl);
 let target = t.base;
 if (ahead < 40) target = 0; else if (ahead < 120) target = t.base * 0.5;
+t.braking = target < t.v - 0.5 || t.v < 0.5; // стоп-сигналы трафика
 const accel = target < t.v ? 140 : 45;
 t.v += clamp(target - t.v, -accel * dt, accel * dt);
 const n = t.path.length; let tgt = t.path[t.wp];

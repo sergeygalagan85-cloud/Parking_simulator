@@ -7,14 +7,18 @@ const F = v3norm(v3sub(Q, P)); const R = v3norm(v3cross([0, 0, 1], F)); const U 
 const focal = viewH * 0.95 * clamp(cam.scale, 0.4, 2.0);
 c3 = { P, F, R, U, focal, cx: viewW / 2 + shakeX, cy: viewH / 2 + shakeY };
 }
+// Контактная тень под машиной: мягкий широкий слой и тёмное ядро под колёсами
 function drawCarShadow3D(x, y, ang, length, width) {
-const c = Math.cos(ang), s = Math.sin(ang); const rx = length / 2, ry = width / 2;
+const c = Math.cos(ang), s = Math.sin(ang);
+for (const [k, fill] of [[1.12, 'rgba(0,0,0,0.16)'], [0.92, 'rgba(0,0,0,0.3)']]) {
+const rx = length / 2 * k, ry = width / 2 * k;
 const pts = [];
 for (let i = 0; i < 16; i++) {
 const a = i / 16 * Math.PI * 2; const lx = rx * Math.cos(a), ly = ry * Math.sin(a);
 pts.push([x + lx * c - ly * s, y + lx * s + ly * c, 0.35]);
 }
-const scr = projectPoly(pts.map(toCam)); if (scr) fillScreen(scr, 'rgba(0,0,0,0.35)', null);
+const scr = projectPoly(pts.map(toCam)); if (scr) fillScreen(scr, fill, null);
+}
 }
 function drawHeadlights3D() {
 const c = Math.cos(state.angle), sn = Math.sin(state.angle);
@@ -39,12 +43,21 @@ const g = ctx.createLinearGradient(0, 0, 0, viewH);
 if (nightMode) { g.addColorStop(0, '#050810'); g.addColorStop(0.5, '#02040a'); g.addColorStop(1, '#000000'); }
 else { g.addColorStop(0, '#1a2536'); g.addColorStop(0.5, '#0c121b'); g.addColorStop(1, '#0b0f15'); }
 ctx.fillStyle = g; ctx.fillRect(0, 0, viewW, viewH);
+if (!nightMode) {
+// солнечное свечение в небе
+const sg = ctx.createRadialGradient(viewW * 0.78, viewH * 0.1, 10, viewW * 0.78, viewH * 0.1, viewH * 0.7);
+sg.addColorStop(0, 'rgba(255,214,160,0.2)'); sg.addColorStop(1, 'rgba(255,214,160,0)');
+ctx.fillStyle = sg; ctx.fillRect(0, 0, viewW, viewH);
+}
 buildCamera3D(VIEW_MODES[viewMode]);
 activeGPoly = gPoly3D;
 drawGround(lvl);
 if (nightMode) drawHeadlights3D();
-const groups = runtime[levelIdx] ? runtime[levelIdx].groups.slice() : [];
-for (const t of traffic) groups.push(makeCarGroup(t.x, t.y, t.angle, t.color, t.steer));
+const rt = runtime[levelIdx];
+const groups = rt ? rt.groups.slice() : [];
+if (rt) for (const p of rt.props) groups.push(p);
+const sigOf = (steer) => (Math.abs(steer) > 0.15 ? Math.sign(steer) : 0);
+for (const t of traffic) groups.push(makeCarGroup(t.x, t.y, t.angle, t.color, t.steer, !!t.braking, sigOf(t.steer)));
 const braking = computeBraking();
 groups.push(makeCarGroup(state.x, state.y, state.angle, state.hitFlash > 0 ? '#ef4444' : playerPaint(), state.steer, braking, state.turnSignal));
 const eye = c3.P;
@@ -54,6 +67,7 @@ for (const grp of groups) {
 if (grp.specs.length > 8) drawCarShadow3D(grp.x, grp.y, grp.ang || 0, CAR.length, CAR.width);
 for (const sp of grp.specs) drawPrism3D(sp);
 }
+drawSparks3D();
 if (braking) {
 const c = Math.cos(state.angle), sn = Math.sin(state.angle);
 const hl = CAR.length / 2;

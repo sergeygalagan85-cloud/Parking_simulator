@@ -1,7 +1,8 @@
 // 3. DOM И СОСТОЯНИЕ
 const $ = (id) => document.getElementById(id);
 const canvas = $('gameCanvas');
-const ctx = canvas.getContext('2d');
+let ctx = canvas.getContext('2d');
+let sparks = []; // искры при касании
 const wheelCanvas = $('wheelCanvas');
 const wctx = wheelCanvas.getContext('2d');
 const dom = {

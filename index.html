@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v33</title>
+<title>Парковка C5 Aircross v34</title>
 <style>
  :root { --bg:#0f141b; --panel:#171f2a; --border:#2a3749; --text:#e6edf5; --muted:#8fa1b7; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; }
  * { box-sizing:border-box; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; }
@@ -104,6 +104,12 @@
  .bottom-cockpit { left:6px; right:6px; bottom:20px; }
  .settings-menu { top:50px; right:6px; max-width:calc(100vw - 12px); }
  }
+
+/* v34: визуальные доработки */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hud-card { box-shadow: 0 6px 18px rgba(0,0,0,0.35); }
+.status-banner { animation: bannerIn 0.25s ease-out; }
+@keyframes bannerIn { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 </style>
 </head>
 <body>
@@ -224,7 +230,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v33';
+ const VERSION = 'v34';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -257,6 +263,7 @@ const STAGE_K_TOP = [1.0, 1.35, 1.8]; // 2D: стадия 0 вмещает ма�
  const STAGE_ENTER = [Infinity, 300, 130];
  const STAGE_EXIT = [Infinity, 380, 190];
  const TRAFFIC_SAFE_DIST = 18 * PPM;
+const LAYER_K = 1.5, LAYER_PAD = 40; // разрешение и поле статичного слоя 2D
 const TRAFFIC_STUCK_TIME = 3;     // сек. без движения, после которых машину переставляем
 const TRAFFIC_STUCK_PLAYER = 8;   // то же, если её держит игрок (даём время уехать)
  const VIEW_MODES = ['chase', 'high', 'top'];
@@ -349,7 +356,8 @@ const CAMPAIGN_COUNT = LEVELS.length; // число обычных уровне�
 // 3. DOM И СОСТОЯНИЕ
 const $ = (id) => document.getElementById(id);
 const canvas = $('gameCanvas');
-const ctx = canvas.getContext('2d');
+let ctx = canvas.getContext('2d');
+let sparks = []; // искры при касании
 const wheelCanvas = $('wheelCanvas');
 const wctx = wheelCanvas.getContext('2d');
 const dom = {
@@ -562,6 +570,7 @@ function registerHit() {
 if (state.hitCooldown > 0) return;
 state.hits++; state.hitCooldown = 0.45; state.hitFlash = 0.35; state.shake = 1;
 beep(140, 0.12, 'sawtooth', 0.12); vibrate(30);
+spawnSparks(state.x + Math.cos(state.angle) * CAR.length / 2, state.y + Math.sin(state.angle) * CAR.length / 2);
 }
 function pushTrail(x, y) {
 const last = state.trail[state.trail.length - 1];
@@ -805,6 +814,7 @@ for (const t of traffic) {
 const ahead = aheadDistance(t, lvl);
 let target = t.base;
 if (ahead < 40) target = 0; else if (ahead < 120) target = t.base * 0.5;
+t.braking = target < t.v - 0.5 || t.v < 0.5; // стоп-сигналы трафика
 const accel = target < t.v ? 140 : 45;
 t.v += clamp(target - t.v, -accel * dt, accel * dt);
 const n = t.path.length; let tgt = t.path[t.wp];
@@ -1077,7 +1087,7 @@ for (const f of faces) {
 const fc = centroid(f.pts); if (v3dot(f.n, v3sub(c3.P, fc)) <= 0) continue;
 const lit = Math.max(0, v3dot(f.n, LIGHT)); const k = 0.45 + 0.55 * lit;
 const scr = projectPoly(f.pts.map(toCam));
-if (scr) fillScreen(scr, shade(s.color, k), shade(s.color, k * 0.7));
+if (scr) { const dz = toCam(fc)[2]; fillScreen(scr, fogFill(shade(s.color, k), dz), fogFill(shade(s.color, k * 0.7), dz)); }
 }
 }
 function makeCarGroup(x, y, ang, paint, steer = 0, braking = false, turnSignal = 0) {
@@ -1130,13 +1140,39 @@ out.push({ x: cx, y: cy, specs: [{ x: cx, y: cy, ang, base: rectLocal(hx, hy), t
 }
 return out;
 }
-function buildRuntime(lvl) {
+// Деревья и здания за пределами поля: декорации для 3D (детерминированы по номеру уровня)
+function makeTree(x, y, rnd) {
+const r = 13 + rnd() * 8, h = 34 + rnd() * 20;
+const trunk = { x, y, ang: 0, base: rectLocal(3, 3), top: null, z0: 0, z1: h * 0.45, color: '#5b4632' };
+const crown = { x, y, ang: 0, base: roundedLocal(r, r, r * 0.45, 3), top: null, z0: h * 0.45, z1: h, color: rnd() < 0.5 ? '#2f6b3a' : '#3a7a44' };
+return { x, y, ang: 0, specs: [trunk, crown] };
+}
+function makeBuilding(x, y, rnd) {
+const hx = 45 + rnd() * 40, hy = 35 + rnd() * 35, h = 90 + rnd() * 150;
+const wall = ['#6b7280', '#8b8478', '#4b5563', '#7c6f64'][Math.floor(rnd() * 4)];
+const body = { x, y, ang: 0, base: rectLocal(hx, hy), top: null, z0: 0, z1: h, color: wall };
+const roof = { x, y, ang: 0, base: rectLocal(hx - 6, hy - 6), top: null, z0: h, z1: h + 6, color: '#374151' };
+return { x, y, ang: 0, specs: [body, roof] };
+}
+function buildProps(seed) {
+let s = 1234567 + seed * 9973;
+const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+const out = [];
+let tries = 0;
+while (out.length < 34 && tries++ < 400) {
+const x = -300 + rnd() * (WORLD_W + 600), y = -300 + rnd() * (WORLD_H + 600);
+if (x > -60 && x < WORLD_W + 60 && y > -60 && y < WORLD_H + 60) continue;
+out.push(rnd() < 0.7 ? makeTree(x, y, rnd) : makeBuilding(x, y, rnd));
+}
+return out;
+}
+function buildRuntime(lvl, idx = 0) {
 const groups = [];
 for (const obs of lvl.obstacles) {
 if (obs.type === 'car') groups.push(makeCarGroup(obs.x, obs.y, obs.angle || 0, obs.color || '#475569', 0));
 else groups.push(...splitBox(obs));
 }
-const rt = { groups, center: null, lane: null, edgeIn: null, edgeOut: null };
+const rt = { groups, props: buildProps(idx), center: null, lane: null, edgeIn: null, edgeOut: null };
 if (lvl.route) {
 rt.center = roundedRoute(lvl.route.corners, lvl.route.r);
 rt.lane = resampleClosed(offsetClosed(rt.center, LANE_OFFSET), 60);
@@ -1149,6 +1185,7 @@ const runtime = LEVELS.map(buildRuntime);
 
 // 13. ЗАГРУЗКА УРОВНЯ
 function loadLevel(idx) {
+sparks = [];
 levelIdx = (idx + LEVELS.length) % LEVELS.length;
 const lvl = LEVELS[levelIdx]; const rt = runtime[levelIdx];
 Object.assign(state, {
@@ -1201,7 +1238,7 @@ runtime.pop();
 freeMode = false;
 }
 
-// 14. РАЗМЕТКА
+// 14. РАЗМЕТКА, ПОЛ, ТУМАН
 function gPoly(pts, color) { activeGPoly(pts, color); }
 function gPoly2D(pts, color) {
 ctx.beginPath();
@@ -1209,9 +1246,36 @@ pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
 ctx.closePath(); ctx.fillStyle = color; ctx.fill();
 }
 function gPoly3D(pts, color) {
-const scr = projectPoly(pts.map(p => toCam([p[0], p[1], GROUND_Z])));
-if (scr) fillScreen(scr, color, null);
+const camPts = pts.map(p => toCam([p[0], p[1], GROUND_Z]));
+const scr = projectPoly(camPts);
+if (!scr) return;
+const depth = camPts.reduce((s, p) => s + p[2], 0) / camPts.length;
+fillScreen(scr, fogFill(color, depth), null);
 }
+
+// Туман: дальние объекты в 3D смешиваются с цветом горизонта
+const FOG = { near: 520, far: 1700, max: 0.8 };
+const rgbaCache = new Map();
+function parseRGBA(str) {
+let c = rgbaCache.get(str);
+if (c !== undefined) return c;
+c = null;
+if (str[0] === '#') { const n = parseInt(str.slice(1), 16); c = [(n >> 16) & 255, (n >> 8) & 255, n & 255, 1]; }
+else {
+const m = str.match(/rgba?\(([^)]+)\)/);
+if (m) { const p = m[1].split(',').map(v => parseFloat(v)); c = [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; }
+}
+rgbaCache.set(str, c);
+return c;
+}
+function fogFill(color, depth) {
+const f = clamp((depth - FOG.near) / (FOG.far - FOG.near), 0, FOG.max);
+if (f <= 0.001) return color;
+const c = parseRGBA(color); if (!c) return color;
+const fg = nightMode ? [2, 4, 10] : [19, 27, 38];
+return `rgba(${Math.round(c[0] + (fg[0] - c[0]) * f)},${Math.round(c[1] + (fg[1] - c[1]) * f)},${Math.round(c[2] + (fg[2] - c[2]) * f)},${c[3]})`;
+}
+
 function dashify(a, b, on, off) {
 const out = []; const len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 1e-6) return out;
 const ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len;
@@ -1237,6 +1301,35 @@ gPoly([[p[0] + nx, p[1] + ny], [q[0] + nx, q[1] + ny], [q[0] - nx, q[1] - ny], [
 }
 }
 const closed = (pts) => (pts ? [...pts, pts[0]] : null);
+function ringArea(pts) {
+let a = 0;
+for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }
+return Math.abs(a) / 2;
+}
+
+// Текстура асфальта: создаётся один раз
+let asphaltPat = null;
+function getAsphaltPattern() {
+if (asphaltPat) return asphaltPat;
+const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+const x = c.getContext('2d');
+x.fillStyle = '#2b3547'; x.fillRect(0, 0, 128, 128);
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < 380; i++) {
+const a = 0.05 + rnd() * 0.12;
+x.fillStyle = rnd() > 0.5 ? `rgba(255,255,255,${a.toFixed(3)})` : `rgba(0,0,0,${(a * 1.6).toFixed(3)})`;
+x.fillRect(rnd() * 128, rnd() * 128, 1 + rnd() * 1.6, 1 + rnd() * 1.6);
+}
+asphaltPat = ctx.createPattern(c, 'repeat');
+return asphaltPat;
+}
+
+// Мягкая тень: три наложенных контура разного размера вместо одного резкого
+function softShadow(x, y, w, h, angle) {
+gPoly(toPts(getRectCorners(x, y, w + 16, h + 16, angle)), 'rgba(0,0,0,0.10)');
+gPoly(toPts(getRectCorners(x, y, w + 7, h + 7, angle)), 'rgba(0,0,0,0.18)');
+gPoly(toPts(getRectCorners(x, y, w + 1, h + 1, angle)), 'rgba(0,0,0,0.22)');
+}
 
 function predictedTracks() {
 const half = CAR.wheelBase / 2;
@@ -1259,13 +1352,26 @@ frontRight.push([rx + c * CAR.wheelBase - nx * halfTrack, ry + sn * CAR.wheelBas
 return { left, right, rearLeft, rearRight, frontLeft, frontRight, dir };
 }
 
-function drawGround(lvl) {
+// Внешняя территория за полем (рисуется каждый кадр, она большая и простая)
+function drawGroundOuter() {
+const P = 1600;
+gPoly([[-P, -P], [WORLD_W + P, -P], [WORLD_W + P, WORLD_H + P], [-P, WORLD_H + P]], nightMode ? '#05080c' : '#18251f');
+}
+
+// Статичная часть поля: поверхность, дорога, бордюры, разметка. Для 2D кэшируется в картинку.
+function drawGroundStatic(lvl) {
 const rt = runtime[levelIdx];
-const PAD = 400;
-gPoly([[-PAD, -PAD], [WORLD_W + PAD, -PAD], [WORLD_W + PAD, WORLD_H + PAD], [-PAD, WORLD_H + PAD]], '#1a2230');
-gPoly([[0, 0], [WORLD_W, 0], [WORLD_W, WORLD_H], [0, WORLD_H]], nightMode ? '#0a0e14' : '#242e3c');
-gLine([[0, 0], [WORLD_W, 0], [WORLD_W, WORLD_H], [0, WORLD_H], [0, 0]], 4, '#3b4b61', null);
+const is2D = activeGPoly === gPoly2D;
+const groundColor = nightMode ? '#0a0e14' : '#253040';
+gPoly([[0, 0], [WORLD_W, 0], [WORLD_W, WORLD_H], [0, WORLD_H]], groundColor);
 if (rt && rt.center) {
+const roadColor = is2D ? getAsphaltPattern() : (nightMode ? '#151b25' : '#2b3547');
+const outer = ringArea(rt.edgeOut) >= ringArea(rt.edgeIn) ? rt.edgeOut : rt.edgeIn;
+const inner = outer === rt.edgeOut ? rt.edgeIn : rt.edgeOut;
+gPoly(outer, roadColor);
+gPoly(inner, groundColor);
+gLine(closed(rt.edgeIn), 6, 'rgba(220,38,38,0.7)', [12, 12]);
+gLine(closed(rt.edgeOut), 6, 'rgba(220,38,38,0.7)', [12, 12]);
 gLine(closed(rt.edgeIn), 3, '#e2e8f0', null);
 gLine(closed(rt.edgeOut), 3, '#e2e8f0', null);
 gLine(closed(rt.center), 2.5, 'rgba(226,232,240,0.7)', [16, 12]);
@@ -1279,19 +1385,24 @@ const base2 = [a[0] - ux * 4 - nx * 6, a[1] - uy * 4 - ny * 6];
 gPoly([tip, base1, base2], 'rgba(226,232,240,0.5)');
 }
 }
-const footprints = lvl.obstacles.filter(o => o.type === 'car');
-for (const t of traffic) footprints.push({ x: t.x, y: t.y, w: CAR.length, h: CAR.width, angle: t.angle });
-footprints.push({ x: state.x, y: state.y, w: CAR.length, h: CAR.width, angle: state.angle });
-for (const f of footprints) gPoly(toPts(getRectCorners(f.x, f.y, f.w + 6, f.h + 6, f.angle || 0)), 'rgba(0,0,0,0.28)');
+gLine([[0, 0], [WORLD_W, 0], [WORLD_W, WORLD_H], [0, WORLD_H], [0, 0]], 4, '#3b4b61', null);
 for (const o of lvl.obstacles) {
 if (o.type !== 'car') continue;
+if (is2D) softShadow(o.x, o.y, CAR.length, CAR.width, o.angle || 0);
 const c = toPts(getRectCorners(o.x, o.y, CAR.length + 20, CAR.width + 20, o.angle || 0));
 gLine([c[0], c[1], c[2], c[3], c[0]], 2.5, 'rgba(241,245,249,0.85)', null);
 }
+}
+
+// Динамическая часть поля: зона парковки, след, подсказки, тени движущихся машин
+function drawGroundDynamic(lvl) {
+const is2D = activeGPoly === gPoly2D;
 if (!freeMode && lvl.target && lvl.target.w > 0) {
 const ok = state.overlapPct === 100;
+const p = clamp(state.overlapPct / 100, 0, 1);
+const alpha = ok ? 0.5 + 0.12 * Math.sin(performance.now() / 180) : 0.12 + 0.3 * p;
 const tz = toPts(getRectCorners(lvl.target.x, lvl.target.y, lvl.target.w, lvl.target.h, lvl.target.angle));
-gPoly(tz, ok ? 'rgba(34,197,94,0.5)' : 'rgba(34,197,94,0.3)');
+gPoly(tz, `rgba(34,197,94,${alpha.toFixed(2)})`);
 gLine([tz[0], tz[1], tz[2], tz[3], tz[0]], 3.5, ok ? '#4ade80' : '#22c55e', [10, 6]);
 const pSize = Math.min(lvl.target.w, lvl.target.h) * 0.4;
 if (viewMode === 2) {
@@ -1314,6 +1425,10 @@ const alpha = Math.min(0.35, state.trail.length / 100 * 0.35);
 gLine(path, 3, `rgba(20,20,20,${alpha})`, null);
 }
 }
+if (is2D) {
+for (const t of traffic) softShadow(t.x, t.y, CAR.length, CAR.width, t.angle);
+softShadow(state.x, state.y, CAR.length, CAR.width, state.angle);
+}
 if (showGuides) {
 const tr = predictedTracks();
 const col = tr.dir < 0 ? 'rgba(245,158,11,0.7)' : 'rgba(56,189,248,0.7)';
@@ -1324,13 +1439,20 @@ gLine(tr.frontLeft, 1.2, 'rgba(226,232,240,0.42)', [5, 5]);
 gLine(tr.frontRight, 1.2, 'rgba(226,232,240,0.42)', [5, 5]);
 }
 }
+
+// Для 3D: всё поле целиком, как раньше
+function drawGround(lvl) {
+drawGroundOuter();
+drawGroundStatic(lvl);
+drawGroundDynamic(lvl);
+}
 // 15. РЕНДЕР 2D
 function computeBraking() {
 const gas = keys.ArrowUp || keys.KeyW || touch.gas;
 const rev = keys.ArrowDown || keys.KeyS || touch.rev;
 return !!(touch.brake || keys.Space || keys.ArrowDown || keys.KeyS || (touch.rev && state.speed > 5) || (state.speed > 20 && !gas && !rev));
 }
-function drawCarBody2D(x, y, w, h, angle, color, isPlayer = false, steer = 0) {
+function drawCarBody2D(x, y, w, h, angle, color, isPlayer = false, steer = 0, brake = false, signal = 0) {
 ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
 ctx.fillStyle = isPlayer ? '#0369a1' : '#334155';
 ctx.fillRect(w * 0.14, -CAR.mirrorSpan / 2, 9, 6); ctx.fillRect(w * 0.14, CAR.mirrorSpan / 2 - 6, 9, 6);
@@ -1350,7 +1472,7 @@ ctx.beginPath(); ctx.roundRect(w / 2 - 32, -h / 2 + 4, 15, h - 8, 3); ctx.fill()
 ctx.beginPath(); ctx.roundRect(-w / 2 + 12, -h / 2 + 5, 11, h - 10, 2); ctx.fill();
 ctx.fillStyle = isPlayer ? '#fef08a' : '#cbd5e1';
 ctx.fillRect(w / 2 - 3, -h / 2 + 4, 3, 8); ctx.fillRect(w / 2 - 3, h / 2 - 12, 3, 8);
-const braking = isPlayer && computeBraking();
+const braking = isPlayer ? computeBraking() : brake;
 if (braking) {
 const g = ctx.createRadialGradient(-w / 2 - 2, 0, 4, -w / 2 - 2, 0, 18);
 g.addColorStop(0, 'rgba(255,60,60,0.55)'); g.addColorStop(1, 'rgba(255,60,60,0)');
@@ -1358,8 +1480,9 @@ ctx.fillStyle = g; ctx.fillRect(-w / 2 - 20, -h / 2 - 6, 36, h + 12);
 }
 ctx.fillStyle = braking ? '#ff2222' : '#7f1d1d';
 ctx.fillRect(-w / 2 - 2, -h / 2 + 3, 4, 10); ctx.fillRect(-w / 2 - 2, h / 2 - 13, 4, 10);
-if (isPlayer && state.turnSignal !== 0) {
-const sgn = state.turnSignal; const blink = Math.floor(performance.now() / 300) % 2 === 0;
+const sgn = isPlayer ? state.turnSignal : signal;
+if (sgn !== 0) {
+const blink = Math.floor(performance.now() / 300) % 2 === 0;
 if (blink) {
 ctx.fillStyle = '#fb923c';
 ctx.fillRect(w / 2 - 6, sgn * (h / 2 - 10) - 3, 6, 6);
@@ -1368,28 +1491,7 @@ ctx.fillRect(-w / 2, sgn * (h / 2 - 10) - 3, 6, 6);
 }
 ctx.restore();
 }
-function render2D(lvl) {
-if (nightMode) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, viewW, viewH); }
-else { ctx.fillStyle = '#0b0f15'; ctx.fillRect(0, 0, viewW, viewH); }
-const s = cam.scale; const cx = cam.x; const cy = cam.y;
-ctx.save(); ctx.translate(viewW / 2 + shakeX, viewH / 2 + shakeY); ctx.scale(s, s); ctx.translate(-cx, -cy);
-activeGPoly = gPoly2D;
-drawGround(lvl);
-if (nightMode) {
-const c = Math.cos(state.angle), sn = Math.sin(state.angle);
-const hl = CAR.length / 2, hw = CAR.width / 2; const lightLen = 220;
-for (const side of [-1, 1]) {
-const fx = state.x + c * (hl - 2) - sn * (side * hw * 0.6);
-const fy = state.y + sn * (hl - 2) + c * (side * hw * 0.6);
-const g = ctx.createRadialGradient(fx, fy, 5, fx + c * lightLen * 0.5, fy + sn * lightLen * 0.5, lightLen);
-g.addColorStop(0, 'rgba(255,250,200,0.35)'); g.addColorStop(1, 'rgba(255,250,200,0)');
-ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(fx, fy);
-const a1 = state.angle - 0.35, a2 = state.angle + 0.35;
-ctx.lineTo(fx + Math.cos(a1) * lightLen, fy + Math.sin(a1) * lightLen);
-ctx.lineTo(fx + Math.cos(a2) * lightLen, fy + Math.sin(a2) * lightLen);
-ctx.closePath(); ctx.fill();
-}
-}
+function drawObstacles2D(lvl) {
 for (const obs of lvl.obstacles) {
 if (obs.type === 'car') drawCarBody2D(obs.x, obs.y, obs.w, obs.h, obs.angle || 0, obs.color || '#475569', false, 0);
 else {
@@ -1407,8 +1509,53 @@ ctx.fillRect(-obs.w / 2, -obs.h / 2, obs.w, obs.h); ctx.strokeRect(-obs.w / 2, -
 ctx.restore();
 }
 }
-for (const t of traffic) drawCarBody2D(t.x, t.y, CAR.length, CAR.width, t.angle, t.color, false, t.steer);
+}
+// Статичный слой поля (поверхность, дорога, разметка, припаркованные машины) рисуется один раз
+// и потом копируется одной операцией. Пересобирается только при смене уровня или ночного режима.
+let staticLayer = null, staticLvl = null, staticNight = null;
+function ensureStaticLayer(lvl) {
+if (staticLayer && staticLvl === lvl && staticNight === nightMode) return staticLayer;
+const W = Math.round((WORLD_W + 2 * LAYER_PAD) * LAYER_K), H = Math.round((WORLD_H + 2 * LAYER_PAD) * LAYER_K);
+const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+const lc = cv.getContext('2d');
+lc.setTransform(LAYER_K, 0, 0, LAYER_K, LAYER_PAD * LAYER_K, LAYER_PAD * LAYER_K);
+const mainCtx = ctx, prevPoly = activeGPoly;
+ctx = lc; activeGPoly = gPoly2D;
+try { drawGroundStatic(lvl); drawObstacles2D(lvl); }
+finally { ctx = mainCtx; activeGPoly = prevPoly; }
+staticLayer = cv; staticLvl = lvl; staticNight = nightMode;
+return cv;
+}
+function render2D(lvl) {
+if (nightMode) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, viewW, viewH); }
+else { ctx.fillStyle = '#0b0f15'; ctx.fillRect(0, 0, viewW, viewH); }
+const s = cam.scale; const cx = cam.x; const cy = cam.y;
+ctx.save(); ctx.translate(viewW / 2 + shakeX, viewH / 2 + shakeY); ctx.scale(s, s); ctx.translate(-cx, -cy);
+activeGPoly = gPoly2D;
+drawGroundOuter();
+const layer = ensureStaticLayer(lvl);
+ctx.drawImage(layer, -LAYER_PAD, -LAYER_PAD, WORLD_W + 2 * LAYER_PAD, WORLD_H + 2 * LAYER_PAD);
+drawGroundDynamic(lvl);
+if (nightMode) {
+const c = Math.cos(state.angle), sn = Math.sin(state.angle);
+const hl = CAR.length / 2, hw = CAR.width / 2; const lightLen = 220;
+for (const side of [-1, 1]) {
+const fx = state.x + c * (hl - 2) - sn * (side * hw * 0.6);
+const fy = state.y + sn * (hl - 2) + c * (side * hw * 0.6);
+const g = ctx.createRadialGradient(fx, fy, 5, fx + c * lightLen * 0.5, fy + sn * lightLen * 0.5, lightLen);
+g.addColorStop(0, 'rgba(255,250,200,0.35)'); g.addColorStop(1, 'rgba(255,250,200,0)');
+ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(fx, fy);
+const a1 = state.angle - 0.35, a2 = state.angle + 0.35;
+ctx.lineTo(fx + Math.cos(a1) * lightLen, fy + Math.sin(a1) * lightLen);
+ctx.lineTo(fx + Math.cos(a2) * lightLen, fy + Math.sin(a2) * lightLen);
+ctx.closePath(); ctx.fill();
+}
+}
+for (const t of traffic) {
+drawCarBody2D(t.x, t.y, CAR.length, CAR.width, t.angle, t.color, false, t.steer, !!t.braking, Math.abs(t.steer) > 0.15 ? Math.sign(t.steer) : 0);
+}
 drawCarBody2D(state.x, state.y, CAR.length, CAR.width, state.angle, playerPaint(), true, state.steer);
+drawSparks2D();
 ctx.restore();
 if (nightMode) {
 const g = ctx.createRadialGradient(viewW / 2, viewH / 2, 80, viewW / 2, viewH / 2, 400);
@@ -1425,14 +1572,18 @@ const F = v3norm(v3sub(Q, P)); const R = v3norm(v3cross([0, 0, 1], F)); const U 
 const focal = viewH * 0.95 * clamp(cam.scale, 0.4, 2.0);
 c3 = { P, F, R, U, focal, cx: viewW / 2 + shakeX, cy: viewH / 2 + shakeY };
 }
+// Контактная тень под машиной: мягкий широкий слой и тёмное ядро под колёсами
 function drawCarShadow3D(x, y, ang, length, width) {
-const c = Math.cos(ang), s = Math.sin(ang); const rx = length / 2, ry = width / 2;
+const c = Math.cos(ang), s = Math.sin(ang);
+for (const [k, fill] of [[1.12, 'rgba(0,0,0,0.16)'], [0.92, 'rgba(0,0,0,0.3)']]) {
+const rx = length / 2 * k, ry = width / 2 * k;
 const pts = [];
 for (let i = 0; i < 16; i++) {
 const a = i / 16 * Math.PI * 2; const lx = rx * Math.cos(a), ly = ry * Math.sin(a);
 pts.push([x + lx * c - ly * s, y + lx * s + ly * c, 0.35]);
 }
-const scr = projectPoly(pts.map(toCam)); if (scr) fillScreen(scr, 'rgba(0,0,0,0.35)', null);
+const scr = projectPoly(pts.map(toCam)); if (scr) fillScreen(scr, fill, null);
+}
 }
 function drawHeadlights3D() {
 const c = Math.cos(state.angle), sn = Math.sin(state.angle);
@@ -1457,12 +1608,21 @@ const g = ctx.createLinearGradient(0, 0, 0, viewH);
 if (nightMode) { g.addColorStop(0, '#050810'); g.addColorStop(0.5, '#02040a'); g.addColorStop(1, '#000000'); }
 else { g.addColorStop(0, '#1a2536'); g.addColorStop(0.5, '#0c121b'); g.addColorStop(1, '#0b0f15'); }
 ctx.fillStyle = g; ctx.fillRect(0, 0, viewW, viewH);
+if (!nightMode) {
+// солнечное свечение в небе
+const sg = ctx.createRadialGradient(viewW * 0.78, viewH * 0.1, 10, viewW * 0.78, viewH * 0.1, viewH * 0.7);
+sg.addColorStop(0, 'rgba(255,214,160,0.2)'); sg.addColorStop(1, 'rgba(255,214,160,0)');
+ctx.fillStyle = sg; ctx.fillRect(0, 0, viewW, viewH);
+}
 buildCamera3D(VIEW_MODES[viewMode]);
 activeGPoly = gPoly3D;
 drawGround(lvl);
 if (nightMode) drawHeadlights3D();
-const groups = runtime[levelIdx] ? runtime[levelIdx].groups.slice() : [];
-for (const t of traffic) groups.push(makeCarGroup(t.x, t.y, t.angle, t.color, t.steer));
+const rt = runtime[levelIdx];
+const groups = rt ? rt.groups.slice() : [];
+if (rt) for (const p of rt.props) groups.push(p);
+const sigOf = (steer) => (Math.abs(steer) > 0.15 ? Math.sign(steer) : 0);
+for (const t of traffic) groups.push(makeCarGroup(t.x, t.y, t.angle, t.color, t.steer, !!t.braking, sigOf(t.steer)));
 const braking = computeBraking();
 groups.push(makeCarGroup(state.x, state.y, state.angle, state.hitFlash > 0 ? '#ef4444' : playerPaint(), state.steer, braking, state.turnSignal));
 const eye = c3.P;
@@ -1472,6 +1632,7 @@ for (const grp of groups) {
 if (grp.specs.length > 8) drawCarShadow3D(grp.x, grp.y, grp.ang || 0, CAR.length, CAR.width);
 for (const sp of grp.specs) drawPrism3D(sp);
 }
+drawSparks3D();
 if (braking) {
 const c = Math.cos(state.angle), sn = Math.sin(state.angle);
 const hl = CAR.length / 2;
@@ -1526,6 +1687,30 @@ if (intensity <= 0.01) continue;
 const rgb = m < 0.4 ? '255,70,70' : (m < 1.0 ? '251,191,36' : '56,189,248');
 drawEdgeGlow(is2D ? sd.v2 : sd.v3, intensity, rgb);
 }
+}
+// 17b. ЭФФЕКТЫ: ИСКРЫ ПРИ КАСАНИИ
+function spawnSparks(x, y, n = 14) {
+for (let i = 0; i < n; i++) {
+const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 140;
+sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.45 + Math.random() * 0.25, max: 0.7, color: Math.random() < 0.6 ? '#fbbf24' : '#f97316' });
+}
+if (sparks.length > 120) sparks.splice(0, sparks.length - 120);
+}
+function updateSparks(dt) {
+for (const s of sparks) { s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= 0.9; s.vy *= 0.9; }
+sparks = sparks.filter(s => s.life > 0);
+}
+function drawSparks2D() {
+for (const s of sparks) { ctx.globalAlpha = clamp(s.life / s.max, 0, 1); ctx.fillStyle = s.color; ctx.fillRect(s.x - 1.5, s.y - 1.5, 3, 3); }
+ctx.globalAlpha = 1;
+}
+function drawSparks3D() {
+for (const s of sparks) {
+const p = toCam([s.x, s.y, 8]); if (p[2] < NEAR) continue;
+const sx = c3.cx + p[0] * c3.focal / p[2], sy = c3.cy - p[1] * c3.focal / p[2];
+ctx.globalAlpha = clamp(s.life / s.max, 0, 1); ctx.fillStyle = s.color; ctx.fillRect(sx - 1.5, sy - 1.5, 3, 3);
+}
+ctx.globalAlpha = 1;
 }
 // 18. ОБЩИЙ РЕНДЕР
 function render() {
@@ -1707,6 +1892,7 @@ acc -= FIXED_DT;
 steps++;
 }
 if (steps === 4) acc = 0;
+updateSparks(dt);
 render();
 requestAnimationFrame(frame);
 }

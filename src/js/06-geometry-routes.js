@@ -61,6 +61,7 @@ function registerHit() {
 if (state.hitCooldown > 0) return;
 state.hits++; state.hitCooldown = 0.45; state.hitFlash = 0.35; state.shake = 1;
 beep(140, 0.12, 'sawtooth', 0.12); vibrate(30);
+spawnSparks(state.x + Math.cos(state.angle) * CAR.length / 2, state.y + Math.sin(state.angle) * CAR.length / 2);
 }
 function pushTrail(x, y) {
 const last = state.trail[state.trail.length - 1];

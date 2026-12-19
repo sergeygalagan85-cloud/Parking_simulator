@@ -1,0 +1,99 @@
+<header>
+ <div class="brand">
+ <span id="brandName">C5 Aircross</span>
+ <span class="badge">4.50×1.86 м · база 2.73 м</span>
+ <span class="trophies" id="trophies">🏆 0/6</span>
+ </div>
+ <div class="levels" id="levelBtns"></div>
+ <div class="controls-bar">
+ <div class="zoom-box" title="Щипок двумя пальцами или клавиши + и −">
+ <span>Масштаб</span>
+ <button id="btnZoomMode" class="toggle-on" title="Приближать поэтапно к месту парковки">АВТО</button>
+ <button id="btnZoomOut" title="Уменьшить (−)">−</button>
+ <span id="zoomVal">100%</span>
+ <button id="btnZoomIn" title="Приблизить (+)">+</button>
+ </div>
+ <button id="btnView" title="Вид камеры (C)">Вид: 3D</button>
+ <button id="btnPaint" title="Цвет кузова">Цвет <span class="swatch" id="paintSwatch"></span></button>
+ <button id="btnReset" title="Рестарт (R)">↺ (R)</button>
+ <button id="btnRandom" title="Случайный уровень">🎲</button>
+ <button id="btnFree" title="Свободная парковка">Свободно</button>
+ <button id="btnTrophies" title="Достижения">🏆</button>
+ <div class="settings-wrap">
+ <button id="btnSettings" title="Настройки">⚙</button>
+ <div class="settings-menu" id="settingsMenu">
+ <button id="btnGuides" class="toggle-on" title="Траектория (G)">Линии: ВКЛ</button>
+ <button id="btnAutoCenter" class="toggle-on" title="Автовозврат руля">Возврат: ВКЛ</button>
+ <button id="btnSound" class="toggle-on" title="Звук (M)">Звук: ВКЛ</button>
+ <button id="btnNight" title="Ночной режим">Ночь: ВЫКЛ</button>
+ <button id="btnInvert" title="Инвертировать управление">Инверт: ВЫКЛ</button>
+ <div class="section">Сложность</div>
+ <button id="btnDiffEasy" title="Лёгкий">Лёгкий</button>
+ <button id="btnDiffNormal" class="toggle-on" title="Средний">Средний</button>
+ <button id="btnDiffHard" title="Сложный">Сложный</button>
+ </div>
+ </div>
+ </div>
+</header>
+<div class="main">
+ <canvas id="gameCanvas"></canvas>
+ <div class="hud">
+ <div class="hud-card">
+ <div class="hud-row"><span>Уровень</span><strong id="hudLevel">1 / 7</strong></div>
+ <div class="hud-row"><span>Направление</span><strong id="hudGear">N</strong></div>
+ <div class="hud-row"><span>Скорость</span><strong id="hudSpeed">0 км/ч</strong></div>
+ <div class="hud-row opt"><span>Руль</span><strong id="hudWheel">0°</strong></div>
+ <div class="hud-row"><span>Время</span><strong id="hudTime">0:00.0</strong></div>
+ <div class="hud-row"><span>Касания</span><strong id="hudHits">0</strong></div>
+ <div class="hud-row opt"><span>Манёвры</span><strong id="hudManeuvers">0</strong></div>
+ <div class="hud-row"><span>В зоне</span><strong id="hudOverlap">0%</strong></div>
+ <div class="hud-row"><span>Прямо</span><strong id="hudStraight">—</strong></div>
+ <div class="hud-bar" id="hudWheelBar"><i></i></div>
+ <div class="hud-row"><span>До цели</span><strong id="hudDist">—</strong></div>
+ <div class="hud-bar" id="hudDistBar"><i></i></div>
+ </div>
+ <div class="hud-card sensors">
+ <div class="sensor" id="sensF"><div class="sensor-head"><span>Перед</span><b>—</b></div><div class="bar"><i></i></div></div>
+ <div class="sensor" id="sensR"><div class="sensor-head"><span>Зад</span><b>—</b></div><div class="bar"><i></i></div></div>
+ </div>
+ </div>
+ <div class="status-banner">
+ <span class="status-dot" id="statusDot"></span>
+ <span id="statusText">Заедь в зелёную зону и остановись</span>
+ </div>
+ <div class="bottom-cockpit">
+ <div class="wheel-wrap">
+ <canvas class="wheel-canvas" id="wheelCanvas" width="440" height="440"></canvas>
+ <div class="wheel-caption" id="wheelCaption">Крути пальцем · даблтап — прямо</div>
+ </div>
+ <div class="right-pedals">
+ <button class="pedal brake" id="btnBrake"><span class="pedal-label">СТОП</span><small>ТОРМОЗ</small></button>
+ <div class="pedals-col">
+ <button class="pedal gas" id="btnGas"><span class="pedal-label">ГАЗ</span><small>ВПЕРЁД</small></button>
+ <button class="pedal rev" id="btnRev"><span class="pedal-label">РЕВЕРС</span><small>НАЗАД</small></button>
+ </div>
+ </div>
+ </div>
+ <div class="modal" id="winModal">
+ <div class="modal-card">
+ <h2 id="winTitle">Идеальная парковка!</h2>
+ <span class="grade-badge" id="gradeBadge"></span>
+ <p id="winDesc"></p>
+ <ul class="bonus-list" id="bonusList"></ul>
+ <ul class="ach-list" id="achList"></ul>
+ <div class="modal-actions">
+ <button id="btnReplay">Ещё раз</button>
+ <button class="btn-primary" id="btnNext">Следующий</button>
+ </div>
+ </div>
+ </div>
+ <div class="modal" id="trophiesModal">
+ <div class="modal-card">
+ <h2>🏆 Достижения</h2>
+ <ul class="ach-list" id="trophiesList"></ul>
+ <div class="modal-actions">
+ <button id="btnCloseTrophies">Закрыть</button>
+ </div>
+ </div>
+ </div>
+</div>

@@ -1,10 +1,10 @@
-html
 <!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>parking_simulator_v32.html</title>
+<meta http-equiv="Cache-Control" content="no-cache">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Парковка C5 Aircross v33</title>
 <style>
  :root { --bg:#0f141b; --panel:#171f2a; --border:#2a3749; --text:#e6edf5; --muted:#8fa1b7; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; }
  * { box-sizing:border-box; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; }
@@ -109,7 +109,7 @@ html
 <body>
 <header>
  <div class="brand">
- <span id="brandName">C5 Aircross v32</span>
+ <span id="brandName">C5 Aircross</span>
  <span class="badge">4.50×1.86 м · база 2.73 м</span>
  <span class="trophies" id="trophies">🏆 0/6</span>
  </div>
@@ -224,7 +224,7 @@ html
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v32';
+ const VERSION = 'v33';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -240,7 +240,7 @@ html
  const LANE_W = 3.25 * PPM;
  const LANE_OFFSET = LANE_W / 2;
  const ROAD_HALF = LANE_W;
- const MIN_TURN_R = 130;
+ const MIN_TURN_R = 165; // минимальный радиус осевой линии дороги; внутренняя полоса даёт R − 39 px, это должно быть больше радиуса поворота машины (~119 px)
  const KB_STEER_RATE = 3.2;
  const RECENTER_RATE = 12;
  const WORLD_W = 1280;
@@ -252,10 +252,13 @@ html
  const NEAR = 6;
  const GROUND_Z = 0.3;
  const FRAME_MARGIN = 60;
- const STAGE_K = [1.4, 1.9, 2.5];
+ const STAGE_K = [1.4, 1.9, 2.5];      // 3D: множители масштаба по стадиям приближения
+const STAGE_K_TOP = [1.0, 1.35, 1.8]; // 2D: стадия 0 вмещает машину и место, дальше укрупняется
  const STAGE_ENTER = [Infinity, 300, 130];
  const STAGE_EXIT = [Infinity, 380, 190];
  const TRAFFIC_SAFE_DIST = 18 * PPM;
+const TRAFFIC_STUCK_TIME = 3;     // сек. без движения, после которых машину переставляем
+const TRAFFIC_STUCK_PLAYER = 8;   // то же, если её держит игрок (даём время уехать)
  const VIEW_MODES = ['chase', 'high', 'top'];
  const VIEW_LABELS = { chase: '3D', high: 'Сверху', top: '2D' };
  const CAM3 = { chase: { D: 420, H: 240 }, high: { D: 340, H: 560 } };
@@ -277,7 +280,7 @@ obstacles: [
 { x: 644, y: 542, w: CAR.length, h: CAR.width, angle: 0, type: 'car', color: '#526071' },
 { x: 932, y: 542, w: CAR.length, h: CAR.width, angle: 0, type: 'car', color: '#4a5568' }
 ],
-route: { corners: [[95, 110], [1185, 110], [1185, 650], [95, 650]], r: 140 },
+route: { corners: [[95, 110], [1185, 110], [1185, 650], [95, 650]], r: MIN_TURN_R },
 traffic: [ { at: 0.30, v: 40, color: '#b45309' }, { at: 0.75, v: 36, color: '#0f766e' } ] },
 { name: '2. Перпендикулярно', start: { x: 240, y: 339, angle: 0 }, target: { x: 640, y: 162, angle: Math.PI / 2, w: 130, h: 66 },
 obstacles: [
@@ -289,9 +292,9 @@ obstacles: [
 { x: 880, y: 162, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#3d5a52' },
 { x: 940, y: 162, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#5c4d63' }
 ],
-route: { corners: [[95, 300], [1185, 300], [1185, 620], [95, 620]], r: MIN_TURN_R },
+route: { corners: [[95, 300], [1185, 300], [1185, 640], [95, 640]], r: MIN_TURN_R },
 traffic: [ { at: 0.45, v: 36, color: '#b45309' }, { at: 0.85, v: 34, color: '#7c3aed' } ] },
-{ name: '3. Задом в гараж', start: { x: 240, y: 239, angle: 0 }, target: { x: 610, y: 658, angle: Math.PI / 2, w: 130, h: 66 },
+{ name: '3. Задом в гараж', start: { x: 240, y: 179, angle: 0 }, target: { x: 610, y: 658, angle: Math.PI / 2, w: 130, h: 66 },
 obstacles: [
 { x: 400, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#475569' },
 { x: 460, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#3d5a52' },
@@ -301,9 +304,9 @@ obstacles: [
 { x: 820, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#4a5568' },
 { x: 880, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#3b4d63' }
 ],
-route: { corners: [[95, 200], [1185, 200], [1185, 520], [95, 520]], r: MIN_TURN_R },
+route: { corners: [[95, 140], [1185, 140], [1185, 520], [95, 520]], r: MIN_TURN_R },
 traffic: [ { at: 0.55, v: 32, color: '#b45309' }, { at: 0.10, v: 30, color: '#0f766e' } ] },
-{ name: '4. Параллельная', start: { x: 240, y: 239, angle: 0 }, target: { x: 588, y: 588, angle: 0, w: 144, h: 66 },
+{ name: '4. Параллельная', start: { x: 240, y: 179, angle: 0 }, target: { x: 588, y: 588, angle: 0, w: 144, h: 66 },
 obstacles: [
 { x: 300, y: 588, w: CAR.length, h: CAR.width, angle: 0, type: 'car', color: '#64748b' },
 { x: 444, y: 588, w: CAR.length, h: CAR.width, angle: 0, type: 'car', color: '#704e4e' },
@@ -311,7 +314,7 @@ obstacles: [
 { x: 876, y: 588, w: CAR.length, h: CAR.width, angle: 0, type: 'car', color: '#475569' },
 { x: 1020, y: 588, w: CAR.length, h: CAR.width, angle: 0, type: 'car', color: '#526071' }
 ],
-route: { corners: [[95, 200], [1180, 200], [1180, 480], [95, 480]], r: MIN_TURN_R },
+route: { corners: [[95, 140], [1180, 140], [1180, 480], [95, 480]], r: MIN_TURN_R },
 traffic: [ { at: 0.35, v: 26, color: '#b45309' }, { at: 0.80, v: 24, color: '#7c3aed' } ] },
 { name: '5. Двор / Змейка', start: { x: 240, y: 159, angle: 0 }, target: { x: 1000, y: 300, angle: 0, w: 144, h: 66 },
 obstacles: [
@@ -319,7 +322,7 @@ obstacles: [
 { x: 520, y: 460, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#475569' },
 { x: 372, y: 335, w: 24, h: 190, type: 'curb' }, { x: 650, y: 410, w: 24, h: 220, type: 'curb' }
 ],
-route: { corners: [[95, 120], [1185, 120], [1185, 640], [95, 640]], r: 150 },
+route: { corners: [[95, 120], [1185, 120], [1185, 640], [95, 640]], r: MIN_TURN_R },
 traffic: [ { at: 0.40, v: 28, color: '#b45309' } ] },
 { name: '6. Выезд с парковки', start: { x: 640, y: 162, angle: Math.PI / 2 }, target: { x: 640, y: 580, angle: 0, w: 144, h: 66 },
 obstacles: [
@@ -330,7 +333,7 @@ obstacles: [
 ],
 route: { corners: [[95, 300], [1185, 300], [1185, 660], [95, 660]], r: MIN_TURN_R },
 traffic: [] },
-{ name: '7. Заезд передом', start: { x: 240, y: 239, angle: 0 }, target: { x: 610, y: 658, angle: -Math.PI / 2, w: 130, h: 66 },
+{ name: '7. Заезд передом', start: { x: 240, y: 179, angle: 0 }, target: { x: 610, y: 658, angle: -Math.PI / 2, w: 130, h: 66 },
 obstacles: [
 { x: 400, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#475569' },
 { x: 460, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#3d5a52' },
@@ -339,10 +342,10 @@ obstacles: [
 { x: 760, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#6b4f4f' },
 { x: 820, y: 658, w: CAR.length, h: CAR.width, angle: Math.PI / 2, type: 'car', color: '#4a5568' }
 ],
-route: { corners: [[95, 200], [1185, 200], [1185, 520], [95, 520]], r: MIN_TURN_R },
+route: { corners: [[95, 140], [1185, 140], [1185, 520], [95, 520]], r: MIN_TURN_R },
 traffic: [ { at: 0.60, v: 32, color: '#b45309' } ] }
 ];
-
+const CAMPAIGN_COUNT = LEVELS.length; // число обычных уровней (без свободного режима)
 // 3. DOM И СОСТОЯНИЕ
 const $ = (id) => document.getElementById(id);
 const canvas = $('gameCanvas');
@@ -392,7 +395,6 @@ maneuvers: 0, jerk: 0, prevSpeed: 0,
 sensF: SENSOR_MAX, sensR: SENSOR_MAX, sensSR: SENSOR_MAX, sensSL: SENSOR_MAX,
 turnSignal: 0, distToTarget: 0
 };
-
 // 4. ПРОГРЕСС, УТИЛИТЫ
 function loadProgress() {
 try {
@@ -464,7 +466,6 @@ function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } cat
 function shade(hex, f) { const n = parseInt(hex.slice(1), 16); const r = Math.min(255, Math.round(((n >> 16) & 255) * f)); const g = Math.min(255, Math.round(((n >> 8) & 255) * f)); const b = Math.min(255, Math.round((n & 255) * f)); return `rgb(${r},${g},${b})`; }
 function angleDiff(from, to) { let d = (to - from) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; }
 const toPts = (corners) => corners.map(p => [p.x, p.y]);
-
 // 5. ВЕКТОРНАЯ МАТЕМАТИКА
 const v3sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const v3dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -498,7 +499,6 @@ for (let i = 1; i < scr.length; i++) ctx.lineTo(scr[i][0], scr[i][1]);
 ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
 if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 0.8; ctx.stroke(); }
 }
-
 // 6. ГЕОМЕТРИЯ И КОЛЛИЗИИ
 function getRectCorners(cx, cy, w, h, angle = 0) {
 const cos = Math.cos(angle), sin = Math.sin(angle); const hw = w / 2, hh = h / 2;
@@ -530,11 +530,6 @@ return Math.abs(dx * cos - dy * sin) <= rect.w / 2 && Math.abs(dx * sin + dy * c
 }
 function carCorners(x, y, angle) { return getRectCorners(x, y, CAR.length, CAR.width, angle); }
 
-function rectsOverlap(r1, r2, margin = 10) {
-const c1 = getRectCorners(r1.x, r1.y, r1.w + margin * 2, r1.h + margin * 2, r1.angle || 0);
-const c2 = getRectCorners(r2.x, r2.y, r2.w + margin * 2, r2.h + margin * 2, r2.angle || 0);
-return polygonsCollide(c1, c2);
-}
 
 function rayRectDist(ox, oy, dx, dy, r) {
 const c = Math.cos(-r.angle), s = Math.sin(-r.angle);
@@ -611,7 +606,6 @@ for (let j = 0; j < k; j++) { const t = j / k; out.push([a[0] + (b[0] - a[0]) * 
 }
 return out;
 }
-
 // 8. ФИЗИКА ИГРОКА
 function ackermannAngle(steer, sideY) {
 if (Math.abs(steer) < 0.001) return steer;
@@ -785,13 +779,12 @@ sl = Math.min(sl, sensorDistance(bx - rx * hw, by - ry * hw, -rx, -ry, lvl));
 }
 state.sensF = f; state.sensR = r; state.sensSR = sr; state.sensSL = sl;
 }
-
 // 9. ТРАФИК
 function trafficBlocked(t, lvl) {
 const cs = carCorners(t.x, t.y, t.angle);
 if (cs.some(p => p.x < 10 || p.x > WORLD_W - 10 || p.y < 10 || p.y > WORLD_H - 10)) return true;
 for (const obs of lvl.obstacles) { if (polygonsCollide(cs, getRectCorners(obs.x, obs.y, obs.w, obs.h, obs.angle || 0))) return true; }
-if (lvl.target && lvl.target.w > 0 && pointInRect(t.x, t.y, lvl.target)) return true;
+if (lvl.target && lvl.target.w > 0 && cs.some(p => pointInRect(p.x, p.y, lvl.target))) return true;
 if (polygonsCollide(cs, carCorners(state.x, state.y, state.angle))) return true;
 for (const o of traffic) { if (o !== t && polygonsCollide(cs, carCorners(o.x, o.y, o.angle))) return true; }
 return false;
@@ -821,6 +814,7 @@ const err = angleDiff(t.angle, desired);
 const wantSteer = clamp(err * 1.6, -CAR.maxWheelAngle * 0.9, CAR.maxWheelAngle * 0.9);
 t.steer += (wantSteer - t.steer) * Math.min(1, dt * 3);
 const half = CAR.wheelBase / 2; const SUB = 2, h = dt / SUB;
+let blockedNow = false;
 for (let i = 0; i < SUB; i++) {
 const prev = { x: t.x, y: t.y, angle: t.angle };
 const a0 = t.angle;
@@ -830,9 +824,30 @@ const dA = (d / CAR.wheelBase) * Math.tan(t.steer);
 const rx = rearX0 + Math.cos(a0 + dA / 2) * d; const ry = rearY0 + Math.sin(a0 + dA / 2) * d;
 t.angle = a0 + dA;
 t.x = rx + Math.cos(t.angle) * half; t.y = ry + Math.sin(t.angle) * half;
-if (trafficBlocked(t, lvl)) { t.x = prev.x; t.y = prev.y; t.angle = prev.angle; t.v = 0; break; }
+if (trafficBlocked(t, lvl)) { t.x = prev.x; t.y = prev.y; t.angle = prev.angle; t.v = 0; blockedNow = true; break; }
+}
+// Если машина долго не может ехать, переставляем её вперёд по маршруту (иначе она упирается навсегда)
+t.blockedT = blockedNow ? (t.blockedT || 0) + dt : 0;
+const limit = playerTouches(t) ? TRAFFIC_STUCK_PLAYER : TRAFFIC_STUCK_TIME;
+if (t.blockedT > limit) respawnTraffic(t, lvl);
 }
 }
+function playerTouches(t) {
+return polygonsCollide(carCorners(t.x, t.y, t.angle), carCorners(state.x, state.y, state.angle));
+}
+function respawnTraffic(t, lvl) {
+const n = t.path.length;
+for (let k = 1; k < n; k++) {
+const idx = (t.wp + k) % n;
+const p = t.path[idx], q = t.path[(idx + 1) % n];
+const probe = { x: p[0], y: p[1], angle: Math.atan2(q[1] - p[1], q[0] - p[0]), steer: 0, color: t.color, base: t.base, v: 0 };
+if (!trafficBlocked(probe, lvl)) {
+t.x = probe.x; t.y = probe.y; t.angle = probe.angle;
+t.wp = (idx + 1) % n; t.steer = 0; t.v = t.base * 0.5; t.blockedT = 0;
+return;
+}
+}
+t.blockedT = 0; // свободного места нет: попробуем снова позже
 }
 function spawnTraffic(lvl, rt) {
 if (!rt || !rt.lane) return [];
@@ -872,7 +887,6 @@ beepTimer -= dt;
 if (beepTimer <= 0) { const freq = 600 + (0.8 - minDist) * 1200; beep(freq, 0.06, 'sine', 0.06); beepTimer = 0.12 + minDist * 0.4; }
 } else beepTimer = 0;
 }
-
 // 10. КАМЕРА И МАСШТАБ
 function computeBaseZoom() {
 const lvl = LEVELS[levelIdx];
@@ -886,6 +900,15 @@ const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
 const sw = Math.max(...xs) - Math.min(...xs) + 2 * FRAME_MARGIN;
 const sh = Math.max(...ys) - Math.min(...ys) + 2 * FRAME_MARGIN;
 return clamp(Math.min(viewW / sw, viewH / sh), 0.55, 1.6);
+}
+// Масштаб для 2D, при котором в кадре помещаются машина и парковочное место
+function fitScaleTop() {
+const lvl = LEVELS[levelIdx];
+const pts = [...toPts(carCorners(state.x, state.y, state.angle)), ...toPts(getRectCorners(lvl.target.x, lvl.target.y, lvl.target.w, lvl.target.h, lvl.target.angle))];
+const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+const sw = Math.max(...xs) - Math.min(...xs) + 2 * FRAME_MARGIN;
+const sh = Math.max(...ys) - Math.min(...ys) + 2 * FRAME_MARGIN;
+return clamp(Math.min(viewW / sw, viewH / sh), 0.6, 2.2);
 }
 function updateCamera(dt) {
 const lvl = LEVELS[levelIdx];
@@ -902,15 +925,17 @@ camSnap = false;
 const aScale = snap ? 1 : 1 - Math.exp(-dt * 2.0);
 const aPos = snap ? 1 : 1 - Math.exp(-dt * 6.0);
 const aYaw = snap ? 1 : 1 - Math.exp(-dt * 4.0);
-cam.scale += (baseZoom * zoomMul * k - cam.scale) * aScale;
+const isTop = VIEW_MODES[viewMode] === 'top';
+// 2D: в кадре и машина, и место парковки; камера смотрит на середину между ними
+const fitTop = isTop && !freeMode && hasTarget;
+const kTop = autoZoom ? STAGE_K_TOP[zoomStage] : 1;
+const wantScale = fitTop ? fitScaleTop() * zoomMul * kTop : baseZoom * zoomMul * k;
+cam.scale += (wantScale - cam.scale) * aScale;
 cam.dist += (1 / (zoomMul * k) - cam.dist) * aScale;
-if (snap && VIEW_MODES[viewMode] === 'top') {
-cam.x = (freeMode || !hasTarget) ? state.x : (state.x + lvl.target.x) / 2;
-cam.y = (freeMode || !hasTarget) ? state.y : (state.y + lvl.target.y) / 2;
-} else {
-cam.x += (state.x - cam.x) * aPos;
-cam.y += (state.y - cam.y) * aPos;
-}
+const focusX = fitTop ? (state.x + lvl.target.x) / 2 : state.x;
+const focusY = fitTop ? (state.y + lvl.target.y) / 2 : state.y;
+cam.x += (focusX - cam.x) * aPos;
+cam.y += (focusY - cam.y) * aPos;
 cam.targetYawOffset = state.steer * 0.4;
 const targetYaw = state.angle + cam.targetYawOffset;
 if (snap) cam.yaw = targetYaw;
@@ -957,7 +982,7 @@ function cycleView() { viewMode = (viewMode + 1) % VIEW_MODES.length; dom.btnVie
 function buildLevelButtons() {
 LEVELS.forEach((_, i) => {
 const b = document.createElement('button');
-b.addEventListener('click', () => { freeMode = false; loadLevel(i); });
+b.addEventListener('click', () => { leaveFreeModeIfNeeded(); loadLevel(i); });
 dom.levelBtns.appendChild(b);
 });
 refreshLevelButtons();
@@ -1023,7 +1048,6 @@ function showTrophies() {
 const list = ACHIEVEMENTS.map(a => { const u = !!achievements[a.id]; return `<li class="${u ? 'unlocked' : 'locked'}">${u ? '🏆' : '🔒'} <b>${a.name}</b> — ${a.desc}</li>`; }).join('');
 dom.trophiesList.innerHTML = list; dom.trophiesModal.classList.add('show');
 }
-
 // 12. 3D-ГЕОМЕТРИЯ
 function roundedLocal(hx, hy, r, seg) {
 const pts = [];
@@ -1170,7 +1194,7 @@ setStatus('accent', 'Свободная парковка — тренируйс�
 }
 // Выход из свободного режима (при выборе обычного уровня)
 function leaveFreeModeIfNeeded() {
-if (LEVELS.length > 7) {
+if (LEVELS.length > CAMPAIGN_COUNT) {
 LEVELS.pop();
 runtime.pop();
 }
@@ -1300,7 +1324,6 @@ gLine(tr.frontLeft, 1.2, 'rgba(226,232,240,0.42)', [5, 5]);
 gLine(tr.frontRight, 1.2, 'rgba(226,232,240,0.42)', [5, 5]);
 }
 }
-
 // 15. РЕНДЕР 2D
 function computeBraking() {
 const gas = keys.ArrowUp || keys.KeyW || touch.gas;
@@ -1393,7 +1416,6 @@ g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.6, 'rgba(0,0,0,0.7)'); g.ad
 ctx.fillStyle = g; ctx.fillRect(0, 0, viewW, viewH);
 }
 }
-
 // 16. РЕНДЕР 3D
 function buildCamera3D(mode) {
 const yaw = cam.yaw; const base = CAM3[mode]; const D = base.D; const H = base.H;
@@ -1468,7 +1490,6 @@ vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.7, 'rgba(0,0,0,0.7)'); vg
 ctx.fillStyle = vg; ctx.fillRect(0, 0, viewW, viewH);
 }
 }
-
 // 17. ПАРКТРОНИК — ПОДСВЕТКА КРАЁВ
 function drawEdgeGlow(v, intensity, rgb) {
 const band = Math.min(viewW, viewH) * 0.28;
@@ -1506,7 +1527,6 @@ const rgb = m < 0.4 ? '255,70,70' : (m < 1.0 ? '251,191,36' : '56,189,248');
 drawEdgeGlow(is2D ? sd.v2 : sd.v3, intensity, rgb);
 }
 }
-
 // 18. ОБЩИЙ РЕНДЕР
 function render() {
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1580,7 +1600,6 @@ state.wheelGrabbed = false; state.wheelPointerId = null; state.wheelMoved = fals
 wheelCanvas.addEventListener('pointerup', releaseWheel);
 wheelCanvas.addEventListener('pointercancel', releaseWheel);
 wheelCanvas.addEventListener('lostpointercapture', releaseWheel);
-
 // 19. ВВОД
 function resetInput() {
 for (const k in keys) keys[k] = false;
@@ -1609,7 +1628,6 @@ btn.addEventListener('pointerdown', on); btn.addEventListener('pointerup', off);
 btn.addEventListener('pointercancel', off); btn.addEventListener('lostpointercapture', off);
 }
 bindPedal(dom.btnGas, 'gas'); bindPedal(dom.btnRev, 'rev'); bindPedal(dom.btnBrake, 'brake');
-
 // 20. ЗВУК
 let audioCtx = null, engineGain = null, engineOsc = null, engineOsc2 = null;
 function ensureAudio() {
@@ -1692,7 +1710,6 @@ if (steps === 4) acc = 0;
 render();
 requestAnimationFrame(frame);
 }
-
 // 22. ИНИЦИАЛИЗАЦИЯ
 dom.btnZoomMode.addEventListener('click', () => { autoZoom = !autoZoom; updateZoomLabel(); });
 dom.btnZoomOut.addEventListener('click', zoomOut); dom.btnZoomIn.addEventListener('click', zoomIn);
@@ -1705,8 +1722,8 @@ dom.btnDiffNormal.addEventListener('click', () => setDifficulty('normal'));
 dom.btnDiffHard.addEventListener('click', () => setDifficulty('hard'));
 dom.btnReset.addEventListener('click', () => loadLevel(levelIdx));
 dom.btnReplay.addEventListener('click', () => { dom.winModal.classList.remove('show'); loadLevel(levelIdx); });
-dom.btnNext.addEventListener('click', () => { dom.winModal.classList.remove('show'); if (freeMode) { leaveFreeModeIfNeeded(); } loadLevel(levelIdx + 1); });
-dom.btnRandom.addEventListener('click', () => { leaveFreeModeIfNeeded(); loadLevel(Math.floor(Math.random() * 7)); });
+dom.btnNext.addEventListener('click', () => { dom.winModal.classList.remove('show'); const wasFree = freeMode; leaveFreeModeIfNeeded(); loadLevel(wasFree ? 0 : levelIdx + 1); });
+dom.btnRandom.addEventListener('click', () => { leaveFreeModeIfNeeded(); loadLevel(Math.floor(Math.random() * CAMPAIGN_COUNT)); });
 dom.btnFree.addEventListener('click', () => { leaveFreeModeIfNeeded(); loadFreeMode(); });
 dom.btnTrophies.addEventListener('click', showTrophies);
 dom.btnCloseTrophies.addEventListener('click', () => dom.trophiesModal.classList.remove('show'));
@@ -1717,6 +1734,7 @@ if (!dom.settingsMenu.contains(e.target) && e.target !== dom.btnSettings) dom.se
 window.addEventListener('resize', resizeView);
 window.addEventListener('orientationchange', () => setTimeout(resizeView, 150));
 
+dom.brandName.textContent = 'C5 Aircross ' + VERSION;
 updatePaintButton();
 updateTrophiesDisplay();
 buildLevelButtons();
@@ -1729,7 +1747,17 @@ requestAnimationFrame(frame);
 const unlockAudio = () => { ensureAudio(); window.removeEventListener('pointerdown', unlockAudio); window.removeEventListener('keydown', unlockAudio); };
 window.addEventListener('pointerdown', unlockAudio);
 window.addEventListener('keydown', unlockAudio);
-
+// Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
+if (typeof window !== 'undefined' && window.__C5_TEST__) {
+window.__C5_TEST__.api = {
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT,
+traffic: () => traffic,
+get levelIdx() { return levelIdx; },
+get freeMode() { return freeMode; },
+loadLevel, loadFreeMode, leaveFreeModeIfNeeded, stepPhysics, updateCamera, render, cam, cycleView,
+get viewW() { return viewW; }, get viewH() { return viewH; }, get viewMode() { return viewMode; }
+};
+}
 })();
 </script>
 </body>

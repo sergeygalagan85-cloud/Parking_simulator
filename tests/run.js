@@ -1,0 +1,127 @@
+// Запуск: node tests/run.js
+// Собирает игру во временную папку и проверяет физику, трафик, парковку и свободный режим.
+const assert = require('assert');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const os = require('os');
+const { loadGame } = require('./harness');
+
+const outDir = path.join(os.tmpdir(), 'c5_parking_test_build');
+execFileSync(process.execPath, [path.join(__dirname, '..', 'build', 'build.js'), outDir], { stdio: 'pipe' });
+const game = loadGame(path.join(outDir, 'index.html'));
+const { LEVELS, runtime, state, keys, CAR, PPM } = game;
+const DT = 1 / 60;
+function rectCornersOf(r) { return [[r.x - r.w/2, r.y - r.h/2], [r.x + r.w/2, r.y - r.h/2], [r.x + r.w/2, r.y + r.h/2], [r.x - r.w/2, r.y + r.h/2]].map(([x, y]) => { const c = Math.cos(r.angle), s = Math.sin(r.angle); const dx = x - r.x, dy = y - r.y; return [r.x + dx * c - dy * s, r.y + dx * s + dy * c]; }); }
+function carCornersOf(st) { const hl = CAR.length/2, hw = CAR.width/2, c = Math.cos(st.angle), s = Math.sin(st.angle); return [[hl,hw],[hl,-hw],[-hl,-hw],[-hl,hw]].map(([x,y]) => [st.x + x*c - y*s, st.y + x*s + y*c]); }
+let failed = 0;
+function test(name, fn) {
+  try { fn(); console.log('  ок   ', name); }
+  catch (e) { failed++; console.log('  ОШИБКА', name, '\n         ', e.message); }
+}
+function simulate(seconds) { const n = Math.round(seconds / DT); for (let i = 0; i < n; i++) game.stepPhysics(DT); }
+function distToPolyline(px, py, pts) {
+  let best = Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    const dx = b[0] - a[0], dy = b[1] - a[1]; const len2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / len2));
+    best = Math.min(best, Math.hypot(px - a[0] - dx * t, py - a[1] - dy * t));
+  }
+  return best;
+}
+
+console.log('Игра загружена, уровней:', LEVELS.length);
+
+test('в сборке 7 обычных уровней и CAMPAIGN_COUNT совпадает', () => {
+  assert.strictEqual(game.CAMPAIGN_COUNT, 7);
+  assert.strictEqual(LEVELS.length, 7);
+});
+
+test('свободный режим добавляет уровень и убирается обратно', () => {
+  game.loadFreeMode();
+  assert.strictEqual(LEVELS.length, 8);
+  game.leaveFreeModeIfNeeded();
+  assert.strictEqual(LEVELS.length, 7);
+  assert.strictEqual(game.freeMode, false);
+});
+
+test('повторный вход в свободный режим не копит уровни', () => {
+  game.leaveFreeModeIfNeeded(); game.loadFreeMode();
+  game.leaveFreeModeIfNeeded(); game.loadFreeMode();
+  game.leaveFreeModeIfNeeded();
+  assert.strictEqual(LEVELS.length, 7);
+});
+
+test('парковка засчитывается, когда машина стоит в зоне по углу', () => {
+  game.loadLevel(0);
+  const t = LEVELS[0].target;
+  Object.assign(state, { x: t.x, y: t.y, angle: t.angle, speed: 0 });
+  game.stepPhysics(DT);
+  assert.strictEqual(state.won, true);
+});
+
+test('машина не проходит сквозь препятствие, а при ударе регистрируется касание', () => {
+  game.loadLevel(0);
+  const obs = LEVELS[0].obstacles[0]; // машина на x=356, y=542
+  Object.assign(state, { x: obs.x - 130, y: obs.y, angle: 0, speed: 0 });
+  keys.ArrowUp = true;
+  simulate(3);
+  keys.ArrowUp = false;
+  const frontEdge = state.x + CAR.length / 2;
+  assert.ok(frontEdge <= obs.x - obs.w / 2 + 2, 'машина въехала в препятствие');
+  assert.ok(state.hits >= 1, 'касание не засчитано');
+});
+
+// Трафик: на каждом уровне 120 секунд, игрок стоит на старте. Проверяем застревание и уход с полосы.
+console.log('\nТрафик (120 с на уровень, игрок стоит на старте):');
+const report = [];
+for (let i = 0; i < LEVELS.length; i++) {
+  game.loadLevel(i);
+  const lane = runtime[i].lane;
+  const cars = game.traffic();
+  const m = cars.map(() => ({ maxBlocked: 0, respawns: 0, maxDev: 0, prevX: null, prevY: null }));
+  const frames = Math.round(120 / DT);
+  for (let f = 0; f < frames; f++) {
+    game.stepPhysics(DT);
+    cars.forEach((t, k) => {
+      const mm = m[k];
+      mm.maxBlocked = Math.max(mm.maxBlocked, t.blockedT || 0);
+      if (mm.prevX !== null && Math.hypot(t.x - mm.prevX, t.y - mm.prevY) > 15) mm.respawns++;
+      mm.prevX = t.x; mm.prevY = t.y;
+      if (f > 5 * 60 && lane) mm.maxDev = Math.max(mm.maxDev, distToPolyline(t.x, t.y, lane));
+    });
+  }
+  const maxBlocked = Math.max(...m.map(x => x.maxBlocked), 0);
+  const respawns = m.reduce((s, x) => s + x.respawns, 0);
+  const maxDev = Math.max(...m.map(x => x.maxDev), 0);
+  report.push({ level: i + 1, cars: cars.length, maxBlocked: maxBlocked.toFixed(1), respawns, maxDevPx: maxDev.toFixed(1) });
+}
+console.table(report);
+
+test('ни одна машина трафика не стоит дольше порога (застревание снято)', () => {
+  for (const r of report) assert.ok(Number(r.maxBlocked) <= 3.2, `уровень ${r.level}: застревание ${r.maxBlocked} с`);
+});
+
+test('трафик остаётся около своей полосы (отклонение не больше 30 px)', () => {
+  for (const r of report) assert.ok(Number(r.maxDevPx) <= 30, `уровень ${r.level}: отклонение ${r.maxDevPx} px`);
+});
+
+
+test('в 2D машина и место парковки помещаются в кадр на каждом уровне с парковкой', () => {
+  for (let i = 0; i < LEVELS.length; i++) {
+    if (!LEVELS[i].target || LEVELS[i].target.w === 0) continue;
+    game.loadLevel(i);
+    if (game.viewMode !== 2) game.cycleView();
+    if (game.viewMode !== 2) game.cycleView();
+    for (let f = 0; f < 4 * 60; f++) game.updateCamera(DT);
+    const t = LEVELS[i].target;
+    const corners = [...carCornersOf(state), ...rectCornersOf(t)];
+    for (const [x, y] of corners) {
+      const sx = game.viewW / 2 + (x - game.cam.x) * game.cam.scale;
+      const sy = game.viewH / 2 + (y - game.cam.y) * game.cam.scale;
+      assert.ok(sx >= 0 && sx <= game.viewW && sy >= 0 && sy <= game.viewH, 'уровень ' + (i + 1) + ': точка вне кадра (' + sx.toFixed(0) + ',' + sy.toFixed(0) + ')');
+    }
+  }
+});
+console.log(failed ? `\nПровалено тестов: ${failed}` : '\nВсе тесты прошли');
+process.exitCode = failed ? 1 : 0;

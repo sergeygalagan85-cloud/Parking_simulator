@@ -1912,6 +1912,31 @@ updateSparks(dt);
 render();
 requestAnimationFrame(frame);
 }
+
+ // 21a. ПЕШЕХОДЫ И ОНЛАЙН-СОРЕВНОВАНИЕ
+ const pedestrians = [
+  {x:480,y:210,baseX:480,baseY:210,phase:0,axis:'x',range:72,speed:0.65},
+  {x:930,y:250,baseX:930,baseY:250,phase:1.7,axis:'y',range:55,speed:0.5},
+  {x:650,y:650,baseX:650,baseY:650,phase:3.1,axis:'x',range:85,speed:0.42}
+ ];
+ let pedestrianClock=0;
+ function updatePedestrians(dt){
+  pedestrianClock+=dt;
+  for(const p of pedestrians){const v=Math.sin(pedestrianClock*p.speed+p.phase)*p.range;p.x=p.baseX+(p.axis==='x'?v:0);p.y=p.baseY+(p.axis==='y'?v:0);}
+ }
+ function pedestrianHit(x,y,angle){
+  for(const p of pedestrians){if(Math.hypot(x-p.x,y-p.y)<CAR.width*0.72)return true;}
+  return false;
+ }
+ function drawPedestrians2D(){
+  for(const p of pedestrians){
+   ctx.save();ctx.translate(p.x,p.y);ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(2,8,7,4,0,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(0,-7,5,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#2563eb';ctx.fillRect(-4,-2,8,13);
+   ctx.strokeStyle='#e5e7eb';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-2,10);ctx.lineTo(-5,17);ctx.moveTo(2,10);ctx.lineTo(5,17);ctx.stroke();ctx.restore();
+  }
+ }
+
 // 22. ИНИЦИАЛИЗАЦИЯ
 dom.btnOnline.addEventListener('click', () => { dom.onlineModal.classList.add('show'); updateOnlineUI(); });
 dom.btnCreateRoom.addEventListener('click', createOnlineRoom);

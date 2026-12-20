@@ -696,9 +696,9 @@ const rx = rearX0 + Math.cos(aMid) * d; const ry = rearY0 + Math.sin(aMid) * d;
 state.angle = a0 + dA;
 state.x = rx + Math.cos(state.angle) * half; state.y = ry + Math.sin(state.angle) * half;
 if (collides(lvl)) {
-state.x = prev.x; state.y = prev.y; state.angle = prev.angle;
-state.speed = -state.speed * 0.25; if (Math.abs(state.speed) < 6) state.speed = 0;
-registerHit(); if (online.active) sendOnline({type:'crash',target:'all',from:online.id}); break;
+state.x = lvl.start.x; state.y = lvl.start.y; state.angle = lvl.start.angle;
+state.speed = 0; state.steer = 0; state.wheelAngle = 0;
+registerHit(); if (online.active) sendOnline({type:'crash',target:'all'}); break;
 }
 }
 const half2 = CAR.wheelBase / 2;
@@ -891,7 +891,7 @@ if (state.hitCooldown > 0) state.hitCooldown -= dt;
 if (state.hitFlash > 0) state.hitFlash -= dt;
 if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 3);
 if (state.timerRunning && !state.won && !freeMode) state.time += dt;
-if (online.active && online.started && !state.timerRunning && !state.won && performance.now() >= online.startAt) state.timerRunning = true;
+if (online.active && online.started && !state.timerRunning && !state.won && Date.now() >= online.startAt) state.timerRunning = true;
 if (!state.won) { updateTraffic(dt); updatePedestrians(dt); updateSteering(dt); updateSpeed(dt); moveCar(dt, lvl); }
 if (online.active) tickOnline(dt);
 updateSensors(lvl);
@@ -1637,7 +1637,7 @@ if (rt) for (const p of rt.props) groups.push(p);
 const sigOf = (steer) => (Math.abs(steer) > 0.15 ? Math.sign(steer) : 0);
 for (const t of traffic) groups.push(makeCarGroup(t.x, t.y, t.angle, t.color, t.steer, !!t.braking, sigOf(t.steer)));
 for (const [pid,p] of Object.entries(online.players)) if (pid!==online.id && p) groups.push(makeCarGroup(p.x,p.y,p.angle,p.color||'#e879f9',0,false,0));
-for (const ped of pedestrians) { const g=makeCarGroup(ped.x,ped.y,0,'#fbbf24',0,false,0); groups.push(g); }
+
 const braking = computeBraking();
 groups.push(makeCarGroup(state.x, state.y, state.angle, state.hitFlash > 0 ? '#ef4444' : playerPaint(), state.steer, braking, state.turnSignal));
 const eye = c3.P;
@@ -1647,6 +1647,7 @@ for (const grp of groups) {
 if (grp.specs.length > 8) drawCarShadow3D(grp.x, grp.y, grp.ang || 0, CAR.length, CAR.width);
 for (const sp of grp.specs) drawPrism3D(sp);
 }
+for (const ped of pedestrians) { const q=toCam([ped.x,ped.y,24]); if(q[2]>=NEAR){const px=c3.cx+q[0]*c3.focal/q[2], py=c3.cy-q[1]*c3.focal/q[2];const z=clamp(c3.focal/q[2],0.25,2.2);ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(px,py-9*z,4*z,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2563eb';ctx.fillRect(px-3*z,py-5*z,6*z,13*z);}}
 drawSparks3D();
 if (braking) {
 const c = Math.cos(state.angle), sn = Math.sin(state.angle);

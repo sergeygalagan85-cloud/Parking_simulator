@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v34</title>
+<title>Парковка C5 Aircross v35 — онлайн</title>
 <style>
  :root { --bg:#0f141b; --panel:#171f2a; --border:#2a3749; --text:#e6edf5; --muted:#8fa1b7; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; }
  * { box-sizing:border-box; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent; }
@@ -111,6 +111,7 @@
 .status-banner { animation: bannerIn 0.25s ease-out; }
 @keyframes bannerIn { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 </style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
 <header>
@@ -133,6 +134,7 @@
  <button id="btnReset" title="Рестарт (R)">↺ (R)</button>
  <button id="btnRandom" title="Случайный уровень">🎲</button>
  <button id="btnFree" title="Свободная парковка">Свободно</button>
+ <button id="btnOnline" title="Онлайн-соревнование до трёх игроков">🌐 Онлайн</button>
  <button id="btnTrophies" title="Достижения">🏆</button>
  <div class="settings-wrap">
  <button id="btnSettings" title="Настройки">⚙</button>
@@ -189,6 +191,7 @@
  </div>
  </div>
  </div>
+ <div class="modal" id="onlineModal"><div class="modal-card"><h2>🌐 Онлайн-парковка</h2><p id="onlineStatus">Создай комнату или введи код друга.</p><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center"><button id="btnCreateRoom">Создать комнату</button><input id="roomCodeInput" maxlength="6" placeholder="Код комнаты" style="width:110px;text-transform:uppercase;background:#0f141b;color:#e6edf5;border:1px solid #2a3749;border-radius:8px;padding:7px"><button id="btnJoinRoom">Подключиться</button></div><p id="roomCodeDisplay" style="font-size:22px;font-weight:800;letter-spacing:4px"></p><div id="onlinePlayers" style="text-align:left;font-size:13px"></div><div class="modal-actions"><button id="btnStartOnline" class="btn-primary" disabled>Старт гонки</button><button id="btnLeaveOnline">Закрыть</button></div><small style="color:#8fa1b7">До 3 игроков · нужен интернет · соединение через PeerJS</small></div></div>
  <div class="modal" id="winModal">
  <div class="modal-card">
  <h2 id="winTitle">Идеальная парковка!</h2>
@@ -230,7 +233,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v34';
+ const VERSION = 'v35';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -358,9 +361,11 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('gameCanvas');
 let ctx = canvas.getContext('2d');
 let sparks = []; // искры при касании
+let online = { active:false, host:false, peer:null, conns:[], room:'', id:'', players:{}, started:false, startAt:0, lastSend:0, lastBroadcast:0 };
 const wheelCanvas = $('wheelCanvas');
 const wctx = wheelCanvas.getContext('2d');
 const dom = {
+onlineModal: $('onlineModal'), btnOnline: $('btnOnline'), btnCreateRoom: $('btnCreateRoom'), btnJoinRoom: $('btnJoinRoom'), roomCodeInput: $('roomCodeInput'), roomCodeDisplay: $('roomCodeDisplay'), onlineStatus: $('onlineStatus'), onlinePlayers: $('onlinePlayers'), btnStartOnline: $('btnStartOnline'), btnLeaveOnline: $('btnLeaveOnline'),
 brandName: $('brandName'), trophies: $('trophies'), levelBtns: $('levelBtns'),
 zoomVal: $('zoomVal'), btnZoomMode: $('btnZoomMode'), btnZoomIn: $('btnZoomIn'), btnZoomOut: $('btnZoomOut'),
 btnView: $('btnView'), btnPaint: $('btnPaint'), paintSwatch: $('paintSwatch'),
@@ -559,11 +564,14 @@ for (const obs of lvl.obstacles) { const d = rayRectDist(ox, oy, dx, dy, { x: ob
 for (const t of traffic) { const d = rayRectDist(ox, oy, dx, dy, { x: t.x, y: t.y, w: CAR.length, h: CAR.width, angle: t.angle }); if (d !== null && d >= 0 && d < best) best = d; }
 return best;
 }
+function inParkingZone(x,y,angle,lvl) { if (!lvl.target || !lvl.target.w) return false; return carCorners(x,y,angle).some(p => pointInRect(p.x,p.y,lvl.target)); }
 function collides(lvl) {
 const corners = carCorners(state.x, state.y, state.angle);
 if (corners.some(p => p.x < 10 || p.x > WORLD_W - 10 || p.y < 10 || p.y > WORLD_H - 10)) return true;
 for (const obs of lvl.obstacles) { if (polygonsCollide(corners, getRectCorners(obs.x, obs.y, obs.w, obs.h, obs.angle || 0))) return true; }
 for (const t of traffic) { if (polygonsCollide(corners, carCorners(t.x, t.y, t.angle))) return true; }
+if (pedestrianHit(state.x,state.y,state.angle)) return true;
+if (online.active) for (const [id,p] of Object.entries(online.players)) { if (id===online.id || !p || p.won) continue; const overlap=polygonsCollide(corners,carCorners(p.x,p.y,p.angle)); if (overlap && !inParkingZone(state.x,state.y,state.angle,lvl) && !inParkingZone(p.x,p.y,p.angle,lvl)) return true; }
 return false;
 }
 function registerHit() {
@@ -688,9 +696,9 @@ const rx = rearX0 + Math.cos(aMid) * d; const ry = rearY0 + Math.sin(aMid) * d;
 state.angle = a0 + dA;
 state.x = rx + Math.cos(state.angle) * half; state.y = ry + Math.sin(state.angle) * half;
 if (collides(lvl)) {
-state.x = prev.x; state.y = prev.y; state.angle = prev.angle;
-state.speed = -state.speed * 0.25; if (Math.abs(state.speed) < 6) state.speed = 0;
-registerHit(); break;
+state.x = lvl.start.x; state.y = lvl.start.y; state.angle = lvl.start.angle;
+state.speed = 0; state.steer = 0; state.wheelAngle = 0;
+registerHit(); if (online.active) sendOnline({type:'crash',target:'all'}); break;
 }
 }
 const half2 = CAR.wheelBase / 2;
@@ -723,6 +731,7 @@ else setStatus('accent', 'Заедь в зелёную зону и остано�
 }
 function onWin(lvl) {
 if (state.won) return;
+if (online.active) { state.won=true; state.timerRunning=false; sendOnline({type:'state',state:{x:state.x,y:state.y,angle:state.angle,speed:0,won:true,name:online.host?'Хозяин':'Игрок',color:playerPaint(),time:state.time}}); dom.onlineStatus.textContent='Вы припарковались за '+formatTime(state.time)+'!'; return; }
 state.won = true; state.timerRunning = false;
 const smoothness = Math.min(1, state.jerk / (3 * PPM));
 recordBest(levelIdx, state.hits, state.time, state.maneuvers, smoothness);
@@ -882,7 +891,9 @@ if (state.hitCooldown > 0) state.hitCooldown -= dt;
 if (state.hitFlash > 0) state.hitFlash -= dt;
 if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 3);
 if (state.timerRunning && !state.won && !freeMode) state.time += dt;
-if (!state.won) { updateTraffic(dt); updateSteering(dt); updateSpeed(dt); moveCar(dt, lvl); }
+if (online.active && online.started && !state.timerRunning && !state.won && Date.now() >= online.startAt) state.timerRunning = true;
+if (!state.won) { updateTraffic(dt); updatePedestrians(dt); updateSteering(dt); updateSpeed(dt); moveCar(dt, lvl); }
+if (online.active) tickOnline(dt);
 updateSensors(lvl);
 if (!state.won) evaluateParking(lvl);
 updateHud();
@@ -1555,6 +1566,8 @@ for (const t of traffic) {
 drawCarBody2D(t.x, t.y, CAR.length, CAR.width, t.angle, t.color, false, t.steer, !!t.braking, Math.abs(t.steer) > 0.15 ? Math.sign(t.steer) : 0);
 }
 drawCarBody2D(state.x, state.y, CAR.length, CAR.width, state.angle, playerPaint(), true, state.steer);
+for (const [pid,p] of Object.entries(online.players)) if (pid!==online.id && p) { drawCarBody2D(p.x,p.y,CAR.length,CAR.width,p.angle,p.color||'#e879f9',false,0); ctx.save();ctx.fillStyle='#fff';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText(p.name||'Игрок',p.x,p.y-CAR.width);ctx.restore(); }
+drawPedestrians2D();
 drawSparks2D();
 ctx.restore();
 if (nightMode) {
@@ -1623,6 +1636,8 @@ const groups = rt ? rt.groups.slice() : [];
 if (rt) for (const p of rt.props) groups.push(p);
 const sigOf = (steer) => (Math.abs(steer) > 0.15 ? Math.sign(steer) : 0);
 for (const t of traffic) groups.push(makeCarGroup(t.x, t.y, t.angle, t.color, t.steer, !!t.braking, sigOf(t.steer)));
+for (const [pid,p] of Object.entries(online.players)) if (pid!==online.id && p) groups.push(makeCarGroup(p.x,p.y,p.angle,p.color||'#e879f9',0,false,0));
+for (const ped of pedestrians) { const g=makeCarGroup(ped.x,ped.y,0,'#fbbf24',0,false,0); groups.push(g); }
 const braking = computeBraking();
 groups.push(makeCarGroup(state.x, state.y, state.angle, state.hitFlash > 0 ? '#ef4444' : playerPaint(), state.steer, braking, state.turnSignal));
 const eye = c3.P;
@@ -1897,6 +1912,11 @@ render();
 requestAnimationFrame(frame);
 }
 // 22. ИНИЦИАЛИЗАЦИЯ
+dom.btnOnline.addEventListener('click', () => { dom.onlineModal.classList.add('show'); updateOnlineUI(); });
+dom.btnCreateRoom.addEventListener('click', createOnlineRoom);
+dom.btnJoinRoom.addEventListener('click', joinOnlineRoom);
+dom.btnStartOnline.addEventListener('click', startOnlineRace);
+dom.btnLeaveOnline.addEventListener('click', leaveOnlineRoom);
 dom.btnZoomMode.addEventListener('click', () => { autoZoom = !autoZoom; updateZoomLabel(); });
 dom.btnZoomOut.addEventListener('click', zoomOut); dom.btnZoomIn.addEventListener('click', zoomIn);
 dom.btnView.addEventListener('click', cycleView); dom.btnPaint.addEventListener('click', cyclePaint);

@@ -13,6 +13,7 @@
  .brand { display:flex; align-items:center; gap:6px; font-weight:700; font-size:13px; }
  .badge { font-size:10.5px; padding:2px 7px; border-radius:999px; background:rgba(56,189,248,0.15); color:var(--accent); border:1px solid rgba(56,189,248,0.35); }
  .trophies { font-size:11px; color:#fbbf24; font-weight:700; }
+ .sound-quick { min-width:32px; width:32px; height:30px; padding:2px; font-size:16px; display:inline-flex; align-items:center; justify-content:center; }
  .levels { display:flex; gap:4px; flex-wrap:wrap; }
  button { background:#212c3c; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:4px 9px; font-size:11.5px; cursor:pointer; transition:background 0.15s, border-color 0.15s; font-family:inherit; }
  button:hover { background:#2b3a4f; }
@@ -135,6 +136,7 @@
  <button id="btnRandom" title="Случайный уровень">🎲</button>
  <button id="btnFree" title="Свободная парковка">Свободно</button>
  <button id="btnOnline" title="Онлайн-соревнование до трёх игроков">🌐 Онлайн</button>
+ <button id="btnSoundQuick" class="sound-quick toggle-on" title="Выключить звук (M)" aria-label="Выключить звук">🔊</button>
  <button id="btnTrophies" title="Достижения">🏆</button>
  <div class="settings-wrap">
  <button id="btnSettings" title="Настройки">⚙</button>
@@ -369,7 +371,7 @@ onlineModal: $('onlineModal'), btnOnline: $('btnOnline'), btnCreateRoom: $('btnC
 brandName: $('brandName'), trophies: $('trophies'), levelBtns: $('levelBtns'),
 zoomVal: $('zoomVal'), btnZoomMode: $('btnZoomMode'), btnZoomIn: $('btnZoomIn'), btnZoomOut: $('btnZoomOut'),
 btnView: $('btnView'), btnPaint: $('btnPaint'), paintSwatch: $('paintSwatch'),
-btnGuides: $('btnGuides'), btnAutoCenter: $('btnAutoCenter'), btnSound: $('btnSound'),
+btnGuides: $('btnGuides'), btnAutoCenter: $('btnAutoCenter'), btnSound: $('btnSound'), btnSoundQuick: $('btnSoundQuick'),
 btnNight: $('btnNight'), btnInvert: $('btnInvert'),
 btnDiffEasy: $('btnDiffEasy'), btnDiffNormal: $('btnDiffNormal'), btnDiffHard: $('btnDiffHard'),
 btnReset: $('btnReset'), btnRandom: $('btnRandom'), btnFree: $('btnFree'), btnTrophies: $('btnTrophies'),
@@ -565,13 +567,19 @@ for (const t of traffic) { const d = rayRectDist(ox, oy, dx, dy, { x: t.x, y: t.
 return best;
 }
 function inParkingZone(x,y,angle,lvl) { if (!lvl.target || !lvl.target.w) return false; return carCorners(x,y,angle).some(p => pointInRect(p.x,p.y,lvl.target)); }
+function inPlayerOverlapZone(x,y,angle,lvl) {
+if (!lvl.target || !lvl.target.w) return false;
+const margin = CAR.length * 1.5;
+const zone = {x:lvl.target.x-margin,y:lvl.target.y-margin,w:lvl.target.w+margin*2,h:lvl.target.h+margin*2};
+return carCorners(x,y,angle).some(p => pointInRect(p.x,p.y,zone));
+}
 function collides(lvl) {
 const corners = carCorners(state.x, state.y, state.angle);
 if (corners.some(p => p.x < 10 || p.x > WORLD_W - 10 || p.y < 10 || p.y > WORLD_H - 10)) return true;
 for (const obs of lvl.obstacles) { if (polygonsCollide(corners, getRectCorners(obs.x, obs.y, obs.w, obs.h, obs.angle || 0))) return true; }
 for (const t of traffic) { if (polygonsCollide(corners, carCorners(t.x, t.y, t.angle))) return true; }
 if (pedestrianHit(state.x,state.y,state.angle)) return true;
-if (online.active) for (const [id,p] of Object.entries(online.players)) { if (id===online.id || !p || p.won) continue; const overlap=polygonsCollide(corners,carCorners(p.x,p.y,p.angle)); if (overlap && !inParkingZone(state.x,state.y,state.angle,lvl) && !inParkingZone(p.x,p.y,p.angle,lvl)) return true; }
+if (online.active) for (const [id,p] of Object.entries(online.players)) { if (id===online.id || !p || p.won) continue; const overlap=polygonsCollide(corners,carCorners(p.x,p.y,p.angle)); if (overlap && !inPlayerOverlapZone(state.x,state.y,state.angle,lvl) && !inPlayerOverlapZone(p.x,p.y,p.angle,lvl)) return true; }
 return false;
 }
 function registerHit() {
@@ -1051,7 +1059,17 @@ dom.hudDistBar.querySelector('i').style.background = pct > 90 ? 'var(--ok)' : (p
 } else { setText(dom.hudDist, '—'); dom.hudDistBar.querySelector('i').style.width = '0%'; }
 }
 function toggleGuides() { showGuides = !showGuides; dom.btnGuides.textContent = `Линии: ${showGuides ? 'ВКЛ' : 'ВЫКЛ'}`; dom.btnGuides.classList.toggle('toggle-on', showGuides); }
-function toggleSound() { soundOn = !soundOn; dom.btnSound.textContent = `Звук: ${soundOn ? 'ВКЛ' : 'ВЫКЛ'}`; dom.btnSound.classList.toggle('toggle-on', soundOn); if (!soundOn && engineGain) engineGain.gain.value = 0; }
+function toggleSound() {
+soundOn = !soundOn;
+dom.btnSound.textContent = `Звук: ${soundOn ? 'ВКЛ' : 'ВЫКЛ'}`;
+dom.btnSound.classList.toggle('toggle-on', soundOn);
+dom.btnSoundQuick.textContent = soundOn ? '🔊' : '🔇';
+dom.btnSoundQuick.title = soundOn ? 'Выключить звук (M)' : 'Включить звук (M)';
+dom.btnSoundQuick.setAttribute('aria-label',dom.btnSoundQuick.title);
+dom.btnSoundQuick.classList.toggle('toggle-on', soundOn);
+if (soundOn) ensureAudio();
+else if (engineGain) engineGain.gain.setTargetAtTime(0,audioCtx.currentTime,0.04);
+}
 function toggleAutoCenter() { autoCenter = !autoCenter; dom.btnAutoCenter.textContent = `Возврат: ${autoCenter ? 'ВКЛ' : 'ВЫКЛ'}`; dom.btnAutoCenter.classList.toggle('toggle-on', autoCenter); }
 function toggleNight() { nightMode = !nightMode; dom.btnNight.textContent = `Ночь: ${nightMode ? 'ВКЛ' : 'ВЫКЛ'}`; dom.btnNight.classList.toggle('toggle-on', nightMode); }
 function toggleInvert() { invertControl = !invertControl; dom.btnInvert.textContent = `Инверт: ${invertControl ? 'ВКЛ' : 'ВЫКЛ'}`; dom.btnInvert.classList.toggle('toggle-on', invertControl); }
@@ -1844,13 +1862,13 @@ try {
 engineOsc = audioCtx.createOscillator();
 engineOsc2 = audioCtx.createOscillator();
 engineGain = audioCtx.createGain();
-engineOsc.type = 'sawtooth';
+engineOsc.type = 'sine';
 engineOsc2.type = 'triangle';
-engineOsc.frequency.value = 60;
-engineOsc2.frequency.value = 90;
+engineOsc.frequency.value = 38;
+engineOsc2.frequency.value = 57;
 engineGain.gain.value = 0;
 const filter = audioCtx.createBiquadFilter();
-filter.type = 'lowpass'; filter.frequency.value = 420;
+filter.type = 'lowpass'; filter.frequency.value = 155;
 engineOsc.connect(filter); engineOsc2.connect(filter);
 filter.connect(engineGain); engineGain.connect(audioCtx.destination);
 engineOsc.start(); engineOsc2.start();
@@ -1873,14 +1891,18 @@ o.start(); o.stop(audioCtx.currentTime + dur + 0.02);
 } catch (e) {}
 }
 function updateEngineSound() {
-if (!soundOn || !engineGain || !engineOsc || !engineOsc2) return;
-const spd = Math.abs(state.speed) / CAR.maxSpeedFwd;
-const targetGain = 0.015 + spd * 0.055;
-const targetFreq = 55 + spd * 180;
+if (!soundOn) return;
+ensureAudio();
+if (!engineGain || !engineOsc || !engineOsc2 || !audioCtx) return;
+const spd = Math.min(1,Math.abs(state.speed) / Math.max(1,CAR.maxSpeedFwd));
+// Тихий низкочастотный дизельный гул: обороты растут плавно и без визга.
+const targetGain = 0.006 + spd * 0.012;
+const targetFreq = 34 + spd * 48;
 try {
-engineGain.gain.value += (targetGain - engineGain.gain.value) * 0.1;
-engineOsc.frequency.value += (targetFreq - engineOsc.frequency.value) * 0.15;
-engineOsc2.frequency.value += (targetFreq * 1.5 - engineOsc2.frequency.value) * 0.15;
+const t=audioCtx.currentTime;
+engineGain.gain.setTargetAtTime(targetGain,t,0.18);
+engineOsc.frequency.setTargetAtTime(targetFreq,t,0.16);
+engineOsc2.frequency.setTargetAtTime(targetFreq*1.48,t,0.16);
 } catch (e) {}
 }
 function setStatus(kind, text) {
@@ -1960,6 +1982,7 @@ dom.btnZoomMode.addEventListener('click', () => { autoZoom = !autoZoom; updateZo
 dom.btnZoomOut.addEventListener('click', zoomOut); dom.btnZoomIn.addEventListener('click', zoomIn);
 dom.btnView.addEventListener('click', cycleView); dom.btnPaint.addEventListener('click', cyclePaint);
 dom.btnGuides.addEventListener('click', toggleGuides); dom.btnSound.addEventListener('click', toggleSound);
+dom.btnSoundQuick.addEventListener('click', toggleSound);
 dom.btnAutoCenter.addEventListener('click', toggleAutoCenter); dom.btnNight.addEventListener('click', toggleNight);
 dom.btnInvert.addEventListener('click', toggleInvert);
 dom.btnDiffEasy.addEventListener('click', () => setDifficulty('easy'));
@@ -1989,7 +2012,7 @@ loadLevel(0);
 requestAnimationFrame(frame);
 
 // Разблокировка звука по первому взаимодействию
-const unlockAudio = () => { ensureAudio(); window.removeEventListener('pointerdown', unlockAudio); window.removeEventListener('keydown', unlockAudio); };
+const unlockAudio = () => { ensureAudio(); if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {}); window.removeEventListener('pointerdown', unlockAudio); window.removeEventListener('keydown', unlockAudio); };
 window.addEventListener('pointerdown', unlockAudio);
 window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__

@@ -1,9 +1,9 @@
-const CACHE = 'c5-parking-pwa-v7';
-const SW_VERSION = 'v49';
+const CACHE = 'c5-parking-pwa-v8';
+const SW_VERSION = 'v50';
 const BASE = self.registration.scope;
 const INDEX = new URL('index.html', BASE).href;
 const SHELL = [BASE, INDEX, new URL('manifest.webmanifest', BASE).href, new URL('icon.svg', BASE).href];
-// v49: обновлённая графика кварталов и широкие тротуары.
+// v50: управление стоп-сигналами и фонарями заднего хода.
 
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();

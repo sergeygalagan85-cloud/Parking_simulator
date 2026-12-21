@@ -1284,8 +1284,6 @@ function buildFreeCity(){
  });
  // Дополнительная небольшая парковочная зона у западной стороны нижнего квартала.
  for(const y of [500,620])freeCity.parkingSlots.push({x:128,y,w:60,h:116,angle:Math.PI/2,bot:null,playerInside:false,pendingBotAt:0,zone:4});
- gPoly([[88,455],[168,455],[168,735],[88,735]],nightMode?'#27313d':'#3b4652');
- for(const y of [442,558,674])gLine([[88,y],[168,y]],3,nightMode?'#e5e7eb':'#f8fafc');
  freeCity.built=true;
 }
 function freeWrap(v,n){return ((v%n)+n)%n;}
@@ -1303,6 +1301,9 @@ function drawFreeCityStatic(){
   const x=b.x,y=b.y;
   gPoly([[x+75,y+135],[x+575,y+135],[x+575,y+230],[x+75,y+230]],nightMode?'#27313d':'#3b4652');
  }
+ // Дополнительная зелёная парковочная зона у западной стороны нижнего квартала.
+ gPoly([[88,455],[168,455],[168,735],[88,735]],nightMode?'#27313d':'#3b4652');
+ for(const y of [442,558,674])gLine([[88,y],[168,y]],3,nightMode?'#e5e7eb':'#f8fafc');
  drawFreeCityMarkings(activeGPoly!==gPoly2D);
 }
 function makeFreeCityRuntime(lvl){

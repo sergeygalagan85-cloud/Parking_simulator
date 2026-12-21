@@ -619,8 +619,25 @@ sl = Math.min(sl, sensorDistance(bx - rx * hw, by - ry * hw, -rx, -ry, lvl));
 state.sensF = f; state.sensR = r; state.sensSR = sr; state.sensSL = sl;
 }
 // 9. ТРАФИК
+function trafficPathDistance(x,y,path) {
+let best=Infinity;
+for(let i=0;i<path.length;i++){
+const a=path[i],b=path[(i+1)%path.length],dx=b[0]-a[0],dy=b[1]-a[1];
+const len2=dx*dx+dy*dy||1;
+const u=clamp(((x-a[0])*dx+(y-a[1])*dy)/len2,0,1);
+best=Math.min(best,Math.hypot(x-a[0]-dx*u,y-a[1]-dy*u));
+}
+return best;
+}
+// Не допускаем, чтобы кузов бота срезал поворот и выезжал на соседнюю полосу.
+function trafficWithinLane(t,corners) {
+if(!t.path||t.path.length<2||t.parked)return true;
+const limit=LANE_W*0.7;
+return corners.every(p=>trafficPathDistance(p.x,p.y,t.path)<=limit);
+}
 function trafficBlocked(t, lvl) {
 const cs = carCorners(t.x, t.y, t.angle);
+if(!trafficWithinLane(t,cs))return true;
 if(!freeMode&&cs.some(p=>p.x<10||p.x>WORLD_W-10||p.y<10||p.y>WORLD_H-10))return true;
 const blockObs=freeMode?freeObstacleCopies(t.x,t.y):lvl.obstacles;
  for(const obs of blockObs){if(polygonsCollide(cs,getRectCorners(obs.x,obs.y,obs.w,obs.h,obs.angle||0)))return true;}
@@ -699,7 +716,7 @@ const n = t.path.length;
 for (let k = 1; k < n; k++) {
 const idx = (t.wp + k) % n;
 const p = t.path[idx], q = t.path[(idx + 1) % n];
-const probe = { x: p[0], y: p[1], angle: Math.atan2(q[1] - p[1], q[0] - p[0]), steer: 0, color: t.color, base: t.base, v: 0 };
+const probe = { x: p[0], y: p[1], angle: Math.atan2(q[1] - p[1], q[0] - p[0]), steer: 0, color: t.color, base: t.base, v: 0, path: t.path };
 if (!trafficBlocked(probe, lvl)) {
 t.x = probe.x; t.y = probe.y; t.angle = probe.angle;
 t.wp = (idx + 1) % n; t.steer = 0; t.v = t.base * 0.5; t.blockedT = 0;

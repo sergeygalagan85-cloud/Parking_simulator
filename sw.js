@@ -1,9 +1,9 @@
-const CACHE = 'c5-parking-pwa-v10';
-const SW_VERSION = 'v52';
+const CACHE = 'c5-parking-pwa-v11';
+const SW_VERSION = 'v53';
 const BASE = self.registration.scope;
 const INDEX = new URL('index.html', BASE).href;
 const SHELL = [BASE, INDEX, new URL('manifest.webmanifest', BASE).href, new URL('icon.svg', BASE).href];
-// v52: деревья дворов получили разные размеры и оттенки в 2D/3D.
+// v53: расширена дальность предварительной отрисовки повторяющегося города и сдвинуты объекты от дороги.
 
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();

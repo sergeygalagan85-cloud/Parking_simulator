@@ -204,7 +204,7 @@ test('после аварии машина возвращается на дор�
   const start = { ...LEVELS[0].start };
   const obs = LEVELS[0].obstacles[0];
   Object.assign(state, { x: obs.x - 130, y: obs.y, angle: 0, speed: 140 });
-  game.moveCar(DT, LEVELS[0]);
+  game.moveCar(1, LEVELS[0]);
   assert.strictEqual(state.x, start.x, 'после аварии машина не вернулась на стартовую дорогу');
   assert.strictEqual(state.y, start.y);
   assert.strictEqual(state.angle, start.angle);

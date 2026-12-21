@@ -1613,7 +1613,7 @@ function parkingSlotFit(slot){
  return {inside,angleError,centerError};
 }
 function finishFreeParking(slot,index,fit){
- state.won=true;state.timerRunning=false;freeParkingResultShown=true;
+ state.won=false;state.timerRunning=false;freeParkingResultShown=true;
  slot.playerInside=true;slot.parkedByPlayer=true;
  const anglePenalty=Math.min(35,Math.round(fit.angleError/0.24*35));
  const positionPenalty=Math.min(35,Math.round(fit.centerError/24*12));

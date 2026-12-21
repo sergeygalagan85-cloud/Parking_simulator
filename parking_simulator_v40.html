@@ -1295,7 +1295,7 @@ function drawFreeCityStatic(){
   const x=b.x,y=b.y;
   gPoly([[x+135,y+135],[x+535,y+135],[x+535,y+230],[x+135,y+230]],nightMode?'#27313d':'#3b4652');
  }
- drawFreeCityMarkings(false);
+ drawFreeCityMarkings(activeGPoly!==gPoly2D);
 }
 function makeFreeCityRuntime(lvl){
  const groups=[];
@@ -1414,17 +1414,17 @@ function drawFreeCityMarkings(is3D){
   [[44,100],[44,286]],[[44,474],[44,620]],[[1236,100],[1236,286]],[[1236,474],[1236,620]],
   [[640,100],[640,286]],[[640,474],[640,620]]])dash(a,b);
  // Пешеходные переходы у центрального перекрёстка: ровные параллельные полосы.
- for(const x0 of [566,706]){
-  for(let i=0;i<6;i++)line([[x0+i*10,330],[x0+i*10,430]],5,white);
+ for(const y0 of [286,434]){
+  for(let i=0;i<6;i++)line([[586,y0+i*7],[694,y0+i*7]],5,white);
  }
- for(const y0 of [306,446]){
-  for(let i=0;i<6;i++)line([[590, y0+i*10],[690,y0+i*10]],5,white);
+ for(const x0 of [546,694]){
+  for(let i=0;i<6;i++)line([[x0+i*7,326],[x0+i*7,434]],5,white);
  }
  // Стоп-линии перед переходами.
- line([[550,316],[580,316]],3,white);
- line([[700,316],[730,316]],3,white);
- line([[576,300],[576,326]],3,white);
- line([[704,434],[704,460]],3,white);
+ line([[586,278],[694,278]],3,white);
+ line([[586,482],[694,482]],3,white);
+ line([[530,326],[530,434]],3,white);
+ line([[750,326],[750,434]],3,white);
  // Парковочные места: ровные перпендикулярные линии с открытым въездом.
  for(const b of [{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}]){
   const x=b.x+135,y=b.y+135;
@@ -1567,7 +1567,7 @@ gPoly([tip, base1, base2], 'rgba(226,232,240,0.5)');
 }
 }
 if(!freeMode)gLine([[0,0],[WORLD_W,0],[WORLD_W,WORLD_H],[0,WORLD_H],[0,0]],4,'#3b4b61',null);
- if(freeMode){drawFreeCityStatic();if(!is2D)drawFreeCityMarkings(true);}
+ if(freeMode){drawFreeCityStatic();}
 for (const o of lvl.obstacles) {
 if (o.type !== 'car') continue;
 if (is2D) softShadow(o.x, o.y, CAR.length, CAR.width, o.angle || 0);

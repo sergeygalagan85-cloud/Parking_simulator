@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v37 — онлайн</title>
+<title>Парковка C5 Aircross v38 — Город и уровни</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -120,6 +120,16 @@
 .hud-card { box-shadow: 0 6px 18px rgba(0,0,0,0.35); }
 .status-banner { animation: bannerIn 0.25s ease-out; }
 @keyframes bannerIn { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* v38: крупные мобильные элементы управления и компактная навигация режимов */
+.levels { min-width:190px; flex:0 1 245px; }
+.levels select { width:100%; min-height:38px; padding:7px 30px 7px 10px; border:1px solid var(--border); border-radius:9px; background:#212c3c; color:var(--text); font-family:inherit; font-size:12px; font-weight:600; }
+#btnFree { min-height:40px; padding:7px 13px; font-size:15px; font-weight:700; border-color:#397b59; background:#173c2b; color:#d1fae5; }
+#btnView { min-height:40px; min-width:88px; padding:7px 12px; font-size:14px; font-weight:700; }
+.zoom-box { gap:7px; padding:4px 8px; }
+.zoom-box button { width:36px; height:36px; min-width:36px; padding:0; font-size:23px; line-height:1; font-weight:700; }
+#btnZoomMode { width:auto; min-width:48px; font-size:10px; }
+@media (max-width:740px) { .levels { order:3; width:100%; flex:1 0 100%; } .levels select { min-height:40px; font-size:13px; } #btnFree,#btnView { min-height:42px; font-size:14px; padding:7px 10px; } .zoom-box { gap:5px; padding:3px 6px; } .zoom-box button { width:38px; height:38px; min-width:38px; font-size:24px; } #btnZoomMode { min-width:46px; font-size:10px; } }
 </style>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
@@ -130,7 +140,7 @@
  <span class="badge">4.50×1.86 м · база 2.73 м</span>
  <span class="trophies" id="trophies">🏆 0/6</span>
  </div>
- <div class="levels" id="levelBtns"></div>
+ <div class="levels"><select id="levelSelect" aria-label="Выбрать режим парковки"><option value="">🎯 Парковка по уровням</option></select></div>
  <div class="controls-bar">
  <div class="zoom-box" title="Щипок двумя пальцами или клавиши + и −">
  <span>Масштаб</span>
@@ -139,11 +149,11 @@
  <span id="zoomVal">100%</span>
  <button id="btnZoomIn" title="Приблизить (+)">+</button>
  </div>
- <button id="btnView" title="Вид камеры (C)">Вид: 3D</button>
+ <button id="btnView" title="Переключить вид камеры (C)" aria-label="Переключить вид камеры">👁️ 3D</button>
  <button id="btnPaint" title="Цвет кузова">Цвет <span class="swatch" id="paintSwatch"></span></button>
  <button id="btnReset" title="Рестарт (R)">↺ (R)</button>
  <button id="btnRandom" title="Случайный уровень">🎲</button>
- <button id="btnFree" title="Свободная парковка">Свободно</button>
+ <button id="btnFree" title="Свободный городской режим" aria-label="Город">🏙️ Город</button>
  <button id="btnOnline" title="Онлайн-соревнование до трёх игроков">🌐 Онлайн</button>
  <button id="btnSoundQuick" class="sound-quick toggle-on" title="Выключить звук (M)" aria-label="Выключить звук">🔊</button>
  <button id="btnTrophies" title="Достижения">🏆</button>
@@ -244,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v37';
+ const VERSION = 'v38';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -377,7 +387,7 @@ const wheelCanvas = $('wheelCanvas');
 const wctx = wheelCanvas.getContext('2d');
 const dom = {
 onlineModal: $('onlineModal'), btnOnline: $('btnOnline'), btnCreateRoom: $('btnCreateRoom'), btnJoinRoom: $('btnJoinRoom'), roomCodeInput: $('roomCodeInput'), roomCodeDisplay: $('roomCodeDisplay'), onlineStatus: $('onlineStatus'), onlinePlayers: $('onlinePlayers'), btnStartOnline: $('btnStartOnline'), btnLeaveOnline: $('btnLeaveOnline'),
-brandName: $('brandName'), trophies: $('trophies'), levelBtns: $('levelBtns'),
+brandName: $('brandName'), trophies: $('trophies'), levelSelect: $('levelSelect'),
 zoomVal: $('zoomVal'), btnZoomMode: $('btnZoomMode'), btnZoomIn: $('btnZoomIn'), btnZoomOut: $('btnZoomOut'),
 btnView: $('btnView'), btnPaint: $('btnPaint'), paintSwatch: $('paintSwatch'),
 btnGuides: $('btnGuides'), btnAutoCenter: $('btnAutoCenter'), btnSound: $('btnSound'), btnSoundQuick: $('btnSoundQuick'),
@@ -892,21 +902,24 @@ return;
 t.blockedT = 0; // свободного места нет: попробуем снова позже
 }
 function spawnTraffic(lvl, rt) {
-if (!rt || !rt.lane) return [];
-const path = rt.lane; const n = path.length;
-if (n === 0) return [];
-return lvl.traffic.map(cfg => {
-let i = Math.floor(cfg.at * n) % n;
-for (let k = 0; k < n; k++) {
-const p = path[i];
-const tooCloseStart = Math.hypot(p[0] - lvl.start.x, p[1] - lvl.start.y) < TRAFFIC_SAFE_DIST;
-const tooCloseTarget = lvl.target && lvl.target.w > 0 && pointInRect(p[0], p[1], lvl.target);
-if (!tooCloseStart && !tooCloseTarget) break;
-i = (i + 1) % n;
+if(!rt||!rt.lane)return[];const path=rt.lane,n=path.length;if(!n)return[];
+const spawned=[];
+for(const cfg of (lvl.traffic||[])){
+ const start=Math.floor(cfg.at*n)%n;let chosen=null;
+ for(let k=0;k<n;k++){
+  const i=(start+k)%n,p=path[i],q=path[(i+1)%n],angle=Math.atan2(q[1]-p[1],q[0]-p[0]);
+  const probe={x:p[0],y:p[1],angle,steer:0,color:cfg.color,base:cfg.v,v:0};
+  if(Math.hypot(p[0]-lvl.start.x,p[1]-lvl.start.y)<TRAFFIC_SAFE_DIST)continue;
+  if(lvl.target&&lvl.target.w>0&&pointInRect(p[0],p[1],lvl.target))continue;
+  const obstacles=freeMode?freeObstacleCopies(p[0],p[1]):lvl.obstacles;
+  if(obstacles.some(o=>polygonsCollide(carCorners(probe.x,probe.y,probe.angle),getRectCorners(o.x,o.y,o.w,o.h,o.angle||0))))continue;
+  if([...traffic,...spawned].some(o=>Math.hypot(o.x-probe.x,o.y-probe.y)<CAR.length*1.7))continue;
+  if(polygonsCollide(carCorners(probe.x,probe.y,probe.angle),carCorners(state.x,state.y,state.angle)))continue;
+  chosen={...probe,v:cfg.v*0.6,base:cfg.v*(0.9+Math.random()*0.2),wp:(i+1)%n,path};break;
+ }
+ if(chosen)spawned.push(chosen);
 }
-const p = path[i], q = path[(i + 1) % n];
-return { x: p[0], y: p[1], angle: Math.atan2(q[1] - p[1], q[0] - p[0]), color: cfg.color, base: cfg.v * (0.9 + Math.random() * 0.2), v: cfg.v * 0.6, steer: 0, wp: (i + 1) % n, path };
-});
+return spawned;
 }
 // Освобождаем зону появления игрока: боты переставляются дальше по своему маршруту.
 function clearTrafficAroundPlayer(lvl) {
@@ -1043,24 +1056,17 @@ canvas.width = Math.round(viewW * dpr);
 canvas.height = Math.round(viewH * dpr);
 baseZoom = computeBaseZoom();
 }
-function cycleView() { viewMode = (viewMode + 1) % VIEW_MODES.length; dom.btnView.textContent = 'Вид: ' + VIEW_LABELS[VIEW_MODES[viewMode]]; camSnap = true; }
+function cycleView() { viewMode = (viewMode + 1) % VIEW_MODES.length; dom.btnView.textContent = '👁️ ' + VIEW_LABELS[VIEW_MODES[viewMode]]; camSnap = true; }
 
 // 11. HUD, КНОПКИ УРОВНЕЙ, ДАТЧИКИ
 function buildLevelButtons() {
-LEVELS.forEach((_, i) => {
-const b = document.createElement('button');
-b.addEventListener('click', () => { leaveFreeModeIfNeeded(); loadLevel(i); });
-dom.levelBtns.appendChild(b);
-});
+const select=dom.levelSelect;select.replaceChildren();
+const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='🎯 Парковка по уровням';select.appendChild(placeholder);
+LEVELS.slice(0,CAMPAIGN_COUNT).forEach((lvl,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=lvl.name+(starsFor(i)?'  '+starsFor(i):'');select.appendChild(option);});
+select.addEventListener('change',()=>{const idx=Number(select.value);if(select.value!==''&&Number.isInteger(idx)&&idx>=0&&idx<CAMPAIGN_COUNT){leaveFreeModeIfNeeded();loadLevel(idx);}});
 refreshLevelButtons();
 }
-function refreshLevelButtons() {
-Array.from(dom.levelBtns.children).forEach((b, i) => {
-const stars = starsFor(i);
-b.textContent = ''; b.append(LEVELS[i].name);
-if (stars) { const s = document.createElement('span'); s.className = 'stars'; s.textContent = ' ' + stars; b.appendChild(s); }
-b.classList.toggle('active', i === levelIdx && !freeMode);
-});
+function refreshLevelButtons(){if(!dom.levelSelect)return;dom.levelSelect.value=freeMode?'':String(Math.min(levelIdx,CAMPAIGN_COUNT-1));
 }
 function setSensor(wrap, d) {
 const valEl = wrap.querySelector('.sensor-head b'); const bar = wrap.querySelector('.bar i');
@@ -1263,17 +1269,14 @@ function buildFreeCity(){
  const walls=['#687482','#82776b','#596777','#8b8175'];
  const paints=['#e5e7eb','#b91c1c','#1d4ed8','#0f766e','#d97706','#475569','#7c3aed','#f1f5f9','#334155','#a16207'];
  blocks.forEach((b,k)=>{
-  // Два здания в глубине двора, с отдельными пятнами застройки.
-  add(b.x+105,b.y+48,112,68,'building',{color:walls[k],height:76});
-  add(b.x+395,b.y+48,112,68,'building',{color:walls[(k+1)%4],height:88});
-  // Шесть парковочных мест в центральной парковочной площадке.
-  for(let row=0;row<2;row++)for(let col=0;col<3;col++){
-   const x=b.x+150+col*110,y=b.y+150+row*65,i=row*3+col;
-   add(x,y,96,40,'car',{angle:0,color:paints[(k*3+i)%paints.length]});
-  }
-  // Деревья вынесены на боковые газоны, вне парковочных рядов и дорог.
-  for(const [dx,dy] of [[65,145],[445,145],[65,220],[445,220]])
-   add(b.x+dx,b.y+dy,24,24,'tree');
+  // Здания в глубине квартала, вне дорожных коридоров и парковочных карманов.
+  add(b.x+115,b.y+35,120,58,'building',{color:walls[k],height:68});
+  add(b.x+345,b.y+35,120,58,'building',{color:walls[(k+1)%4],height:76});
+  // Один ряд из четырёх мест: первое и последнее заняты, два средних оставлены для тренировки.
+  const bayX=[145,245,345,445];
+  [0,3].forEach((slot,j)=>add(b.x+bayX[slot],b.y+185,96,40,'car',{angle:0,color:paints[(k*3+j)%paints.length]}));
+  // Два дерева остаются на газонах за пределами парковочных мест и проездов.
+  add(b.x+40,b.y+130,24,24,'tree');add(b.x+480,b.y+75,24,24,'tree');
  });
  freeCity.built=true;
 }
@@ -1295,14 +1298,10 @@ function drawFreeCityStatic(){
  gLine([[640,440],[640,660]],2,'rgba(255,255,255,.55)',[22,18]);
  for(const b of [{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}]){
   const x=b.x,y=b.y;
-  // Газоны по краям двора.
-  gPoly([[x+48,y+112],[x+82,y+112],[x+82,y+244],[x+48,y+244]],nightMode?'#263a32':'#426047');
-  gPoly([[x+430,y+112],[x+464,y+112],[x+464,y+244],[x+430,y+244]],nightMode?'#263a32':'#426047');
-  // Парковочная площадка и шесть чётко размеченных мест.
-  gPoly([[x+100,y+120],[x+430,y+120],[x+430,y+252],[x+100,y+252]],nightMode?'#263a32':'#426047');
-  gLine([[x+100,y+120],[x+430,y+120],[x+430,y+252],[x+100,y+252],[x+100,y+120]],2,'rgba(226,232,240,.55)',null);
-  for(const xx of [x+100,x+210,x+320,x+430])gLine([[xx,y+120],[xx,y+252]],2,'rgba(255,255,255,.72)',null);
-  gLine([[x+100,y+186],[x+430,y+186]],2,'rgba(255,255,255,.48)',null);
+  // Контрастная парковочная площадка и четыре отдельные ячейки — одинаково в 2D и 3D.
+  gPoly([[x+95,y+135],[x+495,y+135],[x+495,y+230],[x+95,y+230]],nightMode?'#34483b':'#596b55');
+  gLine([[x+95,y+135],[x+495,y+135],[x+495,y+230],[x+95,y+230],[x+95,y+135]],3,'rgba(255,255,255,.95)',null);
+  for(const xx of [x+95,x+195,x+295,x+395,x+495])gLine([[xx,y+135],[xx,y+230]],3,'rgba(255,255,255,.95)',null);
  }
 }
 function makeFreeCityRuntime(lvl){
@@ -1313,8 +1312,8 @@ function makeFreeCityRuntime(lvl){
   else if(o.type==='building'){
    const h=o.height||80;
    groups.push({x:o.x,y:o.y,ang:0,specs:[
-    {x:o.x,y:o.y,ang:0,base:rectLocal(o.w/2,o.h/2),top:null,z0:0,z1:h,color:o.color||'#687482',alpha:0.48},
-    {x:o.x,y:o.y,ang:0,base:rectLocal(o.w/2-5,o.h/2-5),top:null,z0:h,z1:h+5,color:'#374151',alpha:0.26}
+    {x:o.x,y:o.y,ang:0,base:rectLocal(o.w/2,o.h/2),top:null,z0:0,z1:h,color:o.color||'#687482',alpha:0.34},
+    {x:o.x,y:o.y,ang:0,base:rectLocal(o.w/2-5,o.h/2-5),top:null,z0:h,z1:h+5,color:'#374151',alpha:0.16}
    ]});
   }
  }
@@ -1339,7 +1338,7 @@ hits: 0, hitCooldown: 0, hitFlash: 0, shake: 0,
 won: false, overlapPct: 0, trail: [], time: 0, timerRunning: false,
 maneuvers: 0, jerk: 0, prevSpeed: 0, turnSignal: 0, distToTarget: 0
 });
-traffic = rt ? spawnTraffic(lvl, rt) : [];
+traffic=[];traffic=rt?spawnTraffic(lvl,rt):[];
 clearTrafficAroundPlayer(lvl);
 zoomStage = 0; baseZoom = computeBaseZoom(); camSnap = true;
 dom.winModal.classList.remove('show');
@@ -1353,12 +1352,11 @@ function loadFreeMode(){
  buildFreeCity();freeMode=true;levelIdx=0;
  const lvl=LEVELS[0];
  Object.assign(state,{x:640,y:380,angle:0,speed:0,gear:'N',wheelAngle:0,steer:0,wheelGrabbed:false,wheelPointerId:null,wheelMoved:false,recenter:false,hits:0,hitCooldown:0,hitFlash:0,shake:0,won:false,overlapPct:0,trail:[],time:0,timerRunning:false,maneuvers:0,jerk:0,prevSpeed:0,turnSignal:0,distToTarget:0});
- const freeLvl={...lvl,start:{x:640,y:380,angle:0},obstacles:freeCity.obstacles,target:{x:0,y:0,angle:0,w:0,h:0},route:{corners:[[140,44],[1140,44],[1236,380],[1140,716],[140,716],[44,380]],r:48},traffic:[
-  {at:.02,v:34,color:'#b45309'},{at:.14,v:31,color:'#0f766e'},{at:.27,v:36,color:'#7c3aed'},{at:.39,v:29,color:'#dc2626'},
-  {at:.52,v:33,color:'#eab308'},{at:.65,v:30,color:'#2563eb'},{at:.77,v:35,color:'#64748b'},{at:.89,v:28,color:'#16a34a'}
+ const freeLvl={...lvl,start:{x:640,y:380,angle:0},obstacles:freeCity.obstacles,target:{x:0,y:0,angle:0,w:0,h:0},route:{corners:[[140,44],[1140,44],[1236,380],[1140,716],[140,716],[44,380]],r:165},traffic:[
+  {at:.08,v:30,color:'#b45309'},{at:.32,v:28,color:'#0f766e'},{at:.56,v:31,color:'#7c3aed'},{at:.80,v:29,color:'#dc2626'}
  ]};
  LEVELS.push(freeLvl);runtime.push(makeFreeCityRuntime(freeLvl));levelIdx=LEVELS.length-1;
- traffic=spawnTraffic(freeLvl,runtime[levelIdx]);clearTrafficAroundPlayer(freeLvl);
+ traffic=[];traffic=spawnTraffic(freeLvl,runtime[levelIdx]);clearTrafficAroundPlayer(freeLvl);
  zoomStage=0;baseZoom=1;camSnap=true;cam.x=state.x;cam.y=state.y;
  dom.winModal.classList.remove('show');setText(dom.hudLevel,'∞');lastStatusKey='';refreshLevelButtons();updateZoomLabel();
  setStatus('accent','Свободный город · 4 квартала · бесконечная карта');
@@ -2112,6 +2110,7 @@ window.addEventListener('resize', resizeView);
 window.addEventListener('orientationchange', () => setTimeout(resizeView, 150));
 
 dom.brandName.textContent = 'C5 Aircross ' + VERSION;
+dom.btnView.textContent = '👁️ ' + VIEW_LABELS[VIEW_MODES[viewMode]];
 updatePaintButton();
 updateTrophiesDisplay();
 buildLevelButtons();

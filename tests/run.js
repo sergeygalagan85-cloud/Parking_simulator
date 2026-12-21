@@ -109,6 +109,11 @@ test('парковка игрока переводит место из free в p
     if (s.x < 640) assert.ok(586 - (s.x + s.w / 2) >= CAR.length / 2 - 1, 'парковочный ряд слева слишком близко к перекрёстку');
     else assert.ok((s.x - s.w / 2) - 694 >= CAR.length / 2 - 1, 'парковочный ряд справа слишком близко к перекрёстку');
   }
+  for (const zone of [0,1,2,3]) {
+    const row=game.freeCity.parkingSlots.filter(s=>s.zone===zone).sort((a,b)=>a.x-b.x);
+    assert.strictEqual(row.length,2,'в квартале должно быть ровно два места');
+    assert.ok(row[1].x-row[0].x>=row[0].w,'парковочные зоны соседних мест пересекаются');
+  }
   Object.assign(state, { x: slot.x, y: slot.y, angle: slot.angle || 0, speed: 0 });
   for (let i = 0; i < 60; i++) game.stepPhysics(DT);
   assert.strictEqual(slot.status, 'player', 'место не перешло в состояние игрока');
@@ -269,6 +274,8 @@ test('пешеходы свободного города ходят по тро�
       Math.min(a[0], b[0]) <= 592 && Math.max(a[0], b[0]) >= 688;
   });
   assert.ok(horizontalCrossing && verticalCrossing, 'маршрут не использует вынесенные зебры');
+  assert.ok(586-511>=CAR.length/2&&768-694>=CAR.length/2, 'горизонтальные зебры расположены слишком близко к перекрёстку');
+  assert.ok(326-251>=CAR.length/2&&508-434>=CAR.length/2, 'вертикальные зебры расположены слишком близко к перекрёстку');
   const appSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
   assert.ok(appSource.includes('const zebraAcrossHorizontal=(x)=>{for(let i=0;i<8;i++){const yy=332+i*12;line([[x,yy],[x+63,yy]]'), 'зебра на горизонтальной дороге не повёрнута вдоль дороги');
   assert.ok(appSource.includes('const zebraAcrossVertical=(y)=>{for(let i=0;i<8;i++){const xx=592+i*12;line([[xx,y],[xx,y+63]]'), 'зебра на вертикальной дороге не повёрнута вдоль дороги');

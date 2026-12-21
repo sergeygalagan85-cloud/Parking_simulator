@@ -244,7 +244,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v35';
+ const VERSION = 'v36';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -584,8 +584,9 @@ return carCorners(x,y,angle).some(p => pointInRect(p.x,p.y,zone));
 }
 function collides(lvl) {
 const corners = carCorners(state.x, state.y, state.angle);
-if (corners.some(p => p.x < 10 || p.x > WORLD_W - 10 || p.y < 10 || p.y > WORLD_H - 10)) return true;
-for (const obs of lvl.obstacles) { if (polygonsCollide(corners, getRectCorners(obs.x, obs.y, obs.w, obs.h, obs.angle || 0))) return true; }
+if (!freeMode && corners.some(p => p.x < 10 || p.x > WORLD_W - 10 || p.y < 10 || p.y > WORLD_H - 10)) return true;
+const obsList=freeMode?freeObstacleCopies(state.x,state.y):lvl.obstacles;
+ for(const obs of obsList){if(polygonsCollide(corners,getRectCorners(obs.x,obs.y,obs.w,obs.h,obs.angle||0)))return true;}
 for (const t of traffic) { if (polygonsCollide(corners, carCorners(t.x, t.y, t.angle))) return true; }
 if (pedestrianHit(state.x,state.y,state.angle)) return true;
 if (online.active) for (const [id,p] of Object.entries(online.players)) { if (id===online.id || !p || p.won) continue; const overlap=polygonsCollide(corners,carCorners(p.x,p.y,p.angle)); if (overlap && !inPlayerOverlapZone(state.x,state.y,state.angle,lvl) && !inPlayerOverlapZone(p.x,p.y,p.angle,lvl)) return true; }
@@ -712,7 +713,8 @@ const aMid = a0 + dA / 2;
 const rx = rearX0 + Math.cos(aMid) * d; const ry = rearY0 + Math.sin(aMid) * d;
 state.angle = a0 + dA;
 state.x = rx + Math.cos(state.angle) * half; state.y = ry + Math.sin(state.angle) * half;
-if (collides(lvl)) {
+if(freeMode){state.x=freeWrap(state.x,FREE_W);state.y=freeWrap(state.y,FREE_H);}
+ if (collides(lvl)) {
 state.x = lvl.start.x; state.y = lvl.start.y; state.angle = lvl.start.angle;
 state.speed = 0; state.steer = 0; state.wheelAngle = 0;
 clearTrafficAroundPlayer(lvl);
@@ -983,7 +985,7 @@ const k = autoZoom ? STAGE_K[zoomStage] : 1;
 const snap = camSnap;
 camSnap = false;
 const aScale = snap ? 1 : 1 - Math.exp(-dt * 2.0);
-const aPos = snap ? 1 : 1 - Math.exp(-dt * 6.0);
+const aPos = snap ? 1 : 1 - Math.exp(-dt * (freeMode?3.2:6.0));
 const aYaw = snap ? 1 : 1 - Math.exp(-dt * 4.0);
 const isTop = VIEW_MODES[viewMode] === 'top';
 // 2D: в кадре и машина, и место парковки; камера смотрит на середину между ними

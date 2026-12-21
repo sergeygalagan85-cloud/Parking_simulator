@@ -1259,15 +1259,15 @@ function buildFreeCity(){
  const walls=['#687482','#82776b','#596777','#8b8175'];
  const paints=['#e5e7eb','#b91c1c','#1d4ed8','#0f766e','#d97706','#475569','#7c3aed','#f1f5f9','#334155','#a16207'];
  blocks.forEach((b,k)=>{
-  add(b.x+95,b.y+48,150,72,'building',{color:walls[k],height:78});
-  add(b.x+390,b.y+48,145,72,'building',{color:walls[(k+1)%4],height:92});
-  add(b.x+95,b.y+215,150,72,'building',{color:walls[(k+2)%4],height:70});
-  add(b.x+390,b.y+215,145,72,'building',{color:walls[(k+3)%4],height:84});
-  for(let row=0;row<2;row++)for(let col=0;col<2;col++){
-   const x=b.x+210+col*120,y=b.y+135+row*50,i=row*2+col;
-   add(x,y,104,43,'car',{angle:0,color:paints[(k*3+i)%paints.length]});
+  add(b.x+110,b.y+35,100,50,'building',{color:walls[k],height:78});
+  add(b.x+390,b.y+35,100,50,'building',{color:walls[(k+1)%4],height:92});
+  add(b.x+110,b.y+235,100,50,'building',{color:walls[(k+2)%4],height:70});
+  add(b.x+390,b.y+235,100,50,'building',{color:walls[(k+3)%4],height:84});
+  for(let row=0;row<2;row++)for(let col=0;col<4;col++){
+   const x=b.x+160+col*110,y=b.y+125+row*55,i=row*4+col;
+   add(x,y,100,42,'car',{angle:0,color:paints[(k*3+i)%paints.length]});
   }
-  for(const [x,y] of [[285,95],[285,245],[55,160],[545,160]])add(b.x+x,b.y+y,30,30,'tree');
+  for(const [x,y] of [[300,75],[55,160],[560,160]])add(b.x+x,b.y+y,30,30,'tree');
  });
  freeCity.built=true;
 }
@@ -1289,7 +1289,7 @@ function drawFreeCityStatic(){
  for(const b of [{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}]){
   const x=b.x,y=b.y;
   gPoly([[x+135,y+112],[x+455,y+112],[x+455,y+204],[x+135,y+204]],nightMode?'#263a32':'#426047');
-  for(let i=0;i<5;i++){const px=x+139+i*57;gLine([[px,y+111],[px,y+153]],2,'rgba(255,255,255,.75)',null);gLine([[px,y+169],[px,y+205]],2,'rgba(255,255,255,.75)',null);}
+  for(let i=0;i<4;i++){const px=x+140+i*110;gLine([[px,y+111],[px,y+153]],2,'rgba(255,255,255,.75)',null);gLine([[px,y+169],[px,y+205]],2,'rgba(255,255,255,.75)',null);}
   gLine([[x+135,y+153],[x+455,y+153]],2,'rgba(255,255,255,.4)',[12,8]);
   gPoly([[x+260,y+119],[x+345,y+119],[x+345,y+143],[x+260,y+143]],'#477b4c');
   gPoly([[x+260,y+176],[x+345,y+176],[x+345,y+198],[x+260,y+198]],'#477b4c');

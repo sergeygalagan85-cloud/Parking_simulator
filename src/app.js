@@ -16,7 +16,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v59';
+ const VERSION = 'v60';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1329,6 +1329,35 @@ function gLine3D(pts,width,color,dash=null){
   }
  }
 }
+// Тактильные понижения бордюра у всех четырёх зебр (по обе стороны дороги).
+function freeCityRampPads(){
+ return [
+  {x1:492,y1:314,x2:555,y2:332,axis:'x'},
+  {x1:492,y1:428,x2:555,y2:446,axis:'x'},
+  {x1:708,y1:314,x2:771,y2:332,axis:'x'},
+  {x1:708,y1:428,x2:771,y2:446,axis:'x'},
+  {x1:568,y1:244,x2:586,y2:307,axis:'y'},
+  {x1:694,y1:244,x2:712,y2:307,axis:'y'},
+  {x1:568,y1:452,x2:586,y2:515,axis:'y'},
+  {x1:694,y1:452,x2:712,y2:515,axis:'y'}
+ ];
+}
+function drawFreeCityRampPads(is3D){
+ const line=is3D?gLine3D:gLine;
+ const pad=nightMode?'#747f83':'#aeb8b8';
+ const groove=nightMode?'#c3cbd0':'#e0e4e2';
+ for(const p of freeCityRampPads()){
+  const c=[[p.x1,p.y1],[p.x2,p.y1],[p.x2,p.y2],[p.x1,p.y2]];
+  gPoly(c,pad);
+  line([...c,c[0]],1.5,nightMode?'#d1d8dc':'#7b898d');
+  // Рельефные тактильные полосы, одинаково видимые в 2D и 3D.
+  if(p.axis==='x'){
+   for(let x=p.x1+8;x<p.x2-3;x+=9)line([[x,p.y1+4],[x,p.y2-4]],1.1,groove);
+  }else{
+   for(let y=p.y1+8;y<p.y2-3;y+=9)line([[p.x1+4,y],[p.x2-4,y]],1.1,groove);
+  }
+ }
+}
 function drawFreeCityMarkings(is3D){
   const line=is3D?gLine3D:gLine;
   const curb=nightMode?'#87919b':'#aab4bf';
@@ -1338,6 +1367,8 @@ function drawFreeCityMarkings(is3D){
   for(const [a,b] of [[[105,44],[540,44]],[[740,44],[1175,44]],[[105,676],[540,676]],[[740,676],[1175,676]],[[44,105],[44,275]],[[44,485],[44,655]],[[1236,105],[1236,275]],[[1236,485],[1236,655]]])dash(a,b,3.2);
   for(const [a,b] of [[[100,2],[540,2]],[[740,2],[1180,2]],[[100,86],[540,86]],[[740,86],[1180,86]],[[100,634],[540,634]],[[740,634],[1180,634]],[[100,718],[540,718]],[[740,718],[1180,718]],[[2,100],[2,275]],[[2,485],[2,660]],[[86,100],[86,275]],[[86,485],[86,660]],[[1194,100],[1194,275]],[[1194,485],[1194,660]],[[1278,100],[1278,275]],[[1278,485],[1278,660]]])line([a,b],2.2,curb);
   dash([100,380],[530,380]);dash([750,380],[1180,380]);dash([640,100],[640,275]);dash([640,485],[640,660]);
+  // Пониженные бордюры и тактильная плитка у подходов к переходам.
+  drawFreeCityRampPads(is3D);
   // Четыре зебры на подходах к перекрёстку; полосы перпендикулярны потоку.
   const zebraAcrossHorizontal=(x)=>{for(let i=0;i<8;i++){const xx=x+i*9;line([[xx,332],[xx,428]],5.2,white);}};
   const zebraAcrossVertical=(y)=>{for(let i=0;i<8;i++){const yy=y+i*9;line([[592,yy],[688,yy]],5.2,white);}};
@@ -2259,7 +2290,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, freeCity, pedestrians, pedestrianHit,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, freeCity, pedestrians, pedestrianHit, freeCityRampPads,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

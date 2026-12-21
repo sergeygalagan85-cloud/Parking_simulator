@@ -62,6 +62,23 @@ test('повторный вход в свободный режим не копи
   assert.strictEqual(LEVELS.length, 7);
 });
 
+test('у всех четырёх зебр есть тактильные понижения бордюра с обеих сторон', () => {
+  game.loadFreeMode();
+  const pads = game.freeCityRampPads();
+  assert.strictEqual(pads.length, 8, 'ожидаются восемь подходов к четырём переходам');
+  assert.strictEqual(pads.filter(p => p.axis === 'x').length, 4, 'четыре горизонтальных подхода');
+  assert.strictEqual(pads.filter(p => p.axis === 'y').length, 4, 'четыре вертикальных подхода');
+  for (const p of pads) {
+    assert.ok(p.x2 > p.x1 && p.y2 > p.y1, 'площадка имеет положительный размер');
+    assert.ok(p.axis === 'x' ? p.y2 - p.y1 === 18 : p.x2 - p.x1 === 18,
+      'площадка должна занимать ширину тротуарного бордюра');
+  }
+  game.render();
+  game.cycleView(); game.render();
+  game.cycleView(); game.render();
+  game.leaveFreeModeIfNeeded();
+});
+
 test('свободный город содержит здания, деревья и скамейки и рисуется в 2D/3D', () => {
   game.loadFreeMode();
   const types = game.freeCity.obstacles.reduce((acc, o) => {

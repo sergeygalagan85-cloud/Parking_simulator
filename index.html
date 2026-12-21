@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v44 — Парковка игрока</title>
+<title>Парковка C5 Aircross v45 — Парковка игрока</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v44';
+ const VERSION = 'v45';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1271,18 +1271,30 @@ function buildFreeCity(){
  // Все статические объекты лежат внутри квартала; проезжие коридоры остаются свободными.
  const blocks=[{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}];
  const walls=['#687482','#82776b','#596777','#8b8175'];
- const paints=['#e5e7eb','#b91c1c','#1d4ed8','#0f766e','#d97706','#475569','#7c3aed','#f1f5f9','#334155','#a16207'];
+ const layouts=[
+  [{x:105,y:62,w:145,h:72,hz:72},{x:365,y:62,w:155,h:72,hz:78}],
+  [{x:88,y:58,w:205,h:58,hz:62},{x:365,y:118,w:150,h:68,hz:74}],
+  [{x:98,y:55,w:170,h:104,hz:86},{x:350,y:58,w:92,h:62,hz:66},{x:475,y:58,w:92,h:92,hz:82}],
+  [{x:100,y:62,w:112,h:70,hz:70},{x:255,y:52,w:138,h:88,hz:82},{x:438,y:62,w:126,h:64,hz:68}]
+ ];
+ const parkingLayouts=[
+  {dy:0,dx:[137,262,387,512]},
+  {dy:9,dx:[118,245,372,499]},
+  {dy:-7,dx:[145,270,395,520]},
+  {dy:5,dx:[125,252,379,506]}
+ ];
  blocks.forEach((b,k)=>{
-  // Здания в глубине квартала, вне дорожных коридоров и парковочных карманов.
-  add(b.x+115,b.y+70,120,58,'building',{color:walls[k],height:68});
-  add(b.x+345,b.y+70,120,58,'building',{color:walls[(k+1)%4],height:76});
-  // Один ряд из четырёх мест: первое и последнее заняты, два средних оставлены для тренировки.
-  const bayX=[137,262,387,512];
-  bayX.forEach((dx,j)=>freeCity.parkingSlots.push({x:b.x+dx,y:b.y+185,w:116,h:60,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k}));
-  // Два дерева остаются на газонах за пределами парковочных мест и проездов.
-  add(b.x+65,b.y+130,24,24,'tree');add(b.x+420,b.y+130,24,24,'tree');
+  for(const spec of layouts[k])add(b.x+spec.x,b.y+spec.y,spec.w,spec.h,'building',{color:walls[(k+spec.x%3)%4],height:spec.hz});
+  const pl=parkingLayouts[k];
+  pl.dx.forEach(dx=>freeCity.parkingSlots.push({x:b.x+dx,y:b.y+185+pl.dy,w:116,h:60,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k}));
+  const trees=[
+   [[65,75],[300,125],[555,85]],
+   [[55,145],[315,65],[545,205]],
+   [[62,185],[300,145],[555,165]],
+   [[55,155],[225,155],[410,155],[565,145]]
+  ][k];
+  for(const [tx,ty] of trees)add(b.x+tx,b.y+ty,22,22,'tree');
  });
- // Дополнительная небольшая парковочная зона у западной стороны нижнего квартала.
  for(const y of [500,620])freeCity.parkingSlots.push({x:128,y,w:60,h:116,angle:Math.PI/2,bot:null,playerInside:false,pendingBotAt:0,zone:4});
  freeCity.built=true;
 }
@@ -1296,13 +1308,25 @@ function drawFreeCityStatic(){
  const road=nightMode?'#151d29':'#303b4b';
  // Дорожная сеть: внешнее кольцо и две пересекающиеся улицы.
  for(const [x,y,w,h] of [[0,0,FREE_W,88],[0,FREE_H-88,FREE_W,88],[0,0,88,FREE_H],[FREE_W-88,0,88,FREE_H],[0,326,FREE_W,108],[586,0,108,FREE_H]])gPoly([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],road);
- // Асфальтированные карманы парковки во дворах.
- for(const b of [{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}]){
-  const x=b.x,y=b.y;
-  gPoly([[x+75,y+135],[x+575,y+135],[x+575,y+230],[x+75,y+230]],nightMode?'#27313d':'#3b4652');
- }
- // Дополнительная зелёная парковочная зона у западной стороны нижнего квартала.
+ // Дворы различаются газонами, подъездами и формой парковочных карманов.
+ const blocks=[{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}];
+ const grass=nightMode?'#17251f':'#34513b',path=nightMode?'#27313d':'#46515b';
+ blocks.forEach((b,k)=>{
+  gPoly([[b.x+65,b.y+132],[b.x+575,b.y+132],[b.x+575,b.y+238],[b.x+65,b.y+238]],nightMode?'#27313d':'#3b4652');
+  if(k===0)gPoly([[b.x+270,b.y+55],[b.x+350,b.y+55],[b.x+350,b.y+245],[b.x+270,b.y+245]],path);
+  if(k===1)gPoly([[b.x+65,b.y+95],[b.x+575,b.y+95],[b.x+575,b.y+125],[b.x+65,b.y+125]],path);
+  if(k===2)gPoly([[b.x+285,b.y+45],[b.x+330,b.y+45],[b.x+330,b.y+245],[b.x+285,b.y+245]],path);
+  if(k===3)gPoly([[b.x+65,b.y+155],[b.x+575,b.y+155],[b.x+575,b.y+185],[b.x+65,b.y+185]],path);
+  const lawns=[
+   [[b.x+80,b.y+55],[b.x+260,b.y+55],[b.x+260,b.y+118],[b.x+80,b.y+118]],
+   [[b.x+305,b.y+55],[b.x+560,b.y+55],[b.x+560,b.y+105],[b.x+305,b.y+105]],
+   [[b.x+80,b.y+165],[b.x+260,b.y+165],[b.x+260,b.y+245],[b.x+80,b.y+245]],
+   [[b.x+400,b.y+190],[b.x+565,b.y+190],[b.x+565,b.y+245],[b.x+400,b.y+245]]
+  ][k];
+  gPoly(lawns,grass);
+ });
  gPoly([[88,455],[168,455],[168,735],[88,735]],nightMode?'#27313d':'#3b4652');
+ gPoly([[168,590],[220,590],[220,650],[168,650]],path);
  for(const y of [442,558,674])gLine([[88,y],[168,y]],3,nightMode?'#e5e7eb':'#f8fafc');
  drawFreeCityMarkings(activeGPoly!==gPoly2D);
 }
@@ -1356,13 +1380,15 @@ function loadFreeMode(){
  if(freeMode)return;
  buildFreeCity();freeMode=true;levelIdx=0;
  const lvl=LEVELS[0];
- Object.assign(state,{x:640,y:380,angle:0,speed:0,gear:'N',wheelAngle:0,steer:0,wheelGrabbed:false,wheelPointerId:null,wheelMoved:false,recenter:false,hits:0,hitCooldown:0,hitFlash:0,shake:0,won:false,overlapPct:0,trail:[],time:0,timerRunning:false,maneuvers:0,jerk:0,prevSpeed:0,turnSignal:0,distToTarget:0});
+ Object.assign(state,{x:280,y:407,angle:0,speed:0,gear:'N',wheelAngle:0,steer:0,wheelGrabbed:false,wheelPointerId:null,wheelMoved:false,recenter:false,hits:0,hitCooldown:0,hitFlash:0,shake:0,won:false,overlapPct:0,trail:[],time:0,timerRunning:false,maneuvers:0,jerk:0,prevSpeed:0,turnSignal:0,distToTarget:0});
  const freeLvl={...lvl,start:{x:640,y:380,angle:0},obstacles:freeCity.obstacles,target:{x:0,y:0,angle:0,w:0,h:0},route:{corners:[[44,44],[1236,44],[1236,676],[44,676]],r:110},traffic:[
    {at:.08,v:30,color:'#b45309',lane:0},{at:.32,v:28,color:'#0f766e',lane:1},{at:.56,v:31,color:'#7c3aed',lane:0},{at:.80,v:29,color:'#dc2626',lane:1}
  ]};
  LEVELS.push(freeLvl);runtime.push(makeFreeCityRuntime(freeLvl));levelIdx=LEVELS.length-1;
  traffic=[];traffic=spawnTraffic(freeLvl,runtime[levelIdx]);
  freeCity.parkingSlots.forEach(slot=>{slot.bot=null;slot.occupied=false;slot.playerInside=false;slot.parkedByPlayer=false;slot.parkHold=0;});
+ // Ботами заняты две трети мест; каждый третий слот остаётся свободным.
+ freeCity.parkingSlots.forEach((slot,i)=>{if(i%3!==0)addParkingBot(slot,i);});
  freeParkingResultShown=false;dom.btnNext.style.display='';dom.btnReplay.textContent='Ещё раз';
  clearTrafficAroundPlayer(freeLvl);
  zoomStage=0;baseZoom=1;camSnap=true;cam.x=state.x;cam.y=state.y;
@@ -1424,16 +1450,15 @@ function drawFreeCityMarkings(is3D){
   for(const [a,b] of [[[105,44],[540,44]],[[740,44],[1175,44]],[[105,676],[540,676]],[[740,676],[1175,676]],[[44,105],[44,275]],[[44,485],[44,655]],[[1236,105],[1236,275]],[[1236,485],[1236,655]]])dash(a,b,3.2);
   for(const [a,b] of [[[100,2],[540,2]],[[740,2],[1180,2]],[[100,86],[540,86]],[[740,86],[1180,86]],[[100,634],[540,634]],[[740,634],[1180,634]],[[100,718],[540,718]],[[740,718],[1180,718]],[[2,100],[2,275]],[[2,485],[2,660]],[[86,100],[86,275]],[[86,485],[86,660]],[[1194,100],[1194,275]],[[1194,485],[1194,660]],[[1278,100],[1278,275]],[[1278,485],[1278,660]]])line([a,b],2.2,curb);
   dash([100,380],[530,380]);dash([750,380],[1180,380]);dash([640,100],[640,275]);dash([640,485],[640,660]);
-  // Переходы повёрнуты на 90° относительно предыдущей версии.
-  const acrossHorizontal=(x)=>{for(let i=0;i<7;i++){const yy=330+i*8;line([[x,yy],[x+100,yy]],5.2,white);}};
-  const acrossVertical=(y)=>{for(let i=0;i<7;i++){const xx=590+i*8;line([[xx,y],[xx,y+100]],5.2,white);}};
-  acrossHorizontal(500);acrossHorizontal(700);acrossVertical(270);acrossVertical(430);
-  for(const x of [488,788])line([[x,330],[x,430]],3.4,white);
-  for(const y of [258,512])line([[590,y],[690,y]],3.4,white);
-  for(const b of [{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}]){
-   const x=b.x+75,y=b.y+135,w=500,h=95;line([[x,y],[x+w,y]],3,white);
-   for(let i=0;i<=4;i++)line([[x+i*125,y],[x+i*125,y+h]],3,white);
-   line([[x,y+h],[x+w,y+h]],2,faint);
+  // Четыре зебры на подходах к перекрёстку; полосы перпендикулярны потоку.
+  const zebraAcrossHorizontal=(x)=>{for(let i=0;i<8;i++){const xx=x+i*9;line([[xx,332],[xx,428]],5.2,white);}};
+  const zebraAcrossVertical=(y)=>{for(let i=0;i<8;i++){const yy=y+i*9;line([[592,yy],[688,yy]],5.2,white);}};
+  zebraAcrossHorizontal(492);zebraAcrossHorizontal(708);
+  zebraAcrossVertical(244);zebraAcrossVertical(452);
+  for(const slot of freeCity.parkingSlots){
+   const x=slot.x,y=slot.y,w=slot.w/2,h=slot.h/2;
+   line([[x-w,y-h],[x-w,y+h]],2.8,white);line([[x+w,y-h],[x+w,y+h]],2.8,white);
+   line([[x-w,y-h],[x+w,y-h]],2.8,white);
   }
   line([[100,326],[530,326]],2,curb);line([[750,326],[1180,326]],2,curb);
   line([[100,434],[530,434]],2,curb);line([[750,434],[1180,434]],2,curb);

@@ -18,7 +18,7 @@ if (outDir === ROOT) {
   const currentIndex = path.join(ROOT, 'index.html');
   if (fs.existsSync(currentIndex)) {
     const currentHtml = fs.readFileSync(currentIndex, 'utf8');
-    const currentMatch = currentHtml.match(/C5 Aircross\\s+v(\\d+)/i);
+    const currentMatch = currentHtml.match(/C5 Aircross\s+v(\d+)/i);
     const sourceNumber = Number(version.slice(1));
     const publishedNumber = currentMatch ? Number(currentMatch[1]) : 0;
     if (publishedNumber > sourceNumber) {

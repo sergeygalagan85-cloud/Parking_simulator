@@ -1275,11 +1275,11 @@ function buildFreeCity(){
   [{x:95,y:35,w:190,h:68,hz:72},{x:365,y:28,w:132,h:88,hz:90}],
   [{x:70,y:32,w:145,h:74,hz:78},{x:300,y:50,w:115,h:62,hz:66},{x:455,y:32,w:75,h:82,hz:84}]
  ];
- const walls=['#b8aa94','#9eabb5','#c1b6a4','#a7a29a'],parkXs=[105,230,355,460];
+ const walls=['#b8aa94','#9eabb5','#c1b6a4','#a7a29a'],parkXs=[75,195,315,435];
  blocks.forEach((b,k)=>{
   for(const spec of layouts[k])add(b.x+spec.x,b.y+spec.y,spec.w,spec.h,'building',{color:walls[k],height:spec.hz,style:k});
   parkXs.forEach(dx=>freeCity.parkingSlots.push({x:b.x+dx,y:b.y+160,w:116,h:60,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k}));
-  const trees=[[[45,118],[315,125],[555,118]],[[38,145],[238,128],[545,142]],[[45,120],[315,130],[550,115]],[[38,130],[245,125],[545,120]]][k];
+  const trees=[[[38,105],[270,105],[455,105]],[[38,105],[250,105],[455,105]],[[38,105],[270,105],[455,105]],[[38,105],[250,105],[455,105]]][k];
   for(const [tx,ty] of trees)add(b.x+tx,b.y+ty,22,22,'tree');
  });
  freeCity.built=true;

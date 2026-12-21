@@ -706,6 +706,7 @@ state.x = rx + Math.cos(state.angle) * half; state.y = ry + Math.sin(state.angle
 if (collides(lvl)) {
 state.x = lvl.start.x; state.y = lvl.start.y; state.angle = lvl.start.angle;
 state.speed = 0; state.steer = 0; state.wheelAngle = 0;
+clearTrafficAroundPlayer(lvl);
 registerHit(); if (online.active) sendOnline({type:'crash',target:'all'}); break;
 }
 }
@@ -892,6 +893,27 @@ i = (i + 1) % n;
 const p = path[i], q = path[(i + 1) % n];
 return { x: p[0], y: p[1], angle: Math.atan2(q[1] - p[1], q[0] - p[0]), color: cfg.color, base: cfg.v * (0.9 + Math.random() * 0.2), v: cfg.v * 0.6, steer: 0, wp: (i + 1) % n, path };
 });
+}
+// Освобождаем зону появления игрока: боты переставляются дальше по своему маршруту.
+function clearTrafficAroundPlayer(lvl) {
+ if (!lvl || !traffic.length) return;
+ const safeRadius = Math.max(TRAFFIC_SAFE_DIST, CAR.length * 3);
+ for (const t of traffic) {
+  if (Math.hypot(t.x - state.x, t.y - state.y) >= safeRadius) continue;
+  const n = t.path && t.path.length;
+  if (!n) continue;
+  let moved = false;
+  for (let step = 1; step < n; step++) {
+   const idx = (t.wp + step) % n;
+   const p = t.path[idx], q = t.path[(idx + 1) % n];
+   const probe = { ...t, x: p[0], y: p[1], angle: Math.atan2(q[1] - p[1], q[0] - p[0]), wp: (idx + 1) % n, v: 0 };
+   if (Math.hypot(probe.x - state.x, probe.y - state.y) < safeRadius) continue;
+   if (trafficBlocked(probe, lvl)) continue;
+   t.x = probe.x; t.y = probe.y; t.angle = probe.angle; t.wp = probe.wp;
+   t.v = 0; t.steer = 0; t.blockedT = 0; moved = true; break;
+  }
+  if (!moved) { t.v = 0; t.blockedT = 0; }
+ }
 }
 function stepPhysics(dt) {
 const lvl = LEVELS[levelIdx];
@@ -1226,6 +1248,7 @@ won: false, overlapPct: 0, trail: [], time: 0, timerRunning: false,
 maneuvers: 0, jerk: 0, prevSpeed: 0, turnSignal: 0, distToTarget: 0
 });
 traffic = rt ? spawnTraffic(lvl, rt) : [];
+clearTrafficAroundPlayer(lvl);
 zoomStage = 0; baseZoom = computeBaseZoom(); camSnap = true;
 dom.winModal.classList.remove('show');
 setText(dom.hudLevel, `${levelIdx + 1} / ${LEVELS.length}`);
@@ -1966,7 +1989,7 @@ requestAnimationFrame(frame);
  function sendOnline(packet){if(!online.active)return;if(online.host){handleOnlinePacket({...packet,from:online.id},null);for(const c of online.conns)if(c.open)c.send(packet);}else{const c=online.conns[0];if(c&&c.open)c.send({...packet,from:online.id});}}
  function broadcastOnline(){if(!online.host)return;const msg={type:'snapshot',players:online.players,started:online.started,startAt:online.startAt,winner:online.winner||null};for(const c of online.conns)if(c.open)c.send(msg);}
  function addOnlineConnection(conn){if(online.conns.some(c=>c.peer===conn.peer))return;conn.on('open',()=>{if(Object.keys(online.players).length>=3){conn.send({type:'full'});conn.close();return;}online.conns.push(conn);online.players[conn.peer]={name:'Игрок '+(Object.keys(online.players).length+1),x:LEVELS[levelIdx].start.x,y:LEVELS[levelIdx].start.y,angle:LEVELS[levelIdx].start.angle,speed:0,color:'#e879f9',won:false};conn.send({type:'welcome',id:conn.peer,room:online.room,players:online.players,level:levelIdx});broadcastOnline();updateOnlineUI();});conn.on('data',d=>handleOnlinePacket(d,conn));conn.on('close',()=>{delete online.players[conn.peer];online.conns=online.conns.filter(c=>c!==conn);broadcastOnline();updateOnlineUI();});conn.on('error',()=>{});}
- function handleOnlinePacket(d,conn){if(!d||typeof d!=='object')return;if(d.type==='full'){dom.onlineStatus.textContent='Комната уже заполнена: максимум 3 игрока.';return;}if(online.host){if(d.type==='state'&&online.players[d.from]){online.players[d.from]={...online.players[d.from],...d.state};if(d.state&&d.state.won&&!online.winner){online.winner=d.state.name||online.players[d.from].name;dom.onlineStatus.textContent='🏆 Победил '+online.winner+'!';broadcastOnline();}}if(d.type==='crash'){state.x=LEVELS[levelIdx].start.x;state.y=LEVELS[levelIdx].start.y;state.angle=LEVELS[levelIdx].start.angle;state.speed=0;for(const c of online.conns)if(c.open)c.send({type:'crash'});}}else{if(d.type==='welcome'){if(Number.isInteger(d.level)&&d.level!==levelIdx)loadLevel(d.level);online.id=d.id;online.players=d.players||{};online.players[online.id]={name:'Вы',x:state.x,y:state.y,angle:state.angle,speed:0,color:playerPaint()};online.room=d.room;updateOnlineUI();}if(d.type==='snapshot'){online.players=d.players||online.players;online.started=!!d.started;online.startAt=d.startAt||0;if(d.winner){online.winner=d.winner;dom.onlineStatus.textContent='🏆 Победил '+d.winner+'!';}updateOnlineUI();}if(d.type==='crash'){state.x=LEVELS[levelIdx].start.x;state.y=LEVELS[levelIdx].start.y;state.angle=LEVELS[levelIdx].start.angle;state.speed=0;state.steer=0;state.wheelAngle=0;}if(d.type==='start'){online.started=true;online.startAt=d.startAt||Date.now()+3500;}}updateOnlineUI();}
+ function handleOnlinePacket(d,conn){if(!d||typeof d!=='object')return;if(d.type==='full'){dom.onlineStatus.textContent='Комната уже заполнена: максимум 3 игрока.';return;}if(online.host){if(d.type==='state'&&online.players[d.from]){online.players[d.from]={...online.players[d.from],...d.state};if(d.state&&d.state.won&&!online.winner){online.winner=d.state.name||online.players[d.from].name;dom.onlineStatus.textContent='🏆 Победил '+online.winner+'!';broadcastOnline();}}if(d.type==='crash'){state.x=LEVELS[levelIdx].start.x;state.y=LEVELS[levelIdx].start.y;state.angle=LEVELS[levelIdx].start.angle;state.speed=0;clearTrafficAroundPlayer(LEVELS[levelIdx]);for(const c of online.conns)if(c.open)c.send({type:'crash'});}}else{if(d.type==='welcome'){if(Number.isInteger(d.level)&&d.level!==levelIdx)loadLevel(d.level);online.id=d.id;online.players=d.players||{};online.players[online.id]={name:'Вы',x:state.x,y:state.y,angle:state.angle,speed:0,color:playerPaint()};online.room=d.room;updateOnlineUI();}if(d.type==='snapshot'){online.players=d.players||online.players;online.started=!!d.started;online.startAt=d.startAt||0;if(d.winner){online.winner=d.winner;dom.onlineStatus.textContent='🏆 Победил '+d.winner+'!';}updateOnlineUI();}if(d.type==='crash'){state.x=LEVELS[levelIdx].start.x;state.y=LEVELS[levelIdx].start.y;state.angle=LEVELS[levelIdx].start.angle;state.speed=0;state.steer=0;state.wheelAngle=0;clearTrafficAroundPlayer(LEVELS[levelIdx]);}if(d.type==='start'){online.started=true;online.startAt=d.startAt||Date.now()+3500;}}updateOnlineUI();}
  function createOnlineRoom(){if(!window.Peer){dom.onlineStatus.textContent='PeerJS не загрузился. Обнови страницу и проверь интернет.';return;}leaveOnlineRoom();const code=Math.random().toString(36).slice(2,8).toUpperCase();online={active:true,host:true,peer:null,conns:[],room:code,id:onlinePeerId(code),players:{},started:false,startAt:0,lastSend:0,lastBroadcast:0,winner:null};online.players[online.id]={name:'Хозяин',x:state.x,y:state.y,angle:state.angle,speed:0,color:playerPaint()};online.peer=new Peer(online.id);online.peer.on('open',()=>{dom.onlineStatus.textContent='Комната создана — передай код двум игрокам.';updateOnlineUI();});online.peer.on('connection',addOnlineConnection);online.peer.on('error',e=>{dom.onlineStatus.textContent='Ошибка связи: '+(e.type||'PeerJS');});updateOnlineUI();}
  function joinOnlineRoom(){const code=(dom.roomCodeInput.value||'').trim().toUpperCase();if(code.length<4){dom.onlineStatus.textContent='Введи код комнаты.';return;}if(!window.Peer){dom.onlineStatus.textContent='PeerJS не загрузился. Обнови страницу.';return;}leaveOnlineRoom();online={active:true,host:false,peer:new Peer(),conns:[],room:code,id:'',players:{},started:false,startAt:0,lastSend:0,lastBroadcast:0,winner:null};online.peer.on('open',()=>{online.id=online.peer.id;const c=online.peer.connect(onlinePeerId(code),{reliable:true});online.conns=[c];c.on('data',d=>handleOnlinePacket(d,c));c.on('open',()=>{dom.onlineStatus.textContent='Подключено к комнате '+code+'.';});c.on('error',()=>{dom.onlineStatus.textContent='Не удалось подключиться. Проверь код и попробуй снова.';});});online.peer.on('error',e=>{dom.onlineStatus.textContent='Ошибка подключения: '+(e.type||'PeerJS');});updateOnlineUI();}
  function startOnlineRace(){if(!online.host||Object.keys(online.players).length<2)return;online.started=true;online.startAt=Date.now()+3500;online.winner=null;state.time=0;state.timerRunning=false;state.won=false;for(const p of Object.values(online.players))p.won=false;broadcastOnline();dom.onlineStatus.textContent='Старт через 3… 2… 1…';updateOnlineUI();}

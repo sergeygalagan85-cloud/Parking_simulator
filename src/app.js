@@ -1046,7 +1046,7 @@ function buildFreeCity(){
   [{x:115,y:97,w:166,h:82,hz:88},{x:330,y:97,w:142,h:76,hz:82}],
   [{x:104,y:97,w:125,h:95,hz:96},{x:300,y:97,w:190,h:70,hz:76}],
   [{x:95,y:52,w:190,h:68,hz:72},{x:345,y:52,w:132,h:80,hz:82}],
-  [{x:70,y:32,w:145,h:74,hz:78},{x:270,y:50,w:115,h:62,hz:66},{x:420,y:32,w:72,h:82,hz:84}]
+  [{x:136,y:36,w:125,h:70,hz:74},{x:270,y:50,w:115,h:62,hz:66},{x:420,y:32,w:72,h:82,hz:84}]
  ];
  const walls=['#b8aa94','#9eabb5','#c1b6a4','#a7a29a'],parkXs=[65,185,305,425];
  blocks.forEach((b,k)=>{
@@ -2150,22 +2150,48 @@ requestAnimationFrame(frame);
 }
 
  // 21a. ПЕШЕХОДЫ И ОНЛАЙН-СОРЕВНОВАНИЕ
+ const freePedRoute=[
+  [520,318],[520,442],[570,470],[704,470],[736,442],
+  [736,318],[704,280],[570,280],[520,318]
+ ];
  const pedestrians = [
-  {x:480,y:210,baseX:480,baseY:210,phase:0,axis:'x',range:72,speed:0.65},
-  {x:930,y:250,baseX:930,baseY:250,phase:1.7,axis:'y',range:55,speed:0.5},
-  {x:650,y:650,baseX:650,baseY:650,phase:3.1,axis:'x',range:85,speed:0.42}
+  {x:520,y:318,baseX:480,baseY:210,phase:0,axis:'x',range:72,speed:0.65,cityRoute:freePedRoute,cityDistance:0,citySpeed:24},
+  {x:520,y:318,baseX:930,baseY:250,phase:1.7,axis:'y',range:55,speed:0.5,cityRoute:freePedRoute,cityDistance:220,citySpeed:24},
+  {x:520,y:318,baseX:650,baseY:650,phase:3.1,axis:'x',range:85,speed:0.42,cityRoute:freePedRoute,cityDistance:440,citySpeed:24}
  ];
  let pedestrianClock=0;
  function updatePedestrians(dt){
   pedestrianClock+=dt;
-  for(const p of pedestrians){const v=Math.sin(pedestrianClock*p.speed+p.phase)*p.range;p.x=p.baseX+(p.axis==='x'?v:0);p.y=p.baseY+(p.axis==='y'?v:0);}
+  for(const p of pedestrians){
+   if(freeMode&&p.cityRoute){
+    const route=p.cityRoute;let total=0;
+    for(let i=0;i<route.length-1;i++)total+=Math.hypot(route[i+1][0]-route[i][0],route[i+1][1]-route[i][1]);
+    p.cityDistance=((p.cityDistance||0)+p.citySpeed*dt)%total;
+    let d=p.cityDistance;
+    for(let i=0;i<route.length-1;i++){
+     const a=route[i],b=route[i+1],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+     if(d<=len||i===route.length-2){
+      const t=len?clamp(d/len,0,1):0;
+      p.x=a[0]+(b[0]-a[0])*t;p.y=a[1]+(b[1]-a[1])*t;
+      p.angle=Math.atan2(b[1]-a[1],b[0]-a[0]);break;
+     }
+     d-=len;
+    }
+    continue;
+   }
+   const v=Math.sin(pedestrianClock*p.speed+p.phase)*p.range;
+   const nx=p.baseX+(p.axis==='x'?v:0),ny=p.baseY+(p.axis==='y'?v:0);
+   const blockers=LEVELS[levelIdx]?.obstacles||[];
+   if(!blockers.some(o=>o.w&&o.h&&pointInRect(nx,ny,{x:o.x,y:o.y,w:o.w+14,h:o.h+14,angle:o.angle||0}))){p.x=nx;p.y=ny;p.angle=p.axis==='x'?(Math.cos(pedestrianClock*p.speed+p.phase)>=0?0:Math.PI):(Math.cos(pedestrianClock*p.speed+p.phase)>=0?Math.PI/2:-Math.PI/2);}
+  }
  }
  function pedestrianHit(x,y,angle){
-  for(const p of pedestrians){if(Math.hypot(x-p.x,y-p.y)<CAR.width*0.72)return true;}
+  const car={x,y,w:CAR.length+12,h:CAR.width+12,angle};
+  for(const p of pedestrians){if(pointInRect(p.x,p.y,car))return true;}
   return false;
  }
  function drawPedestrians2D(){
-  for(const p of pedestrians){const drawAt=(ox,oy)=>{ctx.save();ctx.translate(p.x+ox,p.y+oy);ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(2,8,7,4,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(0,-7,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2563eb';ctx.fillRect(-4,-2,8,13);ctx.strokeStyle='#e5e7eb';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-2,10);ctx.lineTo(-5,17);ctx.moveTo(2,10);ctx.lineTo(5,17);ctx.stroke();ctx.restore();};if(freeMode)drawFreeCopies2D(drawAt);else drawAt(0,0);}
+  for(const p of pedestrians){const drawAt=(ox,oy)=>{ctx.save();ctx.translate(p.x+ox,p.y+oy);ctx.rotate(p.angle||0);ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(2,8,7,4,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(0,-7,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2563eb';ctx.fillRect(-4,-2,8,13);ctx.strokeStyle='#e5e7eb';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-2,10);ctx.lineTo(-5,17);ctx.moveTo(2,10);ctx.lineTo(5,17);ctx.stroke();ctx.restore();};if(freeMode)drawFreeCopies2D(drawAt);else drawAt(0,0);}
  }
 
 
@@ -2233,7 +2259,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, freeCity,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, freeCity, pedestrians, pedestrianHit,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

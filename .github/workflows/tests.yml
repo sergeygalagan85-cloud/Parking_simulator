@@ -18,4 +18,6 @@ jobs:
         with:
           node-version: 20
       - name: Run game tests
-        run: node tests/run.js
+        run: |
+          node tests/run.js
+          node tests/build-guard.js

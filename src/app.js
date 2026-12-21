@@ -16,7 +16,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v62';
+ const VERSION = 'v63';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -640,44 +640,55 @@ for (const o of traffic) if (o !== t) consider({ x: o.x, y: o.y, w: CAR.length, 
 consider({ x: state.x, y: state.y, w: CAR.length, h: CAR.width, angle: state.angle });
 return best;
 }
+// Точка упреждения на замкнутом маршруте: бот поворачивает по дуге, а не дёргается к ближайшему узлу.
+function trafficLookahead(t, distance) {
+const path=t.path,n=path.length;
+let x=t.x,y=t.y,left=distance;
+for(let step=0;step<n;step++){
+const p=path[(t.wp+step)%n],dx=p[0]-x,dy=p[1]-y,len=Math.hypot(dx,dy);
+if(len>=left&&len>0)return [x+dx*(left/len),y+dy*(left/len)];
+left-=len;x=p[0];y=p[1];
+}
+return path[t.wp];
+}
 function updateTraffic(dt) {
 const lvl = LEVELS[levelIdx];
-updateFreeParking( dt );
-for (const t of traffic) {
+updateFreeParking(dt);
+for(const t of traffic){
 if(t.parked)continue;
-const ahead = aheadDistance(t, lvl);
-let target = t.base;
-if (ahead < 40) target = 0; else if (ahead < 120) target = t.base * 0.5;
-// На дугах снижаем скорость, чтобы бот не выносило наружу и не срезал встречную полосу.
-const turnErr = Math.abs(angleDiff(t.angle, Math.atan2(t.path[t.wp][1] - t.y, t.path[t.wp][0] - t.x)));
-if (turnErr > 0.55) target = Math.min(target, t.base * 0.45);
-else if (turnErr > 0.28) target = Math.min(target, t.base * 0.7);
-t.braking = target < t.v - 0.5 || t.v < 0.5; // стоп-сигналы трафика
-const accel = target < t.v ? 140 : 45;
-t.v += clamp(target - t.v, -accel * dt, accel * dt);
-const n = t.path.length; let tgt = t.path[t.wp];
-if (Math.hypot(tgt[0] - t.x, tgt[1] - t.y) < 16) { t.wp = (t.wp + 1) % n; tgt = t.path[t.wp]; }
-const desired = Math.atan2(tgt[1] - t.y, tgt[0] - t.x);
-const err = angleDiff(t.angle, desired);
-const wantSteer = clamp(err * 1.6, -CAR.maxWheelAngle * 0.9, CAR.maxWheelAngle * 0.9);
-t.steer += (wantSteer - t.steer) * Math.min(1, dt * 3);
-const half = CAR.wheelBase / 2; const SUB = 2, h = dt / SUB;
-let blockedNow = false;
-for (let i = 0; i < SUB; i++) {
-const prev = { x: t.x, y: t.y, angle: t.angle };
-const a0 = t.angle;
-const rearX0 = t.x - Math.cos(a0) * half; const rearY0 = t.y - Math.sin(a0) * half;
-const d = Math.max(0, t.v) * h;
-const dA = (d / CAR.wheelBase) * Math.tan(t.steer);
-const rx = rearX0 + Math.cos(a0 + dA / 2) * d; const ry = rearY0 + Math.sin(a0 + dA / 2) * d;
-t.angle = a0 + dA;
-t.x = rx + Math.cos(t.angle) * half; t.y = ry + Math.sin(t.angle) * half;
-if (trafficBlocked(t, lvl)) { t.x = prev.x; t.y = prev.y; t.angle = prev.angle; t.v = 0; blockedNow = true; break; }
+const ahead=aheadDistance(t,lvl);
+let target=t.base;
+if(ahead<40)target=0;else if(ahead<120)target=t.base*0.5;
+const n=t.path.length;
+let tgt=t.path[t.wp];
+if(Math.hypot(tgt[0]-t.x,tgt[1]-t.y)<16){t.wp=(t.wp+1)%n;tgt=t.path[t.wp];}
+const lookahead=clamp(38+t.v*0.55,42,66);
+const aim=trafficLookahead(t,lookahead);
+const desired=Math.atan2(aim[1]-t.y,aim[0]-t.x);
+const err=angleDiff(t.angle,desired),turnErr=Math.abs(err);
+if(turnErr>0.62)target=Math.min(target,t.base*0.42);
+else if(turnErr>0.34)target=Math.min(target,t.base*0.72);
+t.braking=target<t.v-0.5||t.v<0.5;
+const accel=target<t.v?140:45;
+t.v+=clamp(target-t.v,-accel*dt,accel*dt);
+const wantSteer=clamp(err*1.75,-CAR.maxWheelAngle*0.9,CAR.maxWheelAngle*0.9);
+t.steer+=(wantSteer-t.steer)*Math.min(1,dt*3.4);
+const half=CAR.wheelBase/2,SUB=2,h=dt/SUB;
+let blockedNow=false;
+for(let i=0;i<SUB;i++){
+const prev={x:t.x,y:t.y,angle:t.angle};
+const a0=t.angle;
+const rearX0=t.x-Math.cos(a0)*half,rearY0=t.y-Math.sin(a0)*half;
+const d=Math.max(0,t.v)*h;
+const dA=(d/CAR.wheelBase)*Math.tan(t.steer);
+const rx=rearX0+Math.cos(a0+dA/2)*d,ry=rearY0+Math.sin(a0+dA/2)*d;
+t.angle=a0+dA;
+t.x=rx+Math.cos(t.angle)*half;t.y=ry+Math.sin(t.angle)*half;
+if(trafficBlocked(t,lvl)){t.x=prev.x;t.y=prev.y;t.angle=prev.angle;t.v=0;blockedNow=true;break;}
 }
-// Если машина долго не может ехать, переставляем её вперёд по маршруту (иначе она упирается навсегда)
-t.blockedT = blockedNow ? (t.blockedT || 0) + dt : 0;
-const limit = playerTouches(t) ? TRAFFIC_STUCK_PLAYER : TRAFFIC_STUCK_TIME;
-if (t.blockedT > limit) respawnTraffic(t, lvl);
+t.blockedT=blockedNow?(t.blockedT||0)+dt:0;
+const limit=playerTouches(t)?TRAFFIC_STUCK_PLAYER:TRAFFIC_STUCK_TIME;
+if(t.blockedT>limit)respawnTraffic(t,lvl);
 }
 }
 function playerTouches(t) {

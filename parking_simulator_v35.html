@@ -1234,6 +1234,7 @@ setStatus('accent', 'Заедь в зелёную зону и остановис
 }
 // Свободный режим: пустая площадка
 function loadFreeMode() {
+if (freeMode) return; // не перезапускать арену при повторном нажатии
 freeMode = true;
 levelIdx = 0;
 const lvl = LEVELS[0];
@@ -1992,7 +1993,12 @@ dom.btnReset.addEventListener('click', () => loadLevel(levelIdx));
 dom.btnReplay.addEventListener('click', () => { dom.winModal.classList.remove('show'); loadLevel(levelIdx); });
 dom.btnNext.addEventListener('click', () => { dom.winModal.classList.remove('show'); const wasFree = freeMode; leaveFreeModeIfNeeded(); loadLevel(wasFree ? 0 : levelIdx + 1); });
 dom.btnRandom.addEventListener('click', () => { leaveFreeModeIfNeeded(); loadLevel(Math.floor(Math.random() * CAMPAIGN_COUNT)); });
-dom.btnFree.addEventListener('click', () => { leaveFreeModeIfNeeded(); loadFreeMode(); });
+dom.btnFree.addEventListener('click', () => {
+if (freeMode) return;
+dom.btnFree.disabled = true;
+try { leaveFreeModeIfNeeded(); loadFreeMode(); }
+finally { setTimeout(() => { dom.btnFree.disabled = false; }, 500); }
+});
 dom.btnTrophies.addEventListener('click', showTrophies);
 dom.btnCloseTrophies.addEventListener('click', () => dom.trophiesModal.classList.remove('show'));
 dom.btnSettings.addEventListener('click', (e) => { e.stopPropagation(); dom.settingsMenu.classList.toggle('show'); });

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v43 — Правостороннее движение и парковки</title>
+<title>Парковка C5 Aircross v44 — Парковка игрока</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v43';
+ const VERSION = 'v44';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1362,8 +1362,8 @@ function loadFreeMode(){
  ]};
  LEVELS.push(freeLvl);runtime.push(makeFreeCityRuntime(freeLvl));levelIdx=LEVELS.length-1;
  traffic=[];traffic=spawnTraffic(freeLvl,runtime[levelIdx]);
- freeCity.parkingSlots.forEach((slot,i)=>{if(i%4===0||i%4===3)addParkingBot(slot,i);});
- freeCity.nextAmbientBotAt=performance.now()+10000;
+ freeCity.parkingSlots.forEach(slot=>{slot.bot=null;slot.occupied=false;slot.playerInside=false;slot.parkedByPlayer=false;slot.parkHold=0;});
+ freeParkingResultShown=false;dom.btnNext.style.display='';dom.btnReplay.textContent='Ещё раз';
  clearTrafficAroundPlayer(freeLvl);
  zoomStage=0;baseZoom=1;camSnap=true;cam.x=state.x;cam.y=state.y;
  dom.winModal.classList.remove('show');setText(dom.hudLevel,'∞');lastStatusKey='';refreshLevelButtons();updateZoomLabel();
@@ -1590,38 +1590,75 @@ function drawFreeParkingDynamic(){
  for(const slot of freeCity.parkingSlots){
   const ox=is3D?0:worldDrawOffset.x,oy=is3D?0:worldDrawOffset.y;
   const c=toPts(getRectCorners(slot.x+ox,slot.y+oy,slot.w,slot.h,slot.angle||0));
-  const color=(slot.bot||slot.playerInside)?'#facc15':'#22c55e';
+  const color=slot.playerInside?'#facc15':slot.occupied?'#ef4444':'#22c55e';
   line([c[0],c[1],c[2],c[3],c[0]],3.4,color);
-  if(!slot.bot&&!slot.playerInside)line([c[0],c[1],c[2],c[3],c[0]],1.2,'rgba(34,197,94,.42)',[7,5]);
+  if(!slot.occupied&&!slot.playerInside)line([c[0],c[1],c[2],c[3],c[0]],1.2,'rgba(34,197,94,.42)',[7,5]);
  }
 }
 function addParkingBot(slot,index){
  if(slot.bot)return;
- const bot={x:slot.x,y:slot.y,angle:slot.angle||0,color:['#e2e8f0','#b91c1c','#0f766e','#7c3aed','#d97706'][index%5],v:0,base:0,steer:0,braking:false,parked:true,slotIndex:index,leaveAt:performance.now()+24000+Math.random()*18000};
- slot.bot=bot;traffic.push(bot);
+ const bot={x:slot.x,y:slot.y,angle:slot.angle||0,color:['#e2e8f0','#b91c1c','#0f766e','#7c3aed','#d97706'][index%5],v:0,base:0,steer:0,braking:false,parked:true,slotIndex:index};
+ slot.bot=bot;slot.occupied=true;traffic.push(bot);
+}
+function parkingSlotFit(slot){
+ const corners=carCorners(state.x,state.y,state.angle);
+ const c=Math.cos(slot.angle||0),sn=Math.sin(slot.angle||0);
+ const inside=corners.every(p=>{
+  const dx=freeDelta(p.x-slot.x,FREE_W),dy=freeDelta(p.y-slot.y,FREE_H);
+  const lx=dx*c+dy*sn,ly=-dx*sn+dy*c;
+  return Math.abs(lx)<=slot.w/2&&Math.abs(ly)<=slot.h/2;
+ });
+ const angleError=Math.abs(angleDiff(state.angle,slot.angle||0));
+ const centerError=Math.hypot(freeDelta(state.x-slot.x,FREE_W),freeDelta(state.y-slot.y,FREE_H));
+ return {inside,angleError,centerError};
+}
+function finishFreeParking(slot,index,fit){
+ state.won=false;state.timerRunning=false;freeParkingResultShown=true;
+ slot.playerInside=true;slot.parkedByPlayer=true;
+ const anglePenalty=Math.min(35,Math.round(fit.angleError/0.24*35));
+ const positionPenalty=Math.min(35,Math.round(fit.centerError/24*12));
+ const score=Math.max(0,100-anglePenalty-positionPenalty-state.hits*10);
+ const grade=score>=90?'S':score>=80?'A':score>=65?'B':score>=50?'C':'D';
+ dom.winTitle.textContent=score>=90?'Отличная парковка! 🏆':'Парковка завершена!';
+ dom.gradeBadge.textContent=grade;dom.gradeBadge.className='grade-badge grade-'+grade;
+ dom.winDesc.textContent='Городская парковка\n'+
+  'Точность размещения: '+Math.max(0,100-Math.round(fit.centerError/24*100))+'%\n'+
+  'Отклонение угла: '+(fit.angleError*180/Math.PI).toFixed(1)+'°\n'+
+  'Смещение от центра: '+Math.round(fit.centerError)+' px\n'+
+  'Касания: '+state.hits+'\n\nИтоговая оценка: '+score+' / 100 ('+grade+')';
+ dom.bonusList.innerHTML=score>=90?'<li>✓ Машина ровно в пределах места</li><li>✓ Отличное выравнивание</li>':'<li>Результат показан для этой парковки</li>';
+ dom.achList.innerHTML='';
+ dom.btnReplay.textContent='Продолжить движение';
+ dom.btnNext.style.display='none';
+ dom.winModal.classList.add('show');
+ setStatus('ok','Парковка выполнена · оценка '+grade);
+ beep(660,.15,'sine',.1);vibrate([40,60,40]);
 }
 function updateFreeParking(dt){
  if(!freeMode)return;
- const now=performance.now();
  freeCity.parkingSlots.forEach((slot,i)=>{
-  const localX=freeDelta(state.x-slot.x,FREE_W),localY=freeDelta(state.y-slot.y,FREE_H);
-  const c=Math.cos(slot.angle||0),sn=Math.sin(slot.angle||0);
-  const lx=localX*c+localY*sn,ly=-localX*sn+localY*c;
-  const inside=Math.abs(lx)<slot.w/2+12&&Math.abs(ly)<slot.h/2+12&&Math.abs(state.speed)<1.2;
-  if(inside)slot.playerInside=true;
-  else if(slot.playerInside){slot.playerInside=false;if(!slot.bot)slot.pendingBotAt=now+1200;}
-  if(slot.bot&&now>=slot.bot.leaveAt){
-   traffic=traffic.filter(t=>t!==slot.bot);slot.bot=null;slot.pendingBotAt=now+5000+Math.random()*7000;
+  if(slot.occupied)return;
+  const fit=parkingSlotFit(slot);
+  const stopped=Math.abs(state.speed)<5;
+  const aligned=fit.angleError<0.24;
+  const candidate=fit.inside&&aligned&&stopped;
+  if(candidate){
+   slot.parkHold=(slot.parkHold||0)+dt;
+   slot.playerInside=true;
+   if(slot.parkHold>=0.65&&!slot.parkedByPlayer)finishFreeParking(slot,i,fit);
+  }else{
+   slot.parkHold=0;
+   if(slot.playerInside&&slot.parkedByPlayer&&!fit.inside){
+    slot.playerInside=false;slot.parkedByPlayer=false;slot.occupied=true;
+    addParkingBot(slot,i);
+    state.won=false;freeParkingResultShown=false;
+    dom.winModal.classList.remove('show');
+    dom.btnNext.style.display='';
+    dom.btnReplay.textContent='Ещё раз';
+    setStatus('warn','Место занято: сюда припаркован автомобиль');
+   }else if(!slot.parkedByPlayer)slot.playerInside=false;
   }
-  if(!slot.bot&&slot.pendingBotAt&&now>=slot.pendingBotAt){addParkingBot(slot,i);slot.pendingBotAt=0;}
  });
- // Небольшой городской поток: случайные свободные места периодически занимают боты.
- if(!freeCity.nextAmbientBotAt)freeCity.nextAmbientBotAt=now+9000;
- if(now>=freeCity.nextAmbientBotAt){
-  const empty=freeCity.parkingSlots.map((slot,i)=>({slot,i})).filter(v=>!v.slot.bot&&!v.slot.playerInside&&!v.slot.pendingBotAt);
-  if(empty.length){const pick=empty[Math.floor(Math.random()*empty.length)];addParkingBot(pick.slot,pick.i);}
-  freeCity.nextAmbientBotAt=now+12000+Math.random()*10000;
- }
 }
 function drawGroundDynamic(lvl) {
 const is2D = activeGPoly === gPoly2D;
@@ -2204,7 +2241,7 @@ dom.btnDiffEasy.addEventListener('click', () => setDifficulty('easy'));
 dom.btnDiffNormal.addEventListener('click', () => setDifficulty('normal'));
 dom.btnDiffHard.addEventListener('click', () => setDifficulty('hard'));
 dom.btnReset.addEventListener('click', () => loadLevel(levelIdx));
-dom.btnReplay.addEventListener('click', () => { dom.winModal.classList.remove('show'); loadLevel(levelIdx); });
+dom.btnReplay.addEventListener('click', () => { dom.winModal.classList.remove('show'); if(freeMode&&freeParkingResultShown){return;} loadLevel(levelIdx); });
 dom.btnNext.addEventListener('click', () => { dom.winModal.classList.remove('show'); const wasFree = freeMode; leaveFreeModeIfNeeded(); loadLevel(wasFree ? 0 : levelIdx + 1); });
 dom.btnRandom.addEventListener('click', () => { leaveFreeModeIfNeeded(); loadLevel(Math.floor(Math.random() * CAMPAIGN_COUNT)); });
 dom.btnFree.addEventListener('click', () => {

@@ -1617,7 +1617,8 @@ ctx.restore();
 }
 function drawObstacles2D(lvl) {
 for (const obs of lvl.obstacles) {
-if (obs.type === 'car') drawCarBody2D(obs.x, obs.y, obs.w, obs.h, obs.angle || 0, obs.color || '#475569', false, 0);
+if(obs.type==='car')drawCarBody2D(obs.x,obs.y,obs.w,obs.h,obs.angle||0,obs.color||'#475569',false,0);
+else if(obs.type==='tree'){ctx.save();ctx.translate(obs.x,obs.y);ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(4,7,18,11,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=nightMode?'#245234':'#3d8b50';ctx.beginPath();ctx.arc(0,0,16,0,Math.PI*2);ctx.fill();ctx.fillStyle='#6b4b32';ctx.fillRect(-3,-3,6,9);ctx.restore();}
 else {
 ctx.save(); ctx.translate(obs.x, obs.y); ctx.rotate(obs.angle || 0);
 if (obs.type === 'curb') {
@@ -1743,14 +1744,15 @@ activeGPoly = gPoly3D;
 drawGround(lvl);
 if (nightMode) drawHeadlights3D();
 const rt = runtime[levelIdx];
-const groups = rt ? rt.groups.slice() : [];
-if (rt) for (const p of rt.props) groups.push(p);
+const groups=[];
+if(rt){if(freeMode){for(const g0 of rt.groups){const ox=nearestFreeCopy(g0.x,cam.x,FREE_W)-g0.x,oy=nearestFreeCopy(g0.y,cam.y,FREE_H)-g0.y;groups.push({...g0,x:g0.x+ox,y:g0.y+oy,specs:g0.specs.map(sp=>({...sp,x:sp.x+ox,y:sp.y+oy}))});}}else{groups.push(...rt.groups);for(const p of rt.props)groups.push(p);}}
 const sigOf = (steer) => (Math.abs(steer) > 0.15 ? Math.sign(steer) : 0);
-for (const t of traffic) groups.push(makeCarGroup(t.x, t.y, t.angle, t.color, t.steer, !!t.braking, sigOf(t.steer)));
-for (const [pid,p] of Object.entries(online.players)) if (pid!==online.id && p) groups.push(makeCarGroup(p.x,p.y,p.angle,p.color||'#e879f9',0,false,0));
+for(const t of traffic){const x=freeMode?nearestFreeCopy(t.x,cam.x,FREE_W):t.x,y=freeMode?nearestFreeCopy(t.y,cam.y,FREE_H):t.y;groups.push(makeCarGroup(x,y,t.angle,t.color,t.steer,!!t.braking,sigOf(t.steer)));}
+for(const [pid,p] of Object.entries(online.players))if(pid!==online.id&&p){const x=freeMode?nearestFreeCopy(p.x,cam.x,FREE_W):p.x,y=freeMode?nearestFreeCopy(p.y,cam.y,FREE_H):p.y;groups.push(makeCarGroup(x,y,p.angle,p.color||'#e879f9',0,false,0));}
 
 const braking = computeBraking();
-groups.push(makeCarGroup(state.x, state.y, state.angle, state.hitFlash > 0 ? '#ef4444' : playerPaint(), state.steer, braking, state.turnSignal));
+const playerX=freeMode?nearestFreeCopy(state.x,cam.x,FREE_W):state.x,playerY=freeMode?nearestFreeCopy(state.y,cam.y,FREE_H):state.y;
+groups.push(makeCarGroup(playerX,playerY,state.angle,state.hitFlash>0?'#ef4444':playerPaint(),state.steer,braking,state.turnSignal));
 const eye = c3.P;
 for (const grp of groups) grp.dist = Math.hypot(grp.x - eye[0], grp.y - eye[1], 20 - eye[2]);
 groups.sort((a, b) => b.dist - a.dist);
@@ -1763,7 +1765,8 @@ drawSparks3D();
 if (braking) {
 const c = Math.cos(state.angle), sn = Math.sin(state.angle);
 const hl = CAR.length / 2;
-const rx = state.x - c * (hl + 4), ry = state.y - sn * (hl + 4);
+const px=freeMode?nearestFreeCopy(state.x,cam.x,FREE_W):state.x,py=freeMode?nearestFreeCopy(state.y,cam.y,FREE_H):state.y;
+ const rx=px-c*(hl+4),ry=py-sn*(hl+4);
 const p = toCam([rx, ry, 12]);
 if (p[2] >= NEAR) {
 const sx = c3.cx + p[0] * c3.focal / p[2]; const sy = c3.cy - p[1] * c3.focal / p[2];

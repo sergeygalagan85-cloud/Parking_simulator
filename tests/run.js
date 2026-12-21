@@ -128,6 +128,35 @@ test('свободный городской трафик не пересекае
   game.leaveFreeModeIfNeeded();
 });
 
+test('пешеходы свободного города ходят по тротуарам и переходят только по зебрам', () => {
+  game.loadFreeMode();
+  const route = game.pedestrians[0].cityRoute;
+  const horizontalCrossing = route.some((a, i) => {
+    const b = route[i + 1]; if (!b || Math.abs(a[0] - b[0]) > 0.01) return false;
+    return (a[0] >= 492 && a[0] <= 555 || a[0] >= 708 && a[0] <= 771) &&
+      Math.min(a[1], b[1]) <= 332 && Math.max(a[1], b[1]) >= 428;
+  });
+  const verticalCrossing = route.some((a, i) => {
+    const b = route[i + 1]; if (!b || Math.abs(a[1] - b[1]) > 0.01) return false;
+    return (a[1] >= 244 && a[1] <= 307 || a[1] >= 452 && a[1] <= 515) &&
+      Math.min(a[0], b[0]) <= 592 && Math.max(a[0], b[0]) >= 688;
+  });
+  assert.ok(horizontalCrossing && verticalCrossing, 'маршрут не использует оба направления зебр');
+  const buildings = game.freeCity.obstacles.filter(o => o.type === 'building');
+  for (let i = 0; i < Math.round(60 / DT); i++) game.stepPhysics(DT);
+  for (const p of game.pedestrians) {
+    assert.ok(distToPolyline(p.x, p.y, p.cityRoute) < 0.8, 'пешеход сошёл с тротуара/перехода');
+    assert.ok(!buildings.some(o => Math.abs(p.x - o.x) < o.w / 2 + 8 && Math.abs(p.y - o.y) < o.h / 2 + 8),
+      'пешеход пересёк здание');
+    assert.strictEqual(game.pedestrianHit(p.x, p.y, 0), true, 'контакт пешехода с машиной не определяется');
+  }
+  for (const want of [0, 1, 2]) {
+    for (let k = 0; k < 3 && game.viewMode !== want; k++) game.cycleView();
+    game.render();
+  }
+  game.leaveFreeModeIfNeeded();
+});
+
 test('парковка засчитывается, когда машина стоит в зоне по углу', () => {
   game.loadLevel(0);
   const t = LEVELS[0].target;

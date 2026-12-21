@@ -1243,6 +1243,74 @@ return rt;
 }
 const runtime = LEVELS.map(buildRuntime);
 
+
+// FREE CITY v36: four courtyards, parking rows and wrap helpers.
+const FREE_W=WORLD_W, FREE_H=WORLD_H;
+const freeCity={obstacles:[],built:false};
+function buildFreeCity(){
+ if(freeCity.built)return;
+ const add=(x,y,w,h,type,extra={})=>freeCity.obstacles.push({x,y,w,h,type,...extra});
+ const blocks=[{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}];
+ const walls=['#687482','#82776b','#596777','#8b8175'];
+ const paints=['#e5e7eb','#b91c1c','#1d4ed8','#0f766e','#d97706','#475569','#7c3aed','#f1f5f9','#334155','#a16207'];
+ blocks.forEach((b,k)=>{
+  add(b.x+95,b.y+48,150,72,'building',{color:walls[k],height:78});
+  add(b.x+390,b.y+48,145,72,'building',{color:walls[(k+1)%4],height:92});
+  add(b.x+95,b.y+215,150,72,'building',{color:walls[(k+2)%4],height:70});
+  add(b.x+390,b.y+215,145,72,'building',{color:walls[(k+3)%4],height:84});
+  for(let i=0;i<5;i++){
+   const x=b.x+165+i*57,y=b.y+132;
+   add(x,y,104,43,'car',{angle:0,color:paints[(k*3+i)%paints.length]});
+   add(x,y+58,104,43,'car',{angle:0,color:paints[(k*3+i+4)%paints.length]});
+  }
+  for(const [x,y] of [[285,95],[320,190],[455,165],[55,160]])add(b.x+x,b.y+y,30,30,'tree');
+ });
+ freeCity.built=true;
+}
+function freeWrap(v,n){return ((v%n)+n)%n;}
+function freeDelta(v,n){return ((v+n/2)%n+n)%n-n/2;}
+function nearestFreeCopy(v,camV,n){return v+Math.round((camV-v)/n)*n;}
+function freeObstacleCopies(x,y){
+ return freeCity.obstacles.map(o=>({...o,x:nearestFreeCopy(o.x,x,FREE_W),y:nearestFreeCopy(o.y,y,FREE_H)}));
+}
+function drawFreeCityStatic(){
+ const road=nightMode?'#151d29':'#303b4b',walk=nightMode?'#59636d':'#a7a29a';
+ for(const [x,y,w,h] of [[0,0,FREE_W,88],[0,FREE_H-88,FREE_W,88],[0,0,88,FREE_H],[FREE_W-88,0,88,FREE_H],[0,326,FREE_W,108],[586,0,108,FREE_H]])gPoly([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],road);
+ for(const y of [84,322,434,672])gLine([[0,y],[FREE_W,y]],5,walk,[14,8]);
+ for(const x of [84,582,698,1196])gLine([[x,0],[x,FREE_H]],5,walk,[14,8]);
+ gLine([[100,380],[580,380]],2,'rgba(255,255,255,.55)',[22,18]);
+ gLine([[700,380],[1180,380]],2,'rgba(255,255,255,.55)',[22,18]);
+ gLine([[640,100],[640,320]],2,'rgba(255,255,255,.55)',[22,18]);
+ gLine([[640,440],[640,660]],2,'rgba(255,255,255,.55)',[22,18]);
+ for(const b of [{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}]){
+  const x=b.x,y=b.y;
+  gPoly([[x+135,y+112],[x+455,y+112],[x+455,y+204],[x+135,y+204]],nightMode?'#263a32':'#426047');
+  for(let i=0;i<5;i++){const px=x+139+i*57;gLine([[px,y+111],[px,y+153]],2,'rgba(255,255,255,.75)',null);gLine([[px,y+169],[px,y+205]],2,'rgba(255,255,255,.75)',null);}
+  gLine([[x+135,y+153],[x+455,y+153]],2,'rgba(255,255,255,.4)',[12,8]);
+  gPoly([[x+260,y+119],[x+345,y+119],[x+345,y+143],[x+260,y+143]],'#477b4c');
+  gPoly([[x+260,y+176],[x+345,y+176],[x+345,y+198],[x+260,y+198]],'#477b4c');
+ }
+}
+function makeFreeCityRuntime(lvl){
+ const groups=[];
+ for(const o of lvl.obstacles){
+  if(o.type==='car')groups.push(makeCarGroup(o.x,o.y,o.angle||0,o.color||'#64748b'));
+  else if(o.type==='tree')groups.push(makeTree(o.x,o.y,()=>.5));
+  else if(o.type==='building'){
+   const h=o.height||80;
+   groups.push({x:o.x,y:o.y,ang:0,specs:[
+    {x:o.x,y:o.y,ang:0,base:rectLocal(o.w/2,o.h/2),top:null,z0:0,z1:h,color:o.color||'#687482'},
+    {x:o.x,y:o.y,ang:0,base:rectLocal(o.w/2-5,o.h/2-5),top:null,z0:h,z1:h+5,color:'#374151'}
+   ]});
+  }
+ }
+ return {groups,props:[],center:null,lane:null,edgeIn:null,edgeOut:null};
+}
+function drawFreeCopies2D(draw){
+ const ix=Math.floor(cam.x/FREE_W),iy=Math.floor(cam.y/FREE_H);
+ for(let x=ix-1;x<=ix+1;x++)for(let y=iy-1;y<=iy+1;y++)draw(x*FREE_W,y*FREE_H);
+}
+
 // 13. ЗАГРУЗКА УРОВНЯ
 function loadLevel(idx) {
 sparks = [];
@@ -1264,32 +1332,21 @@ setText(dom.hudLevel, `${levelIdx + 1} / ${LEVELS.length}`);
 lastStatusKey = ''; refreshLevelButtons(); updateZoomLabel();
 setStatus('accent', 'Заедь в зелёную зону и остановись');
 }
-// Свободный режим: пустая площадка
-function loadFreeMode() {
-if (freeMode) return; // не перезапускать арену при повторном нажатии
-freeMode = true;
-levelIdx = 0;
-const lvl = LEVELS[0];
-const rt = runtime[0];
-Object.assign(state, {
-x: 240, y: 380, angle: 0,
-speed: 0, gear: 'N', wheelAngle: 0, steer: 0,
-wheelGrabbed: false, wheelPointerId: null, wheelMoved: false, recenter: false,
-hits: 0, hitCooldown: 0, hitFlash: 0, shake: 0,
-won: false, overlapPct: 0, trail: [], time: 0, timerRunning: false,
-maneuvers: 0, jerk: 0, prevSpeed: 0, turnSignal: 0, distToTarget: 0
-});
-traffic = [];
-// для свободного режима рисуем без target и без препятствий
-const freeLvl = { ...lvl, obstacles: [], target: { x: 0, y: 0, angle: 0, w: 0, h: 0 }, route: null, traffic: [] };
-LEVELS.push(freeLvl);
-runtime.push({ groups: [], center: null, lane: null, edgeIn: null, edgeOut: null });
-levelIdx = LEVELS.length - 1;
-zoomStage = 0; baseZoom = 1; camSnap = true;
-dom.winModal.classList.remove('show');
-setText(dom.hudLevel, '∞');
-lastStatusKey = ''; refreshLevelButtons(); updateZoomLabel();
-setStatus('accent', 'Свободная парковка — тренируйся');
+// Свободный режим v36: четыре жилых квартала и бесшовно повторяемый город.
+function loadFreeMode(){
+ if(freeMode)return;
+ buildFreeCity();freeMode=true;levelIdx=0;
+ const lvl=LEVELS[0];
+ Object.assign(state,{x:640,y:380,angle:0,speed:0,gear:'N',wheelAngle:0,steer:0,wheelGrabbed:false,wheelPointerId:null,wheelMoved:false,recenter:false,hits:0,hitCooldown:0,hitFlash:0,shake:0,won:false,overlapPct:0,trail:[],time:0,timerRunning:false,maneuvers:0,jerk:0,prevSpeed:0,turnSignal:0,distToTarget:0});
+ const freeLvl={...lvl,obstacles:freeCity.obstacles,target:{x:0,y:0,angle:0,w:0,h:0},route:{corners:[[105,380],[640,105],[1175,380],[640,655]],r:145},traffic:[
+  {at:.02,v:34,color:'#b45309'},{at:.14,v:31,color:'#0f766e'},{at:.27,v:36,color:'#7c3aed'},{at:.39,v:29,color:'#dc2626'},
+  {at:.52,v:33,color:'#eab308'},{at:.65,v:30,color:'#2563eb'},{at:.77,v:35,color:'#64748b'},{at:.89,v:28,color:'#16a34a'}
+ ]};
+ LEVELS.push(freeLvl);runtime.push(makeFreeCityRuntime(freeLvl));levelIdx=LEVELS.length-1;
+ traffic=spawnTraffic(freeLvl,runtime[levelIdx]);clearTrafficAroundPlayer(freeLvl);
+ zoomStage=0;baseZoom=1;camSnap=true;cam.x=state.x;cam.y=state.y;
+ dom.winModal.classList.remove('show');setText(dom.hudLevel,'∞');lastStatusKey='';refreshLevelButtons();updateZoomLabel();
+ setStatus('accent','Свободный город · 4 квартала · бесконечная карта');
 }
 // Выход из свободного режима (при выборе обычного уровня)
 function leaveFreeModeIfNeeded() {
@@ -1301,7 +1358,8 @@ freeMode = false;
 }
 
 // 14. РАЗМЕТКА, ПОЛ, ТУМАН
-function gPoly(pts, color) { activeGPoly(pts, color); }
+let worldDrawOffset={x:0,y:0};
+function gPoly(pts,color){activeGPoly(pts.map(p=>[p[0]+worldDrawOffset.x,p[1]+worldDrawOffset.y]),color);}
 function gPoly2D(pts, color) {
 ctx.beginPath();
 pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
@@ -1448,6 +1506,7 @@ gPoly([tip, base1, base2], 'rgba(226,232,240,0.5)');
 }
 }
 gLine([[0, 0], [WORLD_W, 0], [WORLD_W, WORLD_H], [0, WORLD_H], [0, 0]], 4, '#3b4b61', null);
+ if(freeMode)drawFreeCityStatic();
 for (const o of lvl.obstacles) {
 if (o.type !== 'car') continue;
 if (is2D) softShadow(o.x, o.y, CAR.length, CAR.width, o.angle || 0);

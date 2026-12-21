@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v42 — Полосы и дорожная разметка</title>
+<title>Парковка C5 Aircross v43 — Правостороннее движение и парковки</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v42';
+ const VERSION = 'v43';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -852,7 +852,9 @@ return best;
 }
 function updateTraffic(dt) {
 const lvl = LEVELS[levelIdx];
+updateFreeParking( dt );
 for (const t of traffic) {
+if(t.parked)continue;
 const ahead = aheadDistance(t, lvl);
 let target = t.base;
 if (ahead < 40) target = 0; else if (ahead < 120) target = t.base * 0.5;
@@ -1261,7 +1263,7 @@ const runtime = LEVELS.map(buildRuntime);
 
 // FREE CITY v36: four courtyards, parking rows and wrap helpers.
 const FREE_W=WORLD_W, FREE_H=WORLD_H;
-const freeCity={obstacles:[],built:false};
+const freeCity={obstacles:[],parkingSlots:[],built:false};
 function buildFreeCity(){
  if(freeCity.built)return;
  const add=(x,y,w,h,type,extra={})=>freeCity.obstacles.push({x,y,w,h,type,...extra});
@@ -1276,10 +1278,12 @@ function buildFreeCity(){
   add(b.x+345,b.y+70,120,58,'building',{color:walls[(k+1)%4],height:76});
   // Один ряд из четырёх мест: первое и последнее заняты, два средних оставлены для тренировки.
   const bayX=[145,245,345,445];
-  [0,3].forEach((slot,j)=>add(b.x+bayX[slot],b.y+185,96,40,'car',{angle:0,color:paints[(k*3+j)%paints.length]}));
+  bayX.forEach((dx,j)=>freeCity.parkingSlots.push({x:b.x+dx,y:b.y+185,w:96,h:40,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k}));
   // Два дерева остаются на газонах за пределами парковочных мест и проездов.
   add(b.x+65,b.y+130,24,24,'tree');add(b.x+420,b.y+130,24,24,'tree');
  });
+ // Дополнительная небольшая парковочная зона у западной стороны нижнего квартала.
+ for(const y of [500,600])freeCity.parkingSlots.push({x:128,y,w:40,h:96,angle:Math.PI/2,bot:null,playerInside:false,pendingBotAt:0,zone:4});
  freeCity.built=true;
 }
 function freeWrap(v,n){return ((v%n)+n)%n;}
@@ -1354,10 +1358,13 @@ function loadFreeMode(){
    {at:.08,v:30,color:'#b45309',lane:0},{at:.32,v:28,color:'#0f766e',lane:1},{at:.56,v:31,color:'#7c3aed',lane:0},{at:.80,v:29,color:'#dc2626',lane:1}
  ]};
  LEVELS.push(freeLvl);runtime.push(makeFreeCityRuntime(freeLvl));levelIdx=LEVELS.length-1;
- traffic=[];traffic=spawnTraffic(freeLvl,runtime[levelIdx]);clearTrafficAroundPlayer(freeLvl);
+ traffic=[];traffic=spawnTraffic(freeLvl,runtime[levelIdx]);
+ freeCity.parkingSlots.forEach((slot,i)=>{if(i%4===0||i%4===3)addParkingBot(slot,i);});
+ freeCity.nextAmbientBotAt=performance.now()+10000;
+ clearTrafficAroundPlayer(freeLvl);
  zoomStage=0;baseZoom=1;camSnap=true;cam.x=state.x;cam.y=state.y;
  dom.winModal.classList.remove('show');setText(dom.hudLevel,'∞');lastStatusKey='';refreshLevelButtons();updateZoomLabel();
- setStatus('accent','Свободный город · 4 квартала · бесконечная карта');
+ setStatus('accent','Свободный город · правостороннее движение · парковки');
 }
 // Выход из свободного режима (при выборе обычного уровня)
 function leaveFreeModeIfNeeded() {
@@ -1414,8 +1421,9 @@ function drawFreeCityMarkings(is3D){
   for(const [a,b] of [[[105,44],[540,44]],[[740,44],[1175,44]],[[105,676],[540,676]],[[740,676],[1175,676]],[[44,105],[44,275]],[[44,485],[44,655]],[[1236,105],[1236,275]],[[1236,485],[1236,655]]])dash(a,b,3.2);
   for(const [a,b] of [[[100,2],[540,2]],[[740,2],[1180,2]],[[100,86],[540,86]],[[740,86],[1180,86]],[[100,634],[540,634]],[[740,634],[1180,634]],[[100,718],[540,718]],[[740,718],[1180,718]],[[2,100],[2,275]],[[2,485],[2,660]],[[86,100],[86,275]],[[86,485],[86,660]],[[1194,100],[1194,275]],[[1194,485],[1194,660]],[[1278,100],[1278,275]],[[1278,485],[1278,660]]])line([a,b],2.2,curb);
   dash([100,380],[530,380]);dash([750,380],[1180,380]);dash([640,100],[640,275]);dash([640,485],[640,660]);
-  const acrossHorizontal=(x)=>{for(let i=0;i<7;i++){const xx=x+i*8;line([[xx,330],[xx,430]],5.2,white);}};
-  const acrossVertical=(y)=>{for(let i=0;i<7;i++){const yy=y+i*8;line([[590,yy],[690,yy]],5.2,white);}};
+  // Переходы повёрнуты на 90° относительно предыдущей версии.
+  const acrossHorizontal=(x)=>{for(let i=0;i<7;i++){const yy=330+i*8;line([[x,yy],[x+100,yy]],5.2,white);}};
+  const acrossVertical=(y)=>{for(let i=0;i<7;i++){const xx=590+i*8;line([[xx,y],[xx,y+100]],5.2,white);}};
   acrossHorizontal(500);acrossHorizontal(700);acrossVertical(270);acrossVertical(430);
   for(const x of [488,788])line([[x,330],[x,430]],3.4,white);
   for(const y of [258,512])line([[590,y],[690,y]],3.4,white);
@@ -1573,8 +1581,48 @@ gLine([c[0], c[1], c[2], c[3], c[0]], 2.5, 'rgba(241,245,249,0.85)', null);
 }
 
 // Динамическая часть поля: зона парковки, след, подсказки, тени движущихся машин
+function drawFreeParkingDynamic(){
+ if(!freeMode||!freeCity.parkingSlots.length)return;
+ const is3D=activeGPoly!==gPoly2D, line=is3D?gLine3D:gLine;
+ for(const slot of freeCity.parkingSlots){
+  const ox=is3D?0:worldDrawOffset.x,oy=is3D?0:worldDrawOffset.y;
+  const c=toPts(getRectCorners(slot.x+ox,slot.y+oy,slot.w,slot.h,slot.angle||0));
+  const color=(slot.bot||slot.playerInside)?'#facc15':'#22c55e';
+  line([c[0],c[1],c[2],c[3],c[0]],3.4,color);
+  if(!slot.bot&&!slot.playerInside)line([c[0],c[1],c[2],c[3],c[0]],1.2,'rgba(34,197,94,.42)',[7,5]);
+ }
+}
+function addParkingBot(slot,index){
+ if(slot.bot)return;
+ const bot={x:slot.x,y:slot.y,angle:slot.angle||0,color:['#e2e8f0','#b91c1c','#0f766e','#7c3aed','#d97706'][index%5],v:0,base:0,steer:0,braking:false,parked:true,slotIndex:index,leaveAt:performance.now()+24000+Math.random()*18000};
+ slot.bot=bot;traffic.push(bot);
+}
+function updateFreeParking(dt){
+ if(!freeMode)return;
+ const now=performance.now();
+ freeCity.parkingSlots.forEach((slot,i)=>{
+  const localX=freeDelta(state.x-slot.x,FREE_W),localY=freeDelta(state.y-slot.y,FREE_H);
+  const c=Math.cos(slot.angle||0),sn=Math.sin(slot.angle||0);
+  const lx=localX*c+localY*sn,ly=-localX*sn+localY*c;
+  const inside=Math.abs(lx)<slot.w/2+12&&Math.abs(ly)<slot.h/2+12&&Math.abs(state.speed)<1.2;
+  if(inside)slot.playerInside=true;
+  else if(slot.playerInside){slot.playerInside=false;if(!slot.bot)slot.pendingBotAt=now+1200;}
+  if(slot.bot&&now>=slot.bot.leaveAt){
+   traffic=traffic.filter(t=>t!==slot.bot);slot.bot=null;slot.pendingBotAt=now+5000+Math.random()*7000;
+  }
+  if(!slot.bot&&slot.pendingBotAt&&now>=slot.pendingBotAt){addParkingBot(slot,i);slot.pendingBotAt=0;}
+ });
+ // Небольшой городской поток: случайные свободные места периодически занимают боты.
+ if(!freeCity.nextAmbientBotAt)freeCity.nextAmbientBotAt=now+9000;
+ if(now>=freeCity.nextAmbientBotAt){
+  const empty=freeCity.parkingSlots.map((slot,i)=>({slot,i})).filter(v=>!v.slot.bot&&!v.slot.playerInside&&!v.slot.pendingBotAt);
+  if(empty.length){const pick=empty[Math.floor(Math.random()*empty.length)];addParkingBot(pick.slot,pick.i);}
+  freeCity.nextAmbientBotAt=now+12000+Math.random()*10000;
+ }
+}
 function drawGroundDynamic(lvl) {
 const is2D = activeGPoly === gPoly2D;
+drawFreeParkingDynamic();
 if (!freeMode && lvl.target && lvl.target.w > 0) {
 const ok = state.overlapPct === 100;
 const p = clamp(state.overlapPct / 100, 0, 1);

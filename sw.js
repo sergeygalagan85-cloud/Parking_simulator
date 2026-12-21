@@ -1,9 +1,9 @@
-const CACHE = 'c5-parking-pwa-v15';
-const SW_VERSION = 'v57';
+const CACHE = 'c5-parking-pwa-v16';
+const SW_VERSION = 'v58';
 const BASE = self.registration.scope;
 const INDEX = new URL('index.html', BASE).href;
 const SHELL = [BASE, INDEX, new URL('manifest.webmanifest', BASE).href, new URL('icon.svg', BASE).href];
-// v57: в 2D/3D добавлены детали зданий, деревья и скамейки во дворах.
+// v58: явные состояния парковки, результат с владельцем места и бот после выезда.
 
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();

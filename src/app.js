@@ -16,7 +16,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v63';
+ const VERSION = 'v64';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1396,6 +1396,24 @@ function drawFreeCityRampPads(is3D){
   }
  }
 }
+function freeCityLaneArrows(){
+ if(!freeMode)return[];
+ const rt=runtime[levelIdx];
+ if(!rt||!rt.lanes)return[];
+ const fractions=[0.125,0.375,0.625,0.875],out=[];
+ rt.lanes.forEach((lane,laneIndex)=>{
+  for(const fraction of fractions){
+   const i=Math.floor(lane.length*fraction)%lane.length,p=lane[i],q=lane[(i+2)%lane.length];
+   const dx=q[0]-p[0],dy=q[1]-p[1],len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
+   out.push({laneIndex,x:p[0],y:p[1],points:[
+    [p[0]+ux*17,p[1]+uy*17],
+    [p[0]-ux*9+nx*7,p[1]-uy*9+ny*7],
+    [p[0]-ux*9-nx*7,p[1]-uy*9-ny*7]
+   ],direction:[ux,uy]});
+  }
+ });
+ return out;
+}
 function drawFreeCityMarkings(is3D){
   const line=is3D?gLine3D:gLine;
   const curb=nightMode?'#87919b':'#aab4bf';
@@ -1405,6 +1423,8 @@ function drawFreeCityMarkings(is3D){
   for(const [a,b] of [[[105,44],[540,44]],[[740,44],[1175,44]],[[105,676],[540,676]],[[740,676],[1175,676]],[[44,105],[44,275]],[[44,485],[44,655]],[[1236,105],[1236,275]],[[1236,485],[1236,655]]])dash(a,b,3.2);
   for(const [a,b] of [[[100,2],[540,2]],[[740,2],[1180,2]],[[100,86],[540,86]],[[740,86],[1180,86]],[[100,634],[540,634]],[[740,634],[1180,634]],[[100,718],[540,718]],[[740,718],[1180,718]],[[2,100],[2,275]],[[2,485],[2,660]],[[86,100],[86,275]],[[86,485],[86,660]],[[1194,100],[1194,275]],[[1194,485],[1194,660]],[[1278,100],[1278,275]],[[1278,485],[1278,660]]])line([a,b],2.2,curb);
   dash([100,380],[530,380]);dash([750,380],[1180,380]);dash([640,100],[640,275]);dash([640,485],[640,660]);
+  // Стрелки показывают направление каждого потока и подчёркивают правостороннее движение.
+  for(const arrow of freeCityLaneArrows())gPoly(arrow.points,nightMode?'rgba(226,232,240,.62)':'rgba(248,250,252,.72)');
   // Пониженные бордюры и тактильная плитка у подходов к переходам.
   drawFreeCityRampPads(is3D);
   // Четыре зебры на подходах к перекрёстку; полосы перпендикулярны потоку.
@@ -2342,7 +2362,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, freeCity, pedestrians, pedestrianHit, freeCityRampPads, recordCityParkingScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, freeCity, pedestrians, pedestrianHit, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

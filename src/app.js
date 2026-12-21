@@ -1078,6 +1078,14 @@ function buildFreeCity(){
    add(x,y,22,22,'tree',{variant:[0.18,0.42,0.68,0.9][k]});
   }
  });
+ // Скамейки в тихих карманах дворов: вне проезжей части и парковочных прямоугольников.
+ const benches=[
+  {x:550,y:180,w:30,h:12},
+  {x:1140,y:180,w:30,h:12},
+  {x:550,y:500,w:30,h:12},
+  {x:850,y:520,w:30,h:12}
+ ];
+ benches.forEach(o=>add(o.x,o.y,o.w,o.h,'bench'));
  freeCity.built=true;
 }
 function freeWrap(v,n){return ((v%n)+n)%n;}
@@ -1152,7 +1160,42 @@ function drawFreeCityStatic(){
    gPoly([[x+4,y+3],[x+w-4,y+3],[x+w-4,y+h-3],[x+4,y+h-3]],night?'#497b4a':'#94b76b');
   }
  });
+ if(activeGPoly===gPoly2D)drawFreeCityProps2D();
  drawFreeCityMarkings(activeGPoly!==gPoly2D);
+}
+function drawFreeCityProps2D(){
+ const rect=(x,y,w,h)=>[[x-w/2,y-h/2],[x+w/2,y-h/2],[x+w/2,y+h/2],[x-w/2,y+h/2]];
+ const circle=(x,y,r,n=12)=>Array.from({length:n},(_,i)=>[x+Math.cos(i*Math.PI*2/n)*r,y+Math.sin(i*Math.PI*2/n)*r]);
+ const night=nightMode;
+ for(const o of freeCity.obstacles){
+  if(o.type==='building'){
+   const x=o.x,y=o.y,w=o.w,h=o.h;
+   gPoly(rect(x+5,y+7,w+8,h+8),'rgba(0,0,0,.24)');
+   gPoly(rect(x,y,w,h),night?'#6c747c':o.color||'#a7a29a');
+   gPoly(rect(x,y,w-12,h-12),night?'#424b55':'#69757c');
+   gLine([ [x-w/2+6,y-h/2+6],[x+w/2-6,y-h/2+6],[x+w/2-6,y+h/2-6],[x-w/2+6,y+h/2-6],[x-w/2+6,y-h/2+6] ],2,night?'#aab4bd':'#d5d8d5');
+   gLine([[x-w/2+12,y],[x+w/2-12,y]],2,night?'#9aa7b0':'#aeb9bd');
+   const count=Math.max(1,Math.floor(w/62));
+   for(let i=0;i<count;i++){
+    const wx=x-w/2+22+i*((w-44)/Math.max(1,count-1));
+    gPoly(rect(wx,y-h/2+15,12,8),night?'#6d94a6':'#a8cbd8');
+    gPoly(rect(wx,y+h/2-15,12,8),night?'#6d94a6':'#a8cbd8');
+   }
+   gPoly(rect(x,y+h/2-7,10,5),night?'#8a6b4c':'#594638');
+  }else if(o.type==='tree'){
+   gPoly(circle(o.x+3,o.y+5,18),'rgba(0,0,0,.22)');
+   gPoly(circle(o.x,o.y,16),night?'#285637':'#356f3d');
+   gPoly(circle(o.x-4,o.y-4,10),night?'#477b4c':'#6d9a58');
+   gPoly(rect(o.x,o.y,5,5),'#70523a');
+  }else if(o.type==='bench'){
+   const w=o.w||30,h=o.h||12,x=o.x,y=o.y;
+   gPoly(rect(x+2,y+3,w+4,h+4),'rgba(0,0,0,.22)');
+   gPoly(rect(x,y,w,h),night?'#68482f':'#85552f');
+   gPoly(rect(x,y,w-4,h-4),night?'#9a7049':'#bd8952');
+   gLine([[x-w/2+5,y-2],[x+w/2-5,y-2]],1.5,'#5c3b25');
+   gLine([[x-w/2+5,y+2],[x+w/2-5,y+2]],1.5,'#5c3b25');
+  }
+ }
 }
 function makeFreeCityRuntime(lvl){
   const groups=[];
@@ -1170,9 +1213,21 @@ function makeFreeCityRuntime(lvl){
     for(let row=0;row<2;row++)for(let n=0;n<count;n++){
      const wx=o.x-hx+22+n*((o.w-44)/Math.max(1,count-1));
      specs.push({x:wx,y:o.y+hy+1.8,ang:0,base:rectLocal(7,1.8),top:null,z0:22+row*25,z1:38+row*25,color:row?'#6d9db4':'#8fc2d6'});
+     specs.push({x:wx,y:o.y-hy-1.8,ang:0,base:rectLocal(7,1.8),top:null,z0:22+row*25,z1:38+row*25,color:row?'#6d9db4':'#8fc2d6'});
     }
     specs.push({x:o.x-hx+18,y:o.y+hy+2.2,ang:0,base:rectLocal(7,2.2),top:null,z0:0,z1:22,color:'#594638'});
     specs.push({x:o.x,y:o.y,ang:0,base:rectLocal(hx-11,hy-11),top:null,z0:h+7,z1:h+9,color:'#777f83'});
+    groups.push({x:o.x,y:o.y,ang:0,specs});
+   }else if(o.type==='bench'){
+    const w=o.w||30,h=o.h||12;
+    const specs=[
+     {x:o.x,y:o.y,ang:0,base:rectLocal(w/2-1,h/2-1),top:null,z0:8,z1:11,color:'#bd8952'},
+     {x:o.x,y:o.y+h/2-1.5,ang:0,base:rectLocal(w/2,1.5),top:null,z0:11,z1:27,color:'#85552f'},
+     {x:o.x-w/2+3,y:o.y-h/2+2,ang:0,base:rectLocal(2,2),top:null,z0:0,z1:8,color:'#3f4146'},
+     {x:o.x+w/2-3,y:o.y-h/2+2,ang:0,base:rectLocal(2,2),top:null,z0:0,z1:8,color:'#3f4146'},
+     {x:o.x-w/2+3,y:o.y+h/2-2,ang:0,base:rectLocal(2,2),top:null,z0:0,z1:8,color:'#3f4146'},
+     {x:o.x+w/2-3,y:o.y+h/2-2,ang:0,base:rectLocal(2,2),top:null,z0:0,z1:8,color:'#3f4146'}
+    ];
     groups.push({x:o.x,y:o.y,ang:0,specs});
    }
   }
@@ -2174,7 +2229,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, freeCity,
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },
 get freeMode() { return freeMode; },

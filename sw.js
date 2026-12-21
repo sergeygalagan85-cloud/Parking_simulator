@@ -1,9 +1,9 @@
-const CACHE = 'c5-parking-pwa-v16';
-const SW_VERSION = 'v58';
+const CACHE = 'c5-parking-pwa-v17';
+const SW_VERSION = 'v59';
 const BASE = self.registration.scope;
 const INDEX = new URL('index.html', BASE).href;
 const SHELL = [BASE, INDEX, new URL('manifest.webmanifest', BASE).href, new URL('icon.svg', BASE).href];
-// v58: явные состояния парковки, результат с владельцем места и бот после выезда.
+// v59: пешеходы идут по тротуарам и переходят дороги по зебрам.
 
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();

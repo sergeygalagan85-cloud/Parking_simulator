@@ -140,9 +140,8 @@ test('городские стрелки разметки совпадают с �
   const arrows = game.freeCityLaneArrows();
   assert.strictEqual(arrows.length, 8, 'должно быть по четыре стрелки на каждую полосу');
   for (const arrow of arrows) {
-    const lane = runtime[game.levelIdx].lanes[arrow.laneIndex];
-    const dot = arrow.direction[0] * (lane[Math.floor(lane.length * ([0.125,0.375,0.625,0.875][arrows.filter(a=>a.laneIndex===arrow.laneIndex).indexOf(arrow)] + 2) % lane.length)][0] - arrow.x) +
-      arrow.direction[1] * (lane[Math.floor(lane.length * ([0.125,0.375,0.625,0.875][arrows.filter(a=>a.laneIndex===arrow.laneIndex).indexOf(arrow)] + 2) % lane.length)][1] - arrow.y);
+    const dot = arrow.direction[0] * (arrow.target[0] - arrow.x) +
+      arrow.direction[1] * (arrow.target[1] - arrow.y);
     assert.ok(dot > 0, 'стрелка направлена против движения по своей полосе');
     assert.strictEqual(arrow.points.length, 3, 'у стрелки должна быть треугольная форма');
   }

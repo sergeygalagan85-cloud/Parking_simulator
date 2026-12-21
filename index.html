@@ -570,8 +570,9 @@ return tmin >= 0 ? tmin : tmax;
 }
 function sensorDistance(ox, oy, dx, dy, lvl) {
 let best = SENSOR_MAX;
-const world = rayRectDist(ox, oy, dx, dy, WORLD_RECT); if (world !== null && world < best) best = world;
-for (const obs of lvl.obstacles) { const d = rayRectDist(ox, oy, dx, dy, { x: obs.x, y: obs.y, w: obs.w, h: obs.h, angle: obs.angle || 0 }); if (d !== null && d >= 0 && d < best) best = d; }
+const world=freeMode?null:rayRectDist(ox,oy,dx,dy,WORLD_RECT);if(world!==null&&world<best)best=world;
+const sensorObs=freeMode?freeObstacleCopies(ox,oy):lvl.obstacles;
+ for(const obs of sensorObs){const d=rayRectDist(ox,oy,dx,dy,{x:obs.x,y:obs.y,w:obs.w,h:obs.h,angle:obs.angle||0});if(d!==null&&d>=0&&d<best)best=d;}
 for (const t of traffic) { const d = rayRectDist(ox, oy, dx, dy, { x: t.x, y: t.y, w: CAR.length, h: CAR.width, angle: t.angle }); if (d !== null && d >= 0 && d < best) best = d; }
 return best;
 }
@@ -1508,6 +1509,7 @@ gPoly([tip, base1, base2], 'rgba(226,232,240,0.5)');
 }
 }
 gLine([[0, 0], [WORLD_W, 0], [WORLD_W, WORLD_H], [0, WORLD_H], [0, 0]], 4, '#3b4b61', null);
+ if(freeMode)drawFreeCityStatic();
  if(freeMode)drawFreeCityStatic();
 for (const o of lvl.obstacles) {
 if (o.type !== 'car') continue;

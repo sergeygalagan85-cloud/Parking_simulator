@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v50 — Парковка игрока</title>
+<title>Парковка C5 Aircross v51 — Парковка игрока</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v50';
+ const VERSION = 'v51';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1295,7 +1295,14 @@ function buildFreeCity(){
       (x+58>584&&x-58<696)||(y+30>324&&y-30<436))return;
    freeCity.parkingSlots.push({x,y,w:116,h:60,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k});
   });
-  const trees=[];
+  // v51: по одному дереву в безопасных внутренних карманах четырёх дворов.
+  // Координаты выбраны в промежутках между зданиями, вне тротуаров и парковочных рядов.
+  const trees=[
+   [[228,52]],
+   [[162,52]],
+   [[232,46]],
+   [[356,46]]
+  ][k];
   for(const [tx,ty] of trees){
    const x=b.x+tx,y=b.y+ty;
    if(x-18<96||x+18>1184||y-18<96||y+18>624||

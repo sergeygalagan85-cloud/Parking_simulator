@@ -1,9 +1,9 @@
-const CACHE = 'c5-parking-pwa-v11';
-const SW_VERSION = 'v53';
+const CACHE = 'c5-parking-pwa-v12';
+const SW_VERSION = 'v54';
 const BASE = self.registration.scope;
 const INDEX = new URL('index.html', BASE).href;
 const SHELL = [BASE, INDEX, new URL('manifest.webmanifest', BASE).href, new URL('icon.svg', BASE).href];
-// v53: расширена дальность предварительной отрисовки повторяющегося города и сдвинуты объекты от дороги.
+// v54: уточнены интервалы и ширина парковочных мест после повторного ревью v53.
 
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();

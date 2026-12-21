@@ -70,6 +70,27 @@ test('свободный город содержит здания, деревь�
   game.leaveFreeModeIfNeeded();
 });
 
+test('парковка игрока переводит место из free в player, а после выезда — в bot', () => {
+  game.loadFreeMode();
+  const slot = game.freeCity.parkingSlots.find(s => s.status === 'free' && !s.occupied);
+  assert.ok(slot, 'нет свободного парковочного места');
+  Object.assign(state, { x: slot.x, y: slot.y, angle: slot.angle || 0, speed: 0 });
+  for (let i = 0; i < 60; i++) game.stepPhysics(DT);
+  assert.strictEqual(slot.status, 'player', 'место не перешло в состояние игрока');
+  assert.strictEqual(slot.ownerName, 'Вы', 'результат не привязан к текущему игроку');
+  assert.strictEqual(game.freeParkingResultShown, true, 'результат парковки не показан');
+  assert.ok(Number.isFinite(slot.lastScore), 'оценка парковки не сохранена');
+  const score = slot.lastScore;
+  state.x = slot.x + 160; state.y = slot.y; state.speed = 0;
+  game.stepPhysics(DT);
+  assert.strictEqual(slot.status, 'bot', 'после выезда место не перешло к боту');
+  assert.strictEqual(slot.occupied, true);
+  assert.ok(slot.bot && slot.bot.parked, 'бот не создан на освобождённом месте');
+  assert.ok(game.traffic().includes(slot.bot), 'бот не добавлен в городской трафик');
+  assert.strictEqual(slot.lastScore, score, 'результат игрока потерялся после смены занятости');
+  game.leaveFreeModeIfNeeded();
+});
+
 test('парковка засчитывается, когда машина стоит в зоне по углу', () => {
   game.loadLevel(0);
   const t = LEVELS[0].target;

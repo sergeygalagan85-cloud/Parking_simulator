@@ -1,9 +1,9 @@
-const CACHE = 'c5-parking-pwa-v12';
-const SW_VERSION = 'v54';
+const CACHE = 'c5-parking-pwa-v13';
+const SW_VERSION = 'v55';
 const BASE = self.registration.scope;
 const INDEX = new URL('index.html', BASE).href;
 const SHELL = [BASE, INDEX, new URL('manifest.webmanifest', BASE).href, new URL('icon.svg', BASE).href];
-// v54: уточнены интервалы и ширина парковочных мест после повторного ревью v53.
+// v55: боты точнее держат полосу на поворотах, встречные полосы разведены.
 
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();

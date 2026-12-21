@@ -1270,13 +1270,13 @@ function buildFreeCity(){
  const paints=['#e5e7eb','#b91c1c','#1d4ed8','#0f766e','#d97706','#475569','#7c3aed','#f1f5f9','#334155','#a16207'];
  blocks.forEach((b,k)=>{
   // Здания в глубине квартала, вне дорожных коридоров и парковочных карманов.
-  add(b.x+115,b.y+35,120,58,'building',{color:walls[k],height:68});
-  add(b.x+345,b.y+35,120,58,'building',{color:walls[(k+1)%4],height:76});
+  add(b.x+115,b.y+70,120,58,'building',{color:walls[k],height:68});
+  add(b.x+345,b.y+70,120,58,'building',{color:walls[(k+1)%4],height:76});
   // Один ряд из четырёх мест: первое и последнее заняты, два средних оставлены для тренировки.
   const bayX=[145,245,345,445];
   [0,3].forEach((slot,j)=>add(b.x+bayX[slot],b.y+185,96,40,'car',{angle:0,color:paints[(k*3+j)%paints.length]}));
   // Два дерева остаются на газонах за пределами парковочных мест и проездов.
-  add(b.x+40,b.y+130,24,24,'tree');add(b.x+480,b.y+75,24,24,'tree');
+  add(b.x+65,b.y+130,24,24,'tree');add(b.x+420,b.y+130,24,24,'tree');
  });
  freeCity.built=true;
 }

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v60 — Парковка игрока</title>
+<title>Парковка C5 Aircross v61 — Парковка игрока</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v60';
+ const VERSION = 'v61';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -450,11 +450,27 @@ return migrated;
 return { best: {}, paint: 0 };
 }
 const data = JSON.parse(raw);
-if (data && typeof data === 'object' && data.best) return data;
+if (data && typeof data === 'object' && data.best) {
+ if(!Number.isFinite(data.cityParkingScore))data.cityParkingScore=0;
+ if(!Array.isArray(data.cityParkingEvents))data.cityParkingEvents=[];
+ return data;
+}
 } catch (e) {}
 return { best: {}, paint: 0 };
 }
 function saveProgress() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (e) {} }
+function recordCityParkingScore(score, ownerId, eventId) {
+ if(!Number.isFinite(score)||score<0||!eventId)return {awarded:false,total:Number(progress.cityParkingScore)||0};
+ const localId=online.active?online.id:'local';
+ if(ownerId!==localId)return {awarded:false,total:Number(progress.cityParkingScore)||0};
+ if(!Array.isArray(progress.cityParkingEvents))progress.cityParkingEvents=[];
+ if(progress.cityParkingEvents.includes(eventId))return {awarded:false,total:Number(progress.cityParkingScore)||0};
+ progress.cityParkingEvents.push(eventId);
+ if(progress.cityParkingEvents.length>500)progress.cityParkingEvents=progress.cityParkingEvents.slice(-500);
+ progress.cityParkingScore=(Number(progress.cityParkingScore)||0)+Math.round(score);
+ saveProgress();
+ return {awarded:true,total:progress.cityParkingScore};
+}
 function loadAchievements() {
 try { const raw = localStorage.getItem(ACH_KEY); if (raw) { const data = JSON.parse(raw); if (data && typeof data === 'object') return data; } } catch (e) {}
 return {};
@@ -1275,6 +1291,7 @@ const runtime = LEVELS.map(buildRuntime);
 const FREE_W=WORLD_W, FREE_H=WORLD_H;
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeParkingResultShown=false;
+let freeCityRunId=0;
 function buildFreeCity(){
  if(freeCity.built)return;
  const add=(x,y,w,h,type,extra={})=>freeCity.obstacles.push({x,y,w,h,type,...extra});
@@ -1515,7 +1532,7 @@ function loadFreeMode(){
  freeCity.parkingSlots.forEach(slot=>{slot.bot=null;slot.occupied=false;slot.playerInside=false;slot.parkedByPlayer=false;slot.parkHold=0;slot.status='free';slot.lastScore=null;slot.ownerId=null;slot.ownerName=null;});
  // Ботами заняты две трети мест; каждый третий слот остаётся свободным.
  freeCity.parkingSlots.forEach((slot,i)=>{if(i%3!==0)addParkingBot(slot,i);});
- freeParkingResultShown=false;dom.btnNext.style.display='';dom.btnReplay.textContent='Ещё раз';
+ freeParkingResultShown=false;freeCityRunId=Date.now().toString(36)+'-'+(freeCityRunId+1);dom.btnNext.style.display='';dom.btnReplay.textContent='Ещё раз';
  clearTrafficAroundPlayer(freeLvl);
  zoomStage=0;baseZoom=1;camSnap=true;cam.x=state.x;cam.y=state.y;
  dom.winModal.classList.remove('show');setText(dom.hudLevel,'∞');lastStatusKey='';refreshLevelButtons();updateZoomLabel();
@@ -1805,6 +1822,7 @@ function finishFreeParking(slot,index,fit){
  const score=Math.max(0,100-anglePenalty-positionPenalty-state.hits*10);
  const grade=score>=90?'S':score>=80?'A':score>=65?'B':score>=50?'C':'D';
  slot.lastScore=score;
+ const award=recordCityParkingScore(score,slot.ownerId,freeCityRunId+':'+index);
  dom.winTitle.textContent=score>=90?'Отличная парковка! 🏆':'Парковка завершена!';
  dom.gradeBadge.textContent=grade;dom.gradeBadge.className='grade-badge grade-'+grade;
  dom.winDesc.textContent='Городская парковка · игрок: '+owner+'\n'+
@@ -1812,6 +1830,7 @@ function finishFreeParking(slot,index,fit){
   'Отклонение угла: '+(fit.angleError*180/Math.PI).toFixed(1)+'°\n'+
   'Смещение от центра: '+Math.round(fit.centerError)+' px\n'+
   'Касания: '+state.hits+'\n\nИтоговая оценка: '+score+' / 100 ('+grade+')';
+ dom.winDesc.textContent+='\\n'+(award.awarded?'Начислено игроку: +'+score+' очков\\n':'')+'Всего очков городской парковки: '+award.total;
  dom.bonusList.innerHTML=score>=90?'<li>✓ Машина ровно в пределах места</li><li>✓ Отличное выравнивание</li>':'<li>Результат показан для этой парковки</li>';
  dom.achList.innerHTML='';
  dom.btnReplay.textContent='Продолжить движение';
@@ -2528,7 +2547,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, freeCity, pedestrians, pedestrianHit, freeCityRampPads,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, freeCity, pedestrians, pedestrianHit, freeCityRampPads, recordCityParkingScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

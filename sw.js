@@ -1,9 +1,9 @@
-const CACHE = 'c5-parking-pwa-v13';
-const SW_VERSION = 'v55';
+const CACHE = 'c5-parking-pwa-v14';
+const SW_VERSION = 'v56';
 const BASE = self.registration.scope;
 const INDEX = new URL('index.html', BASE).href;
 const SHELL = [BASE, INDEX, new URL('manifest.webmanifest', BASE).href, new URL('icon.svg', BASE).href];
-// v55: боты точнее держат полосу на поворотах, встречные полосы разведены.
+// v56: после столкновения машина остаётся перед препятствием, без телепортации на старт.
 
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();

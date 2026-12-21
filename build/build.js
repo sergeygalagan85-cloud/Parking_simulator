@@ -12,6 +12,25 @@ const outDir = process.argv[2] ? path.resolve(process.argv[2]) : ROOT;
 const { version } = JSON.parse(fs.readFileSync(path.join(SRC, 'version.json'), 'utf8'));
 if (!/^v\d+$/.test(version)) throw new Error('version.json: ожидается вид "v33", получено: ' + version);
 
+// Защита от случайного отката опубликованной игры устаревшими исходниками.
+// Тестовая сборка во временную папку разрешена, production index.html — нет.
+if (outDir === ROOT) {
+  const currentIndex = path.join(ROOT, 'index.html');
+  if (fs.existsSync(currentIndex)) {
+    const currentHtml = fs.readFileSync(currentIndex, 'utf8');
+    const currentMatch = currentHtml.match(/C5 Aircross\\s+v(\\d+)/i);
+    const sourceNumber = Number(version.slice(1));
+    const publishedNumber = currentMatch ? Number(currentMatch[1]) : 0;
+    if (publishedNumber > sourceNumber) {
+      throw new Error(
+        'ОТМЕНА СБОРКИ: src/version.json указывает ' + version +
+        ', но опубликованный index.html содержит v' + publishedNumber +
+        '. Сначала синхронизируйте src/ с актуальной игрой. index.html не изменён.'
+      );
+    }
+  }
+}
+
 const jsDir = path.join(SRC, 'js');
 const jsFiles = fs.readdirSync(jsDir).filter(f => f.endsWith('.js')).sort();
 const js = jsFiles.map(f => fs.readFileSync(path.join(jsDir, f), 'utf8')).join('');

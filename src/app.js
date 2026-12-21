@@ -16,7 +16,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v64';
+ const VERSION = 'v65';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1405,7 +1405,7 @@ function freeCityLaneArrows(){
   for(const fraction of fractions){
    const i=Math.floor(lane.length*fraction)%lane.length,p=lane[i],q=lane[(i+2)%lane.length];
    const dx=q[0]-p[0],dy=q[1]-p[1],len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
-   out.push({laneIndex,x:p[0],y:p[1],points:[
+   out.push({laneIndex,x:p[0],y:p[1],target:[q[0],q[1]],points:[
     [p[0]+ux*17,p[1]+uy*17],
     [p[0]-ux*9+nx*7,p[1]-uy*9+ny*7],
     [p[0]-ux*9-nx*7,p[1]-uy*9-ny*7]

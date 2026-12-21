@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v53 — Парковка игрока</title>
+<title>Парковка C5 Aircross v54 — Парковка игрока</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v53';
+ const VERSION = 'v54';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1280,7 +1280,7 @@ function buildFreeCity(){
   [{x:95,y:52,w:190,h:68,hz:72},{x:345,y:52,w:132,h:80,hz:82}],
   [{x:70,y:32,w:145,h:74,hz:78},{x:270,y:50,w:115,h:62,hz:66},{x:420,y:32,w:72,h:82,hz:84}]
  ];
- const walls=['#b8aa94','#9eabb5','#c1b6a4','#a7a29a'],parkXs=[65,175,285,395];
+ const walls=['#b8aa94','#9eabb5','#c1b6a4','#a7a29a'],parkXs=[65,185,305,425];
  blocks.forEach((b,k)=>{
   for(const spec of layouts[k]){
    const x=b.x+spec.x,y=b.y+spec.y;
@@ -1293,7 +1293,7 @@ function buildFreeCity(){
    // Свободная полоса между парковкой, зданиями и широким тротуаром.
    if(x-58<96||x+58>1184||y-30<96||y+30>(k<2?594:594)||
       (x+58>584&&x-58<696)||(y+30>324&&y-30<436))return;
-   freeCity.parkingSlots.push({x,y,w:116,h:60,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k});
+   freeCity.parkingSlots.push({x,y,w:112,h:60,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k});
   });
   // v52: по одному дереву в безопасных внутренних карманах четырёх дворов.
   // Координаты выбраны в промежутках между зданиями, вне тротуаров и парковочных рядов.

@@ -1,5 +1,5 @@
-const CACHE = 'c5-parking-pwa-v20';
-const SW_VERSION = 'v62';
+const CACHE = 'c5-parking-pwa-v21';
+const SW_VERSION = 'v63';
 const BASE = self.registration.scope;
 const INDEX = new URL('index.html', BASE).href;
 const SHELL = [BASE, INDEX, new URL('manifest.webmanifest', BASE).href, new URL('icon.svg', BASE).href];

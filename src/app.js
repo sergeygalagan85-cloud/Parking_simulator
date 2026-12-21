@@ -488,10 +488,12 @@ state.angle = a0 + dA;
 state.x = rx + Math.cos(state.angle) * half; state.y = ry + Math.sin(state.angle) * half;
 if(freeMode){const rawX=state.x,rawY=state.y,nx=freeWrap(rawX,FREE_W),ny=freeWrap(rawY,FREE_H);if(Math.abs(nx-rawX)>FREE_W/2||Math.abs(ny-rawY)>FREE_H/2)state.trail=[];state.x=nx;state.y=ny;}
  if (collides(lvl)) {
-state.x = lvl.start.x; state.y = lvl.start.y; state.angle = lvl.start.angle;
-state.speed = 0; state.steer = 0; state.wheelAngle = 0;
-clearTrafficAroundPlayer(lvl);
-registerHit(); if (online.active) sendOnline({type:'crash',target:'all'}); break;
+ // Отменяем только последний подшаг: машина остаётся перед препятствием,
+ // а не телепортируется на старт и не продолжает движение сквозь объект.
+ state.x = prev.x; state.y = prev.y; state.angle = prev.angle;
+ state.speed = 0; state.steer = 0; state.wheelAngle = 0;
+ clearTrafficAroundPlayer(lvl);
+ registerHit(); if (online.active) sendOnline({type:'crash',target:'all'}); break;
 }
 }
 const half2 = CAR.wheelBase / 2;

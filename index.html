@@ -1268,7 +1268,7 @@ function buildFreeCity(){
   add(b.x+395,b.y+48,112,68,'building',{color:walls[(k+1)%4],height:88});
   // Шесть парковочных мест в центральной парковочной площадке.
   for(let row=0;row<2;row++)for(let col=0;col<3;col++){
-   const x=b.x+150+col*110,y=b.y+145+row*60,i=row*3+col;
+   const x=b.x+150+col*110,y=b.y+150+row*65,i=row*3+col;
    add(x,y,96,40,'car',{angle:0,color:paints[(k*3+i)%paints.length]});
   }
   // Деревья вынесены на боковые газоны, вне парковочных рядов и дорог.
@@ -1301,15 +1301,8 @@ function drawFreeCityStatic(){
   // Парковочная площадка и шесть чётко размеченных мест.
   gPoly([[x+100,y+120],[x+430,y+120],[x+430,y+252],[x+100,y+252]],nightMode?'#263a32':'#426047');
   gLine([[x+100,y+120],[x+430,y+120],[x+430,y+252],[x+100,y+252],[x+100,y+120]],2,'rgba(226,232,240,.55)',null);
-  for(let row=0;row<2;row++){
-   const yy=y+120+row*66;
-   for(let col=0;col<3;col++){
-    const xx=x+100+col*110;
-    gLine([[xx+5,yy+5],[xx+105,yy+5]],2,'rgba(255,255,255,.78)',null);
-    gLine([[xx+5,yy+61],[xx+105,yy+61]],2,'rgba(255,255,255,.45)',null);
-   }
-  }
-  gLine([[x+100,y+186],[x+430,y+186]],2,'rgba(255,255,255,.45)',[12,8]);
+  for(const xx of [x+100,x+210,x+320,x+430])gLine([[xx,y+120],[xx,y+252]],2,'rgba(255,255,255,.72)',null);
+  gLine([[x+100,y+186],[x+430,y+186]],2,'rgba(255,255,255,.48)',null);
  }
 }
 function makeFreeCityRuntime(lvl){

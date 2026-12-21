@@ -91,6 +91,33 @@ test('парковка игрока переводит место из free в p
   game.leaveFreeModeIfNeeded();
 });
 
+test('свободный городской трафик не пересекается полными габаритами на поворотах', () => {
+  game.loadFreeMode();
+  const cars = game.traffic().filter(t => !t.parked);
+  assert.ok(cars.length >= 2, 'в свободном городе недостаточно движущихся машин');
+  const lanes = runtime[7].lanes;
+  let maxBlocked = 0, maxDeviation = 0, overlapFrames = 0;
+  const frames = Math.round(120 / DT);
+  for (let f = 0; f < frames; f++) {
+    game.stepPhysics(DT);
+    const all = game.traffic();
+    for (const t of all) {
+      if (t.parked) continue;
+      maxBlocked = Math.max(maxBlocked, t.blockedT || 0);
+      const deviation = Math.min(...lanes.map(lane => distToPolyline(t.x, t.y, lane)));
+      maxDeviation = Math.max(maxDeviation, deviation);
+    }
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+      const a = all[i], b = all[j];
+      if (game.polygonsCollide(game.carCorners(a.x, a.y, a.angle), game.carCorners(b.x, b.y, b.angle))) overlapFrames++;
+    }
+  }
+  assert.strictEqual(overlapFrames, 0, 'полные прямоугольные габариты машин пересеклись');
+  assert.ok(maxBlocked <= 3.2, 'машина трафика застряла на ' + maxBlocked.toFixed(1) + ' с');
+  assert.ok(maxDeviation <= 30, 'машина ушла из полосы на ' + maxDeviation.toFixed(1) + ' px');
+  game.leaveFreeModeIfNeeded();
+});
+
 test('парковка засчитывается, когда машина стоит в зоне по углу', () => {
   game.loadLevel(0);
   const t = LEVELS[0].target;

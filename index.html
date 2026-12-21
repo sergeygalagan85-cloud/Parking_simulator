@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v66 — пешеходы</title>
+<title>Парковка C5 Aircross v67 — детализация машин</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v66';
+ const VERSION = 'v67';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1993,43 +1993,54 @@ const rev = keys.ArrowDown || keys.KeyS || touch.rev;
 return !!(touch.brake || keys.Space);
 }
 function drawCarBody2D(x, y, w, h, angle, color, isPlayer = false, steer = 0, brake = false, signal = 0, reverse = false) {
-ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
-ctx.fillStyle = isPlayer ? '#0369a1' : '#334155';
-ctx.fillRect(w * 0.14, -CAR.mirrorSpan / 2, 9, 6); ctx.fillRect(w * 0.14, CAR.mirrorSpan / 2 - 6, 9, 6);
-const wheelL = 18, wheelW = 7;
-const frontX = isPlayer ? CAR.wheelBase / 2 : w / 2 - 18;
-const rearX = isPlayer ? -CAR.wheelBase / 2 : -w / 2 + 18;
-const wheelY = CAR.trackWidth / 2;
-const steerLeft = ackermannAngle(steer, -wheelY); const steerRight = ackermannAngle(steer, wheelY);
-const drawWheel = (wx, wy, wa) => { ctx.save(); ctx.translate(wx, wy); ctx.rotate(wa); ctx.fillStyle = '#0d1117'; ctx.beginPath(); ctx.roundRect(-wheelL / 2, -wheelW / 2, wheelL, wheelW, 2); ctx.fill(); ctx.restore(); };
-drawWheel(rearX, -wheelY, 0); drawWheel(rearX, wheelY, 0);
-drawWheel(frontX, -wheelY, steerLeft); drawWheel(frontX, wheelY, steerRight);
-ctx.fillStyle = isPlayer && state.hitFlash > 0 ? '#ef4444' : color;
-ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 9); ctx.fill();
-ctx.lineWidth = 1.6; ctx.strokeStyle = isPlayer ? '#7dd3fc' : 'rgba(255,255,255,0.2)'; ctx.stroke();
-ctx.fillStyle = '#0c1624';
-ctx.beginPath(); ctx.roundRect(w / 2 - 32, -h / 2 + 4, 15, h - 8, 3); ctx.fill();
-ctx.beginPath(); ctx.roundRect(-w / 2 + 12, -h / 2 + 5, 11, h - 10, 2); ctx.fill();
-ctx.fillStyle = isPlayer ? '#fef08a' : '#cbd5e1';
-ctx.fillRect(w / 2 - 3, -h / 2 + 4, 3, 8); ctx.fillRect(w / 2 - 3, h / 2 - 12, 3, 8);
-const braking = isPlayer ? computeBraking() : brake;
-if (braking) {
-const g = ctx.createRadialGradient(-w / 2 - 2, 0, 4, -w / 2 - 2, 0, 18);
-g.addColorStop(0, 'rgba(255,60,60,0.55)'); g.addColorStop(1, 'rgba(255,60,60,0)');
-ctx.fillStyle = g; ctx.fillRect(-w / 2 - 20, -h / 2 - 6, 36, h + 12);
+ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+const hl=w/2,hw=h/2;
+ctx.fillStyle=isPlayer?'#0369a1':'#334155';
+ctx.fillRect(w*0.14,-CAR.mirrorSpan/2,9,6);ctx.fillRect(w*0.14,CAR.mirrorSpan/2-6,9,6);
+const wheelL=18,wheelW=7,frontX=isPlayer?CAR.wheelBase/2:w/2-18,rearX=isPlayer?-CAR.wheelBase/2:-w/2+18,wheelY=CAR.trackWidth/2;
+const steerLeft=ackermannAngle(steer,-wheelY),steerRight=ackermannAngle(steer,wheelY);
+const drawWheel=(wx,wy,wa)=>{ctx.save();ctx.translate(wx,wy);ctx.rotate(wa);ctx.fillStyle='#0d1117';ctx.beginPath();ctx.roundRect(-wheelL/2,-wheelW/2,wheelL,wheelW,2);ctx.fill();ctx.strokeStyle='rgba(148,163,184,.45)';ctx.lineWidth=1;ctx.stroke();ctx.restore();};
+drawWheel(rearX,-wheelY,0);drawWheel(rearX,wheelY,0);drawWheel(frontX,-wheelY,steerLeft);drawWheel(frontX,wheelY,steerRight);
+// Мягкая тень и основной кузов с выраженными плечами C5 Aircross.
+ctx.fillStyle='rgba(0,0,0,.24)';ctx.beginPath();ctx.roundRect(-hl+4,-hw+4,w,h,11);ctx.fill();
+ctx.fillStyle=isPlayer&&state.hitFlash>0?'#ef4444':color;
+ctx.beginPath();ctx.roundRect(-hl,-hw,w,h,10);ctx.fill();
+ctx.lineWidth=1.6;ctx.strokeStyle=isPlayer?'#7dd3fc':'rgba(255,255,255,.28)';ctx.stroke();
+// Капот, крыша и панорамное остекление.
+ctx.fillStyle='rgba(255,255,255,.12)';ctx.beginPath();ctx.roundRect(hl-35,-hw+4,25,h-8,5);ctx.fill();
+ctx.fillStyle='#0c1624';ctx.beginPath();ctx.roundRect(hl-38,-hw+5,24,h-10,5);ctx.fill();
+ctx.fillStyle='#173047';ctx.beginPath();ctx.roundRect(-hl+13,-hw+6,16,h-12,4);ctx.fill();
+ctx.fillStyle='rgba(125,190,220,.22)';ctx.beginPath();ctx.roundRect(-hl+35,-hw+5,hl*0.72,h-10,5);ctx.fill();
+ctx.fillStyle='rgba(8,20,34,.72)';ctx.beginPath();ctx.roundRect(-hl+34,-hw+5,hl*0.72,h-10,5);ctx.fill();
+// Центральная стойка и продольные рейлинги крыши.
+ctx.fillStyle='#64748b';ctx.fillRect(-hl+31,-hw+5,3,h-10);
+ctx.strokeStyle='rgba(226,232,240,.62)';ctx.lineWidth=1.4;
+ctx.beginPath();ctx.moveTo(-hl+25,-hw+3);ctx.lineTo(hl-43,-hw+3);ctx.moveTo(-hl+25,hw-3);ctx.lineTo(hl-43,hw-3);ctx.stroke();
+// Боковые линии кузова, хромированная решётка и двойной шеврон.
+ctx.strokeStyle='rgba(226,232,240,.42)';ctx.lineWidth=1;
+ctx.beginPath();ctx.moveTo(-hl+8,-hw+4);ctx.lineTo(hl-42,-hw+4);ctx.moveTo(-hl+8,hw-4);ctx.lineTo(hl-42,hw-4);ctx.stroke();
+ctx.fillStyle='#1e293b';ctx.fillRect(hl-5,-7,4,14);
+ctx.strokeStyle='#e2e8f0';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(hl-7,-5);ctx.lineTo(hl-2,0);ctx.lineTo(hl-7,5);ctx.moveTo(hl-3,-5);ctx.lineTo(hl+1,0);ctx.lineTo(hl-3,5);ctx.stroke();
+// Передние LED-фары и задние фонари.
+ctx.fillStyle=isPlayer?'#fef9c3':'#e2e8f0';
+ctx.beginPath();ctx.roundRect(hl-5,-hw+4,5,8,2);ctx.roundRect(hl-5,hw-12,5,8,2);ctx.fill();
+const braking=isPlayer?computeBraking():brake;
+if(braking){
+ const g=ctx.createRadialGradient(-hl-3,0,3,-hl-3,0,20);
+ g.addColorStop(0,'rgba(255,45,45,.58)');g.addColorStop(1,'rgba(255,45,45,0)');
+ ctx.fillStyle=g;ctx.fillRect(-hl-23,-hw-7,40,h+14);
 }
-ctx.fillStyle = braking ? '#ff2020' : '#681f25';
-ctx.fillRect(-w / 2 - 2, -h / 2 + 3, 4, 10); ctx.fillRect(-w / 2 - 2, h / 2 - 13, 4, 10);
-// Белые фонари заднего хода загораются только при выбранной передаче R.
-if (isPlayer && reverse) { ctx.fillStyle = '#f8fafc'; ctx.fillRect(-w / 2 - 2, -h / 2 + 15, 4, 7); ctx.fillRect(-w / 2 - 2, h / 2 - 22, 4, 7); }
-const sgn = isPlayer ? state.turnSignal : signal;
-if (sgn !== 0) {
-const blink = Math.floor(performance.now() / 300) % 2 === 0;
-if (blink) {
-ctx.fillStyle = '#fb923c';
-ctx.fillRect(w / 2 - 6, sgn * (h / 2 - 10) - 3, 6, 6);
-ctx.fillRect(-w / 2, sgn * (h / 2 - 10) - 3, 6, 6);
-}
+ctx.fillStyle=braking?'#ff2020':'#681f25';
+ctx.beginPath();ctx.roundRect(-hl-2,-hw+3,5,10,2);ctx.roundRect(-hl-2,hw-13,5,10,2);ctx.fill();
+if(isPlayer&&reverse){ctx.fillStyle='#f8fafc';ctx.fillRect(-hl-2,-hw+15,4,7);ctx.fillRect(-hl-2,hw-22,4,7);}
+const sgn=isPlayer?state.turnSignal:signal;
+if(sgn!==0&&Math.floor(performance.now()/300)%2===0){ctx.fillStyle='#fb923c';ctx.beginPath();ctx.arc(hl-2,sgn*(hw-8),3.2,0,Math.PI*2);ctx.arc(-hl+1,sgn*(hw-8),3.2,0,Math.PI*2);ctx.fill();}
+if(nightMode){
+ for(const side of [-1,1]){
+  const fx=hl-2,fy=side*(hw-8),g=ctx.createRadialGradient(fx,fy,1,fx+20,fy,38);
+  g.addColorStop(0,'rgba(255,245,190,.28)');g.addColorStop(1,'rgba(255,245,190,0)');
+  ctx.fillStyle=g;ctx.fillRect(fx-2,fy-20,42,40);
+ }
 }
 ctx.restore();
 }
@@ -2616,7 +2627,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, freeCity, pedestrians, pedestrianHit, pedestrianCrossingBlocked, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, progress,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, freeCity, pedestrians, pedestrianHit, pedestrianCrossingBlocked, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

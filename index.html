@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v65 — дорожная разметка</title>
+<title>Парковка C5 Aircross v66 — пешеходы</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v65';
+ const VERSION = 'v66';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -2219,7 +2219,7 @@ for (const grp of groups) {
 if (grp.specs.length > 8) drawCarShadow3D(grp.x, grp.y, grp.ang || 0, CAR.length, CAR.width);
 for (const sp of grp.specs) drawPrism3D(sp);
 }
-for(const ped of pedestrians){const tiles=freeMode?freeTileOffsets():[{x:0,y:0}];for(const tile of tiles){const pedX=ped.x+tile.x,pedY=ped.y+tile.y;if(!is3DInView(pedX,pedY,24,30))continue;const q=toCam([pedX,pedY,24]);if(q[2]>=NEAR){const px=c3.cx+q[0]*c3.focal/q[2],py=c3.cy-q[1]*c3.focal/q[2],z=clamp(c3.focal/q[2],0.25,2.2);ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(px,py-9*z,4*z,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2563eb';ctx.fillRect(px-3*z,py-5*z,6*z,13*z);}}}
+for(const ped of pedestrians){const tiles=freeMode?freeTileOffsets():[{x:0,y:0}];for(const tile of tiles){const pedX=ped.x+tile.x,pedY=ped.y+tile.y;if(!is3DInView(pedX,pedY,24,30))continue;const q=toCam([pedX,pedY,24]);if(q[2]>=NEAR){const px=c3.cx+q[0]*c3.focal/q[2],py=c3.cy-q[1]*c3.focal/q[2],z=clamp(c3.focal/q[2],0.25,2.2);ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(px,py+8*z,5*z,2.5*z,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=ped.waiting?'#f97316':'#fbbf24';ctx.beginPath();ctx.arc(px,py-9*z,4*z,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2563eb';ctx.fillRect(px-3*z,py-5*z,6*z,13*z);ctx.strokeStyle='#dbeafe';ctx.lineWidth=1.5*z;ctx.beginPath();ctx.moveTo(px-3*z,py-2*z);ctx.lineTo(px-6*z,py+4*z);ctx.moveTo(px+3*z,py-2*z);ctx.lineTo(px+6*z,py+4*z);ctx.moveTo(px-1.5*z,py+8*z);ctx.lineTo(px-4*z,py+13*z);ctx.moveTo(px+1.5*z,py+8*z);ctx.lineTo(px+4*z,py+13*z);ctx.stroke();}}}
 drawSparks3D();
 if (braking) {
 const c = Math.cos(state.angle), sn = Math.sin(state.angle);
@@ -2495,6 +2495,12 @@ requestAnimationFrame(frame);
   [520,318],[520,442],[570,470],[704,470],[736,442],
   [736,318],[704,280],[570,280],[520,318]
  ];
+ const freePedRouteLength=freePedRoute.slice(0,-1).reduce((sum,a,i)=>sum+Math.hypot(freePedRoute[i+1][0]-a[0],freePedRoute[i+1][1]-a[1]),0);
+ function pedestrianCrossingBlocked(x,y){
+  const radius=112;
+  if(Math.abs(state.speed)>3&&Math.hypot(freeDelta(state.x-x,FREE_W),freeDelta(state.y-y,FREE_H))<radius)return true;
+  return traffic.some(t=>!t.parked&&t.v>3&&Math.hypot(freeDelta(t.x-x,FREE_W),freeDelta(t.y-y,FREE_H))<radius);
+ }
  const pedestrians = [
   {x:520,y:318,baseX:480,baseY:210,phase:0,axis:'x',range:72,speed:0.65,cityRoute:freePedRoute,cityDistance:0,citySpeed:24},
   {x:520,y:318,baseX:930,baseY:250,phase:1.7,axis:'y',range:55,speed:0.5,cityRoute:freePedRoute,cityDistance:220,citySpeed:24},
@@ -2505,16 +2511,26 @@ requestAnimationFrame(frame);
   pedestrianClock+=dt;
   for(const p of pedestrians){
    if(freeMode&&p.cityRoute){
-    const route=p.cityRoute;let total=0;
-    for(let i=0;i<route.length-1;i++)total+=Math.hypot(route[i+1][0]-route[i][0],route[i+1][1]-route[i][1]);
-    p.cityDistance=((p.cityDistance||0)+p.citySpeed*dt)%total;
-    let d=p.cityDistance;
+    const route=p.cityRoute,total=freePedRouteLength;
+    const previous=((p.cityDistance||0)%total+total)%total;
+    let next=(previous+p.citySpeed*dt)%total,d=next,segment=-1,local=0;
     for(let i=0;i<route.length-1;i++){
      const a=route[i],b=route[i+1],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+     if(d<=len||i===route.length-2){segment=i;local=d;break;}
+     d-=len;
+    }
+    // Пешеход ждёт у бордюра, если к зебре приближается игрок или движущийся автомобиль.
+    const crossing=segment===0||segment===2||segment===4||segment===6;
+    const a=route[Math.max(0,segment)];
+    const waiting=crossing&&local<10&&pedestrianCrossingBlocked(a[0],a[1]);
+    if(waiting){next=previous;d=next;segment=-1;}
+    p.cityDistance=next;p.waiting=!!waiting;
+    for(let i=0;i<route.length-1;i++){
+     const from=route[i],to=route[i+1],len=Math.hypot(to[0]-from[0],to[1]-from[1]);
      if(d<=len||i===route.length-2){
       const t=len?clamp(d/len,0,1):0;
-      p.x=a[0]+(b[0]-a[0])*t;p.y=a[1]+(b[1]-a[1])*t;
-      p.angle=Math.atan2(b[1]-a[1],b[0]-a[0]);break;
+      p.x=from[0]+(to[0]-from[0])*t;p.y=from[1]+(to[1]-from[1])*t;
+      p.angle=Math.atan2(to[1]-from[1],to[0]-from[0]);break;
      }
      d-=len;
     }
@@ -2532,7 +2548,7 @@ requestAnimationFrame(frame);
   return false;
  }
  function drawPedestrians2D(){
-  for(const p of pedestrians){const drawAt=(ox,oy)=>{ctx.save();ctx.translate(p.x+ox,p.y+oy);ctx.rotate(p.angle||0);ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(2,8,7,4,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(0,-7,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2563eb';ctx.fillRect(-4,-2,8,13);ctx.strokeStyle='#e5e7eb';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-2,10);ctx.lineTo(-5,17);ctx.moveTo(2,10);ctx.lineTo(5,17);ctx.stroke();ctx.restore();};if(freeMode)drawFreeCopies2D(drawAt);else drawAt(0,0);}
+  for(const p of pedestrians){const drawAt=(ox,oy)=>{ctx.save();ctx.translate(p.x+ox,p.y+oy);ctx.rotate(p.angle||0);ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(2,8,7,4,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=p.waiting?'#f97316':'#fbbf24';ctx.beginPath();ctx.arc(0,-7,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2563eb';ctx.fillRect(-4,-2,8,13);ctx.strokeStyle='#e5e7eb';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-4,1);ctx.lineTo(-8,7);ctx.moveTo(4,1);ctx.lineTo(8,7);ctx.moveTo(-2,10);ctx.lineTo(-5,17);ctx.moveTo(2,10);ctx.lineTo(5,17);ctx.stroke();ctx.restore();};if(freeMode)drawFreeCopies2D(drawAt);else drawAt(0,0);}
  }
 
 
@@ -2600,7 +2616,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, freeCity, pedestrians, pedestrianHit, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, progress,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, freeCity, pedestrians, pedestrianHit, pedestrianCrossingBlocked, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

@@ -1585,7 +1585,8 @@ function drawFreeParkingDynamic(){
  if(!freeMode||!freeCity.parkingSlots.length)return;
  const is3D=activeGPoly!==gPoly2D, line=is3D?gLine3D:gLine;
  for(const slot of freeCity.parkingSlots){
-  const c=toPts(getRectCorners(slot.x+worldDrawOffset.x,slot.y+worldDrawOffset.y,slot.w,slot.h,slot.angle||0));
+  const ox=is3D?0:worldDrawOffset.x,oy=is3D?0:worldDrawOffset.y;
+  const c=toPts(getRectCorners(slot.x+ox,slot.y+oy,slot.w,slot.h,slot.angle||0));
   const color=(slot.bot||slot.playerInside)?'#facc15':'#22c55e';
   line([c[0],c[1],c[2],c[3],c[0]],3.4,color);
   if(!slot.bot&&!slot.playerInside)line([c[0],c[1],c[2],c[3],c[0]],1.2,'rgba(34,197,94,.42)',[7,5]);

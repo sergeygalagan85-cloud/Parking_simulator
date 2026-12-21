@@ -1115,7 +1115,7 @@ function buildFreeCity(){
   }
   // Два полноразмерных параллельных места на квартал. Край каждого ряда
   // отстоит от границы перекрёстка не менее чем на половину длины машины.
-  const parkXs=k%2===0?[116,336]:[164,374];
+  const parkXs=k%2===0?[116,336]:[162,382];
   parkXs.forEach(dx=>{
    const x=b.x+dx,y=b.y+(k<2?187:130),halfL=FREE_PARK_LENGTH/2,halfW=FREE_PARK_WIDTH/2;
    if(x-halfL<96||x+halfL>1184||y-halfW<96||y+halfW>624||

@@ -140,7 +140,7 @@ test('свободный городской трафик не пересекае
   const cars = game.traffic().filter(t => !t.parked);
   assert.ok(cars.length >= 2, 'в свободном городе недостаточно движущихся машин');
   const lanes = runtime[7].lanes;
-  let maxBlocked = 0, maxDeviation = 0, overlapFrames = 0;
+  let maxBlocked = 0, maxDeviation = 0, maxHeadingError = 0, overlapFrames = 0;
   const frames = Math.round(120 / DT);
   for (let f = 0; f < frames; f++) {
     game.stepPhysics(DT);
@@ -150,6 +150,10 @@ test('свободный городской трафик не пересекае
       maxBlocked = Math.max(maxBlocked, t.blockedT || 0);
       const deviation = Math.min(...lanes.map(lane => distToPolyline(t.x, t.y, lane)));
       maxDeviation = Math.max(maxDeviation, deviation);
+      const next = t.path[t.wp];
+      const routeHeading = Math.atan2(next[1] - t.y, next[0] - t.x);
+      const headingError = Math.abs(Math.atan2(Math.sin(t.angle - routeHeading), Math.cos(t.angle - routeHeading)));
+      maxHeadingError = Math.max(maxHeadingError, headingError);
     }
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
       const a = all[i], b = all[j];
@@ -159,6 +163,7 @@ test('свободный городской трафик не пересекае
   assert.strictEqual(overlapFrames, 0, 'полные прямоугольные габариты машин пересеклись');
   assert.ok(maxBlocked <= 3.2, 'машина трафика застряла на ' + maxBlocked.toFixed(1) + ' с');
   assert.ok(maxDeviation <= 30, 'машина ушла из полосы на ' + maxDeviation.toFixed(1) + ' px');
+  assert.ok(maxHeadingError <= 1.15, 'машина развернулась не по направлению полосы: ' + maxHeadingError.toFixed(2) + ' rad');
   game.leaveFreeModeIfNeeded();
 });
 

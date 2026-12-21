@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v41 — Разметка 3D и дальний обзор</title>
+<title>Парковка C5 Aircross v42 — Полосы и дорожная разметка</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v41';
+ const VERSION = 'v42';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -902,10 +902,12 @@ return;
 t.blockedT = 0; // свободного места нет: попробуем снова позже
 }
 function spawnTraffic(lvl, rt) {
-if(!rt||!rt.lane)return[];const path=rt.lane,n=path.length;if(!n)return[];
-const spawned=[];
-for(const cfg of (lvl.traffic||[])){
- const start=Math.floor(cfg.at*n)%n;let chosen=null;
+if(!rt||(!rt.lane&&!rt.lanes))return[];
+ const spawned=[];
+ for(const cfg of (lvl.traffic||[])){
+  const path=rt.lanes?rt.lanes[(cfg.lane||0)%rt.lanes.length]:rt.lane;
+  const n=path.length;if(!n)continue;
+  const start=Math.floor(cfg.at*n)%n;let chosen=null;
  for(let k=0;k<n;k++){
   const i=(start+k)%n,p=path[i],q=path[(i+1)%n],angle=Math.atan2(q[1]-p[1],q[0]-p[0]);
   const probe={x:p[0],y:p[1],angle,steer:0,color:cfg.color,base:cfg.v,v:0};
@@ -1298,17 +1300,23 @@ function drawFreeCityStatic(){
  drawFreeCityMarkings(activeGPoly!==gPoly2D);
 }
 function makeFreeCityRuntime(lvl){
- const groups=[];
- for(const o of lvl.obstacles){
-  if(o.type==='car')groups.push(makeCarGroup(o.x,o.y,o.angle||0,o.color||'#64748b'));
-  else if(o.type==='tree')groups.push(makeTree(o.x,o.y,()=>.5));
-  else if(o.type==='building'){
-   const h=o.height||80;
-   groups.push({x:o.x,y:o.y,ang:0,specs:[
-    {x:o.x,y:o.y,ang:0,base:rectLocal(o.w/2,o.h/2),top:null,z0:0,z1:h,color:o.color||'#687482',alpha:0.34},
-    {x:o.x,y:o.y,ang:0,base:rectLocal(o.w/2-5,o.h/2-5),top:null,z0:h,z1:h+5,color:'#374151',alpha:0.16}
-   ]});
+  const groups=[];
+  for(const o of lvl.obstacles){
+   if(o.type==='car')groups.push(makeCarGroup(o.x,o.y,o.angle||0,o.color||'#64748b'));
+   else if(o.type==='tree')groups.push(makeTree(o.x,o.y,()=>.5));
+   else if(o.type==='building'){
+    const h=o.height||80;
+    groups.push({x:o.x,y:o.y,ang:0,specs:[
+     {x:o.x,y:o.y,ang:0,base:rectLocal(o.w/2,o.h/2),top:null,z0:0,z1:h,color:o.color||'#687482',alpha:0.34},
+     {x:o.x,y:o.y,ang:0,base:rectLocal(o.w/2-5,o.h/2-5),top:null,z0:h,z1:h+5,color:'#374151',alpha:0.16}
+    ]});
+   }
   }
+  const center=roundedRoute(lvl.route.corners,lvl.route.r);
+  // Two separated lane centre paths, one in each direction.
+  const laneIn=resampleClosed(offsetClosed(center,22),24);
+  const laneOut=resampleClosed(offsetClosed(center,-22),24).reverse();
+  return {groups,props:[],center,lanes:[laneIn,laneOut],lane:laneIn,edgeIn:offsetClosed(center,44),edgeOut:offsetClosed(center,-44)};
  }
  const center=roundedRoute(lvl.route.corners,lvl.route.r);
  return {groups,props:[],center,lane:resampleClosed(offsetClosed(center,LANE_OFFSET),60),edgeIn:offsetClosed(center,ROAD_HALF),edgeOut:offsetClosed(center,-ROAD_HALF)};
@@ -1345,8 +1353,8 @@ function loadFreeMode(){
  buildFreeCity();freeMode=true;levelIdx=0;
  const lvl=LEVELS[0];
  Object.assign(state,{x:640,y:380,angle:0,speed:0,gear:'N',wheelAngle:0,steer:0,wheelGrabbed:false,wheelPointerId:null,wheelMoved:false,recenter:false,hits:0,hitCooldown:0,hitFlash:0,shake:0,won:false,overlapPct:0,trail:[],time:0,timerRunning:false,maneuvers:0,jerk:0,prevSpeed:0,turnSignal:0,distToTarget:0});
- const freeLvl={...lvl,start:{x:640,y:380,angle:0},obstacles:freeCity.obstacles,target:{x:0,y:0,angle:0,w:0,h:0},route:{corners:[[140,44],[1140,44],[1236,380],[1140,716],[140,716],[44,380]],r:165},traffic:[
-  {at:.08,v:30,color:'#b45309'},{at:.32,v:28,color:'#0f766e'},{at:.56,v:31,color:'#7c3aed'},{at:.80,v:29,color:'#dc2626'}
+ const freeLvl={...lvl,start:{x:640,y:380,angle:0},obstacles:freeCity.obstacles,target:{x:0,y:0,angle:0,w:0,h:0},route:{corners:[[44,44],[1236,44],[1236,676],[44,676]],r:110},traffic:[
+   {at:.08,v:30,color:'#b45309',lane:0},{at:.32,v:28,color:'#0f766e',lane:1},{at:.56,v:31,color:'#7c3aed',lane:0},{at:.80,v:29,color:'#dc2626',lane:1}
  ]};
  LEVELS.push(freeLvl);runtime.push(makeFreeCityRuntime(freeLvl));levelIdx=LEVELS.length-1;
  traffic=[];traffic=spawnTraffic(freeLvl,runtime[levelIdx]);clearTrafficAroundPlayer(freeLvl);
@@ -1401,21 +1409,46 @@ function gLine3D(pts,width,color,dash=null){
  }
 }
 function drawFreeCityMarkings(is3D){
- const line=is3D?gLine3D:gLine;
- const curb=nightMode?'#87919b':'#9ca3af';
- const white=nightMode?'rgba(255,255,255,.88)':'rgba(250,250,250,.96)';
- // Бордюры и границы тротуаров — сплошные, без случайных пунктирных полос.
- for(const y of [88,326,434,632])line([[0,y],[FREE_W,y]],3,curb);
- for(const x of [88,586,694,1192])line([[x,0],[x,FREE_H]],3,curb);
- // Прерывистая осевая разметка двухполосных улиц; разрывы в перекрёстках.
- const dash=(a,b)=>line([a,b],2.6,white,[22,18]);
- for(const [a,b] of [[[100,44],[540,44]],[[740,44],[1180,44]],[[100,676],[540,676]],[[740,676],[1180,676]],
-  [[100,380],[540,380]],[[740,380],[1180,380]],
-  [[44,100],[44,286]],[[44,474],[44,620]],[[1236,100],[1236,286]],[[1236,474],[1236,620]],
-  [[640,100],[640,286]],[[640,474],[640,620]]])dash(a,b);
- // Пешеходные переходы у центрального перекрёстка: ровные параллельные полосы.
- for(const y0 of [286,434]){
-  for(let i=0;i<6;i++)line([[586,y0+i*7],[694,y0+i*7]],5,white);
+  const line=is3D?gLine3D:gLine;
+  const curb=nightMode?'#87919b':'#aab4bf';
+  const white=nightMode?'rgba(255,255,255,.92)':'rgba(250,250,250,.98)';
+  const faint=nightMode?'rgba(255,255,255,.45)':'rgba(255,255,255,.62)';
+  const dash=(a,b,w=2.8)=>line([a,b],w,white,[20,17]);
+  // Outer ring centre markings, interrupted at junctions.
+  for(const [a,b] of [
+   [[105,44],[540,44]],[[740,44],[1175,44]],[[105,676],[540,676]],[[740,676],[1175,676]],
+   [[44,105],[44,275]],[[44,485],[44,655]],[[1236,105],[1236,275]],[[1236,485],[1236,655]]
+  ])dash(a,b,3.2);
+  // Kerb boundaries, also broken where streets meet.
+  for(const [a,b] of [
+   [[100,2],[540,2]],[[740,2],[1180,2]],[[100,86],[540,86]],[[740,86],[1180,86]],
+   [[100,634],[540,634]],[[740,634],[1180,634]],[[100,718],[540,718]],[[740,718],[1180,718]],
+   [[2,100],[2,275]],[[2,485],[2,660]],[[86,100],[86,275]],[[86,485],[86,660]],
+   [[1194,100],[1194,275]],[[1194,485],[1194,660]],[[1278,100],[1278,275]],[[1278,485],[1278,660]]
+  ])line(a,2.2,curb);
+  // Cross-street centre lines.
+  dash([100,380],[530,380]);dash([750,380],[1180,380]);
+  dash([640,100],[640,275]);dash([640,485],[640,660]);
+  // Zebra bars perpendicular to the direction of traffic.
+  const acrossHorizontal=(x)=>{for(let i=0;i<7;i++){const xx=x+i*8;line([[xx,330],[xx,430]],5.2,white);}};
+  const acrossVertical=(y)=>{for(let i=0;i<7;i++){const yy=y+i*8;line([[590,yy],[690,yy]],5.2,white);}};
+  acrossHorizontal(500);acrossHorizontal(700);
+  acrossVertical(270);acrossVertical(430);
+  // Stop bars before crossings.
+  for(const x of [488,788])line([[x,330],[x,430]],3.4,white);
+  for(const y of [258,512])line([[590,y],[690,y]],3.4,white);
+  // Parking bays: one row, open at the access aisle.
+  for(const b of [{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}]){
+   const x=b.x+135,y=b.y+135,w=400,h=95;
+   line([[x,y],[x+w,y]],3,white);
+   for(let i=0;i<=4;i++)line([[x+i*100,y],[x+i*100,y+h]],3,white);
+   line([[x,y+h],[x+w,y+h]],2,faint);
+  }
+  // Internal road edges and lane guidance.
+  line([[100,326],[530,326]],2,curb);line([[750,326],[1180,326]],2,curb);
+  line([[100,434],[530,434]],2,curb);line([[750,434],[1180,434]],2,curb);
+  line([[586,100],[586,275]],2,curb);line([[694,100],[694,275]],2,curb);
+  line([[586,485],[586,660]],2,curb);line([[694,485],[694,660]],2,curb);
  }
  for(const x0 of [546,694]){
   for(let i=0;i<6;i++)line([[x0+i*7,326],[x0+i*7,434]],5,white);

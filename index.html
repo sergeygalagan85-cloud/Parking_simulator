@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v38 — Город и уровни</title>
+<title>Парковка C5 Aircross v39 — Разметка 3D</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v38';
+ const VERSION = 'v39';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1385,6 +1385,35 @@ if (!scr) return;
 const depth = camPts.reduce((s, p) => s + p[2], 0) / camPts.length;
 fillScreen(scr, fogFill(color, depth), null);
 }
+// Поверхностная разметка города: немного приподнята над плоскостью земли,
+// чтобы тонкие полосы не терялись в перспективе 3D-камеры.
+function gPoly3DLevel(pts,color,z=1.4){
+ const camPts=pts.map(p=>toCam([p[0]+worldDrawOffset.x,p[1]+worldDrawOffset.y,z]));
+ const scr=projectPoly(camPts);if(!scr)return;
+ const depth=camPts.reduce((sum,p)=>sum+p[2],0)/camPts.length;
+ fillScreen(scr,fogFill(color,depth),null);
+}
+function gLine3D(pts,width,color){
+ const half=width/2;
+ for(let i=0;i<pts.length-1;i++){
+  const a=pts[i],b=pts[i+1],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+  if(len<1e-6)continue;
+  const nx=-dy/len*half,ny=dx/len*half;
+  gPoly3DLevel([[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]],color);
+ }
+}
+function drawFreeCityMarkings3D(){
+ const white='rgba(255,255,255,0.96)',walk=nightMode?'#89939d':'#d6d3d1';
+ // Поперечные и продольные линии улиц.
+ for(const y of [84,322,434,672])gLine3D([[0,y],[FREE_W,y]],4,walk);
+ for(const x of [84,582,698,1196])gLine3D([[x,0],[x,FREE_H]],4,walk);
+ // Разметка парковочных площадок во всех четырёх кварталах.
+ for(const b of [{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}]){
+  const x=b.x,y=b.y;
+  gLine3D([[x+95,y+135],[x+495,y+135],[x+495,y+230],[x+95,y+230],[x+95,y+135]],4.5,white);
+  for(const xx of [x+95,x+195,x+295,x+395,x+495])gLine3D([[xx,y+135],[xx,y+230]],4.5,white);
+ }
+}
 
 // Туман: дальние объекты в 3D смешиваются с цветом горизонта
 const FOG = { near: 520, far: 1700, max: 0.8 };
@@ -1519,7 +1548,7 @@ gPoly([tip, base1, base2], 'rgba(226,232,240,0.5)');
 }
 }
 if(!freeMode)gLine([[0,0],[WORLD_W,0],[WORLD_W,WORLD_H],[0,WORLD_H],[0,0]],4,'#3b4b61',null);
- if(freeMode)drawFreeCityStatic();
+ if(freeMode){drawFreeCityStatic();if(!is2D)drawFreeCityMarkings3D();}
 for (const o of lvl.obstacles) {
 if (o.type !== 'car') continue;
 if (is2D) softShadow(o.x, o.y, CAR.length, CAR.width, o.angle || 0);

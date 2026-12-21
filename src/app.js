@@ -1061,7 +1061,7 @@ function buildFreeCity(){
    // Свободная полоса между парковкой, зданиями и широким тротуаром.
    if(x-58<96||x+58>1184||y-30<96||y+30>(k<2?594:594)||
       (x+58>584&&x-58<696)||(y+30>324&&y-30<436))return;
-   freeCity.parkingSlots.push({x,y,w:112,h:60,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k});
+   freeCity.parkingSlots.push({x,y,w:112,h:60,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k,status:'free',lastScore:null,ownerId:null,ownerName:null});
   });
   // v52: по одному дереву в безопасных внутренних карманах четырёх дворов.
   // Координаты выбраны в промежутках между зданиями, вне тротуаров и парковочных рядов.
@@ -1274,7 +1274,7 @@ function loadFreeMode(){
  ]};
  LEVELS.push(freeLvl);runtime.push(makeFreeCityRuntime(freeLvl));levelIdx=LEVELS.length-1;
  traffic=[];traffic=spawnTraffic(freeLvl,runtime[levelIdx]);
- freeCity.parkingSlots.forEach(slot=>{slot.bot=null;slot.occupied=false;slot.playerInside=false;slot.parkedByPlayer=false;slot.parkHold=0;});
+ freeCity.parkingSlots.forEach(slot=>{slot.bot=null;slot.occupied=false;slot.playerInside=false;slot.parkedByPlayer=false;slot.parkHold=0;slot.status='free';slot.lastScore=null;slot.ownerId=null;slot.ownerName=null;});
  // Ботами заняты две трети мест; каждый третий слот остаётся свободным.
  freeCity.parkingSlots.forEach((slot,i)=>{if(i%3!==0)addParkingBot(slot,i);});
  freeParkingResultShown=false;dom.btnNext.style.display='';dom.btnReplay.textContent='Ещё раз';
@@ -1503,7 +1503,8 @@ function drawFreeParkingDynamic(){
  for(const slot of freeCity.parkingSlots){
   const ox=is3D?0:worldDrawOffset.x,oy=is3D?0:worldDrawOffset.y;
   const c=toPts(getRectCorners(slot.x+ox,slot.y+oy,slot.w,slot.h,slot.angle||0));
-  const color=slot.playerInside?'#facc15':slot.occupied?'#ef4444':'#22c55e';
+  const status=slot.status||(slot.parkedByPlayer?'player':slot.occupied?'bot':'free');
+  const color=status==='player'?'#facc15':status==='bot'?'#ef4444':'#22c55e';
   line([c[0],c[1],c[2],c[3],c[0]],3.4,color);
   if(!slot.occupied&&!slot.playerInside)line([c[0],c[1],c[2],c[3],c[0]],1.2,'rgba(34,197,94,.42)',[7,5]);
  }
@@ -1511,7 +1512,7 @@ function drawFreeParkingDynamic(){
 function addParkingBot(slot,index){
  if(slot.bot)return;
  const bot={x:slot.x,y:slot.y,angle:slot.angle||0,color:['#e2e8f0','#b91c1c','#0f766e','#7c3aed','#d97706'][index%5],v:0,base:0,steer:0,braking:false,parked:true,slotIndex:index};
- slot.bot=bot;slot.occupied=true;traffic.push(bot);
+ slot.bot=bot;slot.occupied=true;slot.status='bot';traffic.push(bot);
 }
 function parkingSlotFit(slot){
  const corners=carCorners(state.x,state.y,state.angle);
@@ -1527,14 +1528,17 @@ function parkingSlotFit(slot){
 }
 function finishFreeParking(slot,index,fit){
  state.won=false;state.timerRunning=false;freeParkingResultShown=true;
- slot.playerInside=true;slot.parkedByPlayer=true;
+ slot.playerInside=true;slot.parkedByPlayer=true;slot.status='player';
+ const owner=online.active?(online.players[online.id]?.name||(online.host?'Хозяин':'Вы')):'Вы';
+ slot.ownerId=online.active?online.id:'local';slot.ownerName=owner;
  const anglePenalty=Math.min(35,Math.round(fit.angleError/0.24*35));
  const positionPenalty=Math.min(35,Math.round(fit.centerError/24*12));
  const score=Math.max(0,100-anglePenalty-positionPenalty-state.hits*10);
  const grade=score>=90?'S':score>=80?'A':score>=65?'B':score>=50?'C':'D';
+ slot.lastScore=score;
  dom.winTitle.textContent=score>=90?'Отличная парковка! 🏆':'Парковка завершена!';
  dom.gradeBadge.textContent=grade;dom.gradeBadge.className='grade-badge grade-'+grade;
- dom.winDesc.textContent='Городская парковка\n'+
+ dom.winDesc.textContent='Городская парковка · игрок: '+owner+'\n'+
   'Точность размещения: '+Math.max(0,100-Math.round(fit.centerError/24*100))+'%\n'+
   'Отклонение угла: '+(fit.angleError*180/Math.PI).toFixed(1)+'°\n'+
   'Смещение от центра: '+Math.round(fit.centerError)+' px\n'+
@@ -2230,6 +2234,7 @@ window.addEventListener('keydown', unlockAudio);
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
 LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, freeCity,
+get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },
 get freeMode() { return freeMode; },

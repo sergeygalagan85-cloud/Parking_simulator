@@ -135,6 +135,16 @@ test('после результата городской парковки упр
   game.leaveFreeModeIfNeeded();
 });
 
+test('детализированные модели машин отрисовывают сигналы без изменения габаритов', () => {
+  const before = { length: CAR.length, width: CAR.width, wheelBase: CAR.wheelBase, trackWidth: CAR.trackWidth };
+  game.drawCarBody2D(640, 380, CAR.length, CAR.width, 0, '#0284c7', true, 0.12, true, 1, true);
+  game.drawCarBody2D(740, 380, CAR.length, CAR.width, Math.PI, '#dc2626', false, -0.1, true, -1, false);
+  const model = game.makeCarGroup(640, 380, 0, '#0284c7', 0.1, true, 1, true);
+  assert.ok(model.specs.length >= 15, '3D модель потеряла детали кузова/светотехники');
+  assert.deepStrictEqual({ length: CAR.length, width: CAR.width, wheelBase: CAR.wheelBase, trackWidth: CAR.trackWidth }, before,
+    'визуальные детали не должны менять физические габариты');
+});
+
 test('городские стрелки разметки совпадают с направлением обеих полос', () => {
   game.loadFreeMode();
   const arrows = game.freeCityLaneArrows();

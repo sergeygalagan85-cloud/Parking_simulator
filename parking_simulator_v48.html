@@ -1273,9 +1273,9 @@ function buildFreeCity(){
  // Поэтому каждый объект размещаем только внутри своего квартала.
  const blocks=[{x:88,y:88},{x:694,y:88},{x:88,y:434},{x:694,y:434}];
  const layouts=[
-  [{x:115,y:47,w:166,h:82,hz:88},{x:330,y:42,w:142,h:76,hz:82}],
-  [{x:78,y:35,w:125,h:95,hz:96},{x:280,y:40,w:190,h:70,hz:76}],
-  [{x:95,y:35,w:190,h:68,hz:72},{x:345,y:28,w:132,h:88,hz:90}],
+  [{x:115,y:97,w:166,h:82,hz:88},{x:330,y:97,w:142,h:76,hz:82}],
+  [{x:78,y:97,w:125,h:95,hz:96},{x:280,y:97,w:190,h:70,hz:76}],
+  [{x:95,y:66,w:190,h:68,hz:72},{x:345,y:66,w:132,h:88,hz:90}],
   [{x:70,y:32,w:145,h:74,hz:78},{x:270,y:50,w:115,h:62,hz:66},{x:420,y:32,w:72,h:82,hz:84}]
  ];
  const walls=['#b8aa94','#9eabb5','#c1b6a4','#a7a29a'],parkXs=[75,195,315,435];
@@ -1288,12 +1288,12 @@ function buildFreeCity(){
    add(x,y,spec.w,spec.h,'building',{color:walls[k],height:spec.hz,style:k});
   }
   parkXs.forEach(dx=>{
-   const x=b.x+dx,y=b.y+160;
+   const x=b.x+dx,y=b.y+(k<2?180:156);
    if(x-58<96||x+58>1184||y-30<96||y+30>624||
       (x+58>584&&x-58<696)||(y+30>324&&y-30<436))return;
    freeCity.parkingSlots.push({x,y,w:116,h:60,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k});
   });
-  const trees=[[[38,105],[270,105],[455,105]],[[38,105],[250,105],[455,105]],[[38,105],[270,105],[455,105]],[[38,105],[250,105],[455,105]]][k];
+  const trees=[];
   for(const [tx,ty] of trees){
    const x=b.x+tx,y=b.y+ty;
    if(x-18<96||x+18>1184||y-18<96||y+18>624||

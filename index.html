@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v46 — Парковка игрока</title>
+<title>Парковка C5 Aircross v47 — Парковка игрока</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v46';
+ const VERSION = 'v47';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1268,35 +1268,20 @@ let freeParkingResultShown=false;
 function buildFreeCity(){
  if(freeCity.built)return;
  const add=(x,y,w,h,type,extra={})=>freeCity.obstacles.push({x,y,w,h,type,...extra});
- // Каждый двор занимает собственную зону между центральными и внешними дорогами.
- // Все статические объекты лежат внутри квартала; проезжие коридоры остаются свободными.
- const blocks=[{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}];
- const walls=['#687482','#82776b','#596777','#8b8175'];
+ const blocks=[{x:88,y:88},{x:694,y:88},{x:88,y:434},{x:694,y:434}];
  const layouts=[
-  [{x:105,y:62,w:145,h:72,hz:72},{x:365,y:62,w:155,h:72,hz:78}],
-  [{x:88,y:58,w:205,h:58,hz:62},{x:365,y:58,w:150,h:68,hz:74}],
-  [{x:98,y:55,w:170,h:80,hz:78},{x:350,y:58,w:92,h:62,hz:66},{x:475,y:58,w:92,h:80,hz:76}],
-  [{x:100,y:62,w:112,h:70,hz:70},{x:255,y:52,w:138,h:88,hz:82},{x:438,y:62,w:126,h:64,hz:68}]
+  [{x:115,y:47,w:166,h:82,hz:88},{x:385,y:42,w:142,h:76,hz:82}],
+  [{x:78,y:35,w:125,h:95,hz:96},{x:280,y:40,w:210,h:70,hz:76}],
+  [{x:95,y:35,w:190,h:68,hz:72},{x:365,y:28,w:132,h:88,hz:90}],
+  [{x:70,y:32,w:145,h:74,hz:78},{x:300,y:50,w:115,h:62,hz:66},{x:455,y:32,w:75,h:82,hz:84}]
  ];
- const parkingLayouts=[
-  {dy:0,dx:[137,262,387,512]},
-  {dy:9,dx:[118,245,372,499]},
-  {dy:-7,dx:[145,270,395,520]},
-  {dy:5,dx:[125,252,379,506]}
- ];
+ const walls=['#b8aa94','#9eabb5','#c1b6a4','#a7a29a'],parkXs=[105,230,355,460];
  blocks.forEach((b,k)=>{
-  for(const spec of layouts[k])add(b.x+spec.x,b.y+spec.y,spec.w,spec.h,'building',{color:walls[(k+spec.x%3)%4],height:spec.hz});
-  const pl=parkingLayouts[k];
-  pl.dx.forEach(dx=>freeCity.parkingSlots.push({x:b.x+dx,y:b.y+185+pl.dy,w:116,h:60,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k}));
-  const trees=[
-   [[65,75],[300,125],[555,85]],
-   [[55,120],[315,65],[545,85]],
-   [[62,120],[300,115],[555,120]],
-   [[55,115],[225,120],[410,115],[565,120]]
-  ][k];
+  for(const spec of layouts[k])add(b.x+spec.x,b.y+spec.y,spec.w,spec.h,'building',{color:walls[k],height:spec.hz,style:k});
+  parkXs.forEach(dx=>freeCity.parkingSlots.push({x:b.x+dx,y:b.y+160,w:116,h:60,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k}));
+  const trees=[[[45,118],[315,125],[555,118]],[[38,145],[238,128],[545,142]],[[45,120],[315,130],[550,115]],[[38,130],[245,125],[545,120]]][k];
   for(const [tx,ty] of trees)add(b.x+tx,b.y+ty,22,22,'tree');
  });
- for(const y of [500,620])freeCity.parkingSlots.push({x:128,y,w:60,h:116,angle:Math.PI/2,bot:null,playerInside:false,pendingBotAt:0,zone:4});
  freeCity.built=true;
 }
 function freeWrap(v,n){return ((v%n)+n)%n;}
@@ -1306,29 +1291,19 @@ function freeObstacleCopies(x,y){
  return freeCity.obstacles.map(o=>({...o,x:nearestFreeCopy(o.x,x,FREE_W),y:nearestFreeCopy(o.y,y,FREE_H)}));
 }
 function drawFreeCityStatic(){
- const road=nightMode?'#151d29':'#303b4b';
- // Дорожная сеть: внешнее кольцо и две пересекающиеся улицы.
- for(const [x,y,w,h] of [[0,0,FREE_W,88],[0,FREE_H-88,FREE_W,88],[0,0,88,FREE_H],[FREE_W-88,0,88,FREE_H],[0,326,FREE_W,108],[586,0,108,FREE_H]])gPoly([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],road);
- // Дворы различаются газонами, подъездами и формой парковочных карманов.
- const blocks=[{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}];
- const grass=nightMode?'#17251f':'#34513b',path=nightMode?'#27313d':'#46515b';
+ const blocks=[{x:88,y:88},{x:694,y:88},{x:88,y:434},{x:694,y:434}];
+ const grass=nightMode?'#203a2b':'#52734b',path=nightMode?'#303b47':'#7b8585',paving=nightMode?'#252f3a':'#59636a';
  blocks.forEach((b,k)=>{
-  gPoly([[b.x+65,b.y+132],[b.x+575,b.y+132],[b.x+575,b.y+238],[b.x+65,b.y+238]],nightMode?'#27313d':'#3b4652');
-  if(k===0)gPoly([[b.x+270,b.y+55],[b.x+350,b.y+55],[b.x+350,b.y+245],[b.x+270,b.y+245]],path);
-  if(k===1)gPoly([[b.x+65,b.y+95],[b.x+575,b.y+95],[b.x+575,b.y+125],[b.x+65,b.y+125]],path);
-  if(k===2)gPoly([[b.x+285,b.y+45],[b.x+330,b.y+45],[b.x+330,b.y+245],[b.x+285,b.y+245]],path);
-  if(k===3)gPoly([[b.x+65,b.y+155],[b.x+575,b.y+155],[b.x+575,b.y+185],[b.x+65,b.y+185]],path);
-  const lawns=[
-   [[b.x+80,b.y+55],[b.x+260,b.y+55],[b.x+260,b.y+118],[b.x+80,b.y+118]],
-   [[b.x+305,b.y+55],[b.x+560,b.y+55],[b.x+560,b.y+105],[b.x+305,b.y+105]],
-   [[b.x+80,b.y+55],[b.x+260,b.y+55],[b.x+260,b.y+130],[b.x+80,b.y+130]],
-   [[b.x+400,b.y+55],[b.x+565,b.y+55],[b.x+565,b.y+125],[b.x+400,b.y+125]]
-  ][k];
-  gPoly(lawns,grass);
+  gPoly([[b.x+18,b.y+12],[b.x+480,b.y+12],[b.x+480,b.y+226],[b.x+18,b.y+226]],k%2?'#4a5558':'#505b5e');
+  if(k===0){gPoly([[b.x+18,b.y+100],[b.x+480,b.y+100],[b.x+480,b.y+130],[b.x+18,b.y+130]],path);gPoly([[b.x+285,b.y+12],[b.x+315,b.y+12],[b.x+315,b.y+226],[b.x+285,b.y+226]],path);gPoly([[b.x+28,b.y+142],[b.x+85,b.y+142],[b.x+85,b.y+215],[b.x+28,b.y+215]],grass);}
+  else if(k===1){gPoly([[b.x+18,b.y+118],[b.x+480,b.y+118],[b.x+480,b.y+145],[b.x+18,b.y+145]],path);gPoly([[b.x+220,b.y+12],[b.x+250,b.y+12],[b.x+250,b.y+226],[b.x+220,b.y+226]],paving);gPoly([[b.x+350,b.y+155],[b.x+470,b.y+155],[b.x+470,b.y+215],[b.x+350,b.y+215]],grass);}
+  else if(k===2){gPoly([[b.x+18,b.y+108],[b.x+480,b.y+108],[b.x+480,b.y+136],[b.x+18,b.y+136]],path);gPoly([[b.x+300,b.y+12],[b.x+330,b.y+12],[b.x+330,b.y+226],[b.x+300,b.y+226]],path);gPoly([[b.x+28,b.y+150],[b.x+170,b.y+150],[b.x+170,b.y+215],[b.x+28,b.y+215]],grass);}
+  else{gPoly([[b.x+18,b.y+90],[b.x+480,b.y+90],[b.x+480,b.y+118],[b.x+18,b.y+118]],path);gPoly([[b.x+245,b.y+118],[b.x+275,b.y+118],[b.x+275,b.y+226],[b.x+245,b.y+226]],paving);gPoly([[b.x+330,b.y+145],[b.x+470,b.y+145],[b.x+470,b.y+215],[b.x+330,b.y+215]],grass);}
+  if(k===0)gPoly([[b.x+350,b.y+150],[b.x+455,b.y+150],[b.x+455,b.y+215],[b.x+350,b.y+215]],grass);
+  if(k===1)gPoly([[b.x+30,b.y+160],[b.x+160,b.y+160],[b.x+160,b.y+215],[b.x+30,b.y+215]],grass);
+  if(k===2)gPoly([[b.x+355,b.y+150],[b.x+470,b.y+150],[b.x+470,b.y+215],[b.x+355,b.y+215]],grass);
+  gLine([[b.x+8,b.y+8],[b.x+490,b.y+8],[b.x+490,b.y+230],[b.x+8,b.y+230],[b.x+8,b.y+8]],3,nightMode?'#8a949d':'#c0c6c8');
  });
- gPoly([[88,455],[168,455],[168,735],[88,735]],nightMode?'#27313d':'#3b4652');
- gPoly([[168,590],[220,590],[220,650],[168,650]],path);
- for(const y of [442,558,674])gLine([[88,y],[168,y]],3,nightMode?'#e5e7eb':'#f8fafc');
  drawFreeCityMarkings(activeGPoly!==gPoly2D);
 }
 function makeFreeCityRuntime(lvl){
@@ -1337,11 +1312,20 @@ function makeFreeCityRuntime(lvl){
    if(o.type==='car')groups.push(makeCarGroup(o.x,o.y,o.angle||0,o.color||'#64748b'));
    else if(o.type==='tree')groups.push(makeTree(o.x,o.y,()=>.5));
    else if(o.type==='building'){
-    const h=o.height||80;
-    groups.push({x:o.x,y:o.y,ang:0,specs:[
-     {x:o.x,y:o.y,ang:0,base:rectLocal(o.w/2,o.h/2),top:null,z0:0,z1:h,color:o.color||'#687482',alpha:0.34},
-     {x:o.x,y:o.y,ang:0,base:rectLocal(o.w/2-5,o.h/2-5),top:null,z0:h,z1:h+5,color:'#374151',alpha:0.16}
-    ]});
+    const h=o.height||80,wall=o.color||'#a7a29a',hx=o.w/2,hy=o.h/2;
+    const specs=[
+     {x:o.x,y:o.y,ang:0,base:rectLocal(hx,hy),top:null,z0:0,z1:h,color:wall},
+     {x:o.x,y:o.y,ang:0,base:rectLocal(hx+2,hy+2),top:null,z0:0,z1:5,color:'#77736b'},
+     {x:o.x,y:o.y,ang:0,base:rectLocal(hx-5,hy-5),top:null,z0:h,z1:h+7,color:'#454d56'}
+    ];
+    const count=Math.max(2,Math.floor(o.w/42));
+    for(let row=0;row<2;row++)for(let n=0;n<count;n++){
+     const wx=o.x-hx+22+n*((o.w-44)/Math.max(1,count-1));
+     specs.push({x:wx,y:o.y+hy+1.8,ang:0,base:rectLocal(7,1.8),top:null,z0:22+row*25,z1:38+row*25,color:row?'#6d9db4':'#8fc2d6'});
+    }
+    specs.push({x:o.x-hx+18,y:o.y+hy+2.2,ang:0,base:rectLocal(7,2.2),top:null,z0:0,z1:22,color:'#594638'});
+    specs.push({x:o.x,y:o.y,ang:0,base:rectLocal(hx-11,hy-11),top:null,z0:h+7,z1:h+9,color:'#777f83'});
+    groups.push({x:o.x,y:o.y,ang:0,specs});
    }
   }
   const center=roundedRoute(lvl.route.corners,lvl.route.r);
@@ -1803,7 +1787,25 @@ function drawObstacles2D(lvl) {
 for (const obs of lvl.obstacles) {
 if(obs.type==='car')drawCarBody2D(obs.x,obs.y,obs.w,obs.h,obs.angle||0,obs.color||'#475569',false,0);
 else if(obs.type==='tree'){ctx.save();ctx.translate(obs.x,obs.y);ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(4,7,18,11,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=nightMode?'#245234':'#3d8b50';ctx.beginPath();ctx.arc(0,0,16,0,Math.PI*2);ctx.fill();ctx.fillStyle='#6b4b32';ctx.fillRect(-3,-3,6,9);ctx.restore();}
-else {
+else if(obs.type==='building'){
+ ctx.save();ctx.translate(obs.x,obs.y);
+ const w=obs.w,h=obs.h;
+ ctx.fillStyle='rgba(0,0,0,.32)';ctx.fillRect(-w/2+8,-h/2+10,w,h);
+ ctx.fillStyle=obs.color||'#b8aa94';ctx.fillRect(-w/2,-h/2,w,h);
+ ctx.fillStyle='#777b7a';ctx.fillRect(-w/2+5,-h/2+5,w-10,h-10);
+ ctx.fillStyle='#9b9b91';ctx.fillRect(-w/2+9,-h/2+9,w-18,h-18);
+ ctx.fillStyle='#354c5d';ctx.strokeStyle='#d5d9d6';ctx.lineWidth=2;
+ const cols=Math.max(2,Math.floor(w/42));
+ for(let row=0;row<2;row++)for(let n=0;n<cols;n++){
+  const wx=-w/2+20+n*((w-40)/Math.max(1,cols-1)),wy=h/2-9-row*24;
+  ctx.fillRect(wx-7,wy-8,14,16);ctx.strokeRect(wx-7,wy-8,14,16);
+  ctx.fillStyle='rgba(220,235,240,.55)';ctx.fillRect(wx-1,wy-8,2,16);ctx.fillStyle='#354c5d';
+ }
+ ctx.fillStyle='#594638';ctx.fillRect(-w/2+12,h/2-27,14,27);
+ ctx.fillStyle='#c7bca9';ctx.fillRect(-w/2+5,-h/2+5,w-10,7);
+ ctx.strokeStyle='#3d454b';ctx.lineWidth=2;ctx.strokeRect(-w/2,-h/2,w,h);
+ ctx.restore();
+} else {
 ctx.save(); ctx.translate(obs.x, obs.y); ctx.rotate(obs.angle || 0);
 if (obs.type === 'curb') {
 const stripes = 8; const sw = obs.w / stripes, sh = obs.h / stripes;

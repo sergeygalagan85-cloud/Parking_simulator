@@ -21,7 +21,7 @@ function stub() {
 
 function loadGame(htmlPath) {
   const html = fs.readFileSync(htmlPath, 'utf8');
-  const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
   const hook = {};
   const elements = Object.create(null);
   const document = stub();

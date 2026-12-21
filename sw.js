@@ -1,9 +1,9 @@
-const CACHE = 'c5-parking-pwa-v5';
-const SW_VERSION = 'v47';
+const CACHE = 'c5-parking-pwa-v6';
+const SW_VERSION = 'v48';
 const BASE = self.registration.scope;
 const INDEX = new URL('index.html', BASE).href;
 const SHELL = [BASE, INDEX, new URL('manifest.webmanifest', BASE).href, new URL('icon.svg', BASE).href];
-// v47: обновлённый worker активирует новую сборку и очищает предыдущий кеш.
+// v48: обновлённый worker активирует новую сборку и очищает предыдущий кеш.
 
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();

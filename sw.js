@@ -1,9 +1,9 @@
-const CACHE = 'c5-parking-pwa-v8';
-const SW_VERSION = 'v50';
+const CACHE = 'c5-parking-pwa-v9';
+const SW_VERSION = 'v51';
 const BASE = self.registration.scope;
 const INDEX = new URL('index.html', BASE).href;
 const SHELL = [BASE, INDEX, new URL('manifest.webmanifest', BASE).href, new URL('icon.svg', BASE).href];
-// v50: управление стоп-сигналами и фонарями заднего хода.
+// v51: четыре дерева добавлены в безопасные зоны внутренних дворов.
 
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();

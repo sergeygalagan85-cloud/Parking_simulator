@@ -52,6 +52,24 @@ test('повторный вход в свободный режим не копи
   assert.strictEqual(LEVELS.length, 7);
 });
 
+test('свободный город содержит здания, деревья и скамейки и рисуется в 2D/3D', () => {
+  game.loadFreeMode();
+  const types = game.freeCity.obstacles.reduce((acc, o) => {
+    acc[o.type] = (acc[o.type] || 0) + 1;
+    return acc;
+  }, {});
+  assert.ok(types.building >= 6, 'здания свободного города не найдены');
+  assert.ok(types.tree >= 4, 'деревья свободного города не найдены');
+  assert.strictEqual(types.bench, 4, 'ожидаются четыре скамейки во дворах');
+  assert.ok(runtime[7].groups.filter(g => g.specs.some(p => p.color === '#bd8952')).length >= 4,
+    '3D-модели скамеек не созданы');
+  for (const want of [0, 1, 2]) {
+    for (let k = 0; k < 3 && game.viewMode !== want; k++) game.cycleView();
+    game.render();
+  }
+  game.leaveFreeModeIfNeeded();
+});
+
 test('парковка засчитывается, когда машина стоит в зоне по углу', () => {
   game.loadLevel(0);
   const t = LEVELS[0].target;

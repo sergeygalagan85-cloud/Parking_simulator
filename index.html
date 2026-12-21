@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v40 — Разметка 3D</title>
+<title>Парковка C5 Aircross v41 — Разметка 3D и дальний обзор</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v40';
+ const VERSION = 'v41';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -292,7 +292,7 @@ const TRAFFIC_STUCK_TIME = 3;     // сек. без движения, после
 const TRAFFIC_STUCK_PLAYER = 8;   // то же, если её держит игрок (даём время уехать)
  const VIEW_MODES = ['chase', 'high', 'top'];
  const VIEW_LABELS = { chase: '3D', high: 'Сверху', top: '2D' };
- const CAM3 = { chase: { D: 420, H: 240 }, high: { D: 340, H: 560 } };
+ const CAM3 = { chase: { D: 540, H: 225 }, high: { D: 390, H: 500 } };
  const PAINTS = ['#0284c7', '#dc2626', '#16a34a', '#e2e8f0', '#f59e0b'];
  const ACHIEVEMENTS = [
  { id: 'first', name: 'Первая парковка', desc: 'Пройти уровень 1' },
@@ -1380,7 +1380,7 @@ fillScreen(scr, fogFill(color, depth), null);
 }
 // Поверхностная разметка города: немного приподнята над плоскостью земли,
 // чтобы тонкие полосы не терялись в перспективе 3D-камеры.
-function gPoly3DLevel(pts,color,z=1.4){
+function gPoly3DLevel(pts,color,z=3.2){
  const camPts=pts.map(p=>toCam([p[0]+worldDrawOffset.x,p[1]+worldDrawOffset.y,z]));
  const scr=projectPoly(camPts);if(!scr)return;
  const depth=camPts.reduce((sum,p)=>sum+p[2],0)/camPts.length;
@@ -1435,7 +1435,7 @@ function drawFreeCityMarkings(is3D){
 }
 
 // Туман: дальние объекты в 3D смешиваются с цветом горизонта
-const FOG = { near: 520, far: 1700, max: 0.8 };
+const FOG = { near: 650, far: 2450, max: 0.72 };
 const rgbaCache = new Map();
 function parseRGBA(str) {
 let c = rgbaCache.get(str);
@@ -1623,7 +1623,25 @@ gLine(tr.frontRight, 1.2, 'rgba(226,232,240,0.42)', [5, 5]);
 }
 
 // Для 3D: всё поле целиком, как раньше
-function drawGround(lvl){if(freeMode){const ix=Math.floor(cam.x/FREE_W),iy=Math.floor(cam.y/FREE_H);for(let x=ix-1;x<=ix+1;x++)for(let y=iy-1;y<=iy+1;y++){worldDrawOffset={x:x*FREE_W,y:y*FREE_H};drawGroundOuter();drawGroundStatic(lvl);}worldDrawOffset={x:nearestFreeCopy(state.x,cam.x,FREE_W)-state.x,y:nearestFreeCopy(state.y,cam.y,FREE_H)-state.y};drawGroundDynamic(lvl);worldDrawOffset={x:0,y:0};return;}drawGroundOuter();drawGroundStatic(lvl);drawGroundDynamic(lvl);}
+function drawGround(lvl){
+ // Внешний фон рисуем один раз: если повторять его для каждого тайла,
+ // следующий большой полигон перекрывает дороги и разметку предыдущего.
+ worldDrawOffset={x:0,y:0};
+ drawGroundOuter();
+ if(freeMode){
+  const ix=Math.floor(cam.x/FREE_W),iy=Math.floor(cam.y/FREE_H);
+  for(let x=ix-1;x<=ix+1;x++)for(let y=iy-1;y<=iy+1;y++){
+   worldDrawOffset={x:x*FREE_W,y:y*FREE_H};
+   drawGroundStatic(lvl);
+  }
+  worldDrawOffset={x:nearestFreeCopy(state.x,cam.x,FREE_W)-state.x,y:nearestFreeCopy(state.y,cam.y,FREE_H)-state.y};
+  drawGroundDynamic(lvl);
+  worldDrawOffset={x:0,y:0};
+  return;
+ }
+ drawGroundStatic(lvl);
+ drawGroundDynamic(lvl);
+}
 // 15. РЕНДЕР 2D
 function computeBraking() {
 const gas = keys.ArrowUp || keys.KeyW || touch.gas;
@@ -1746,7 +1764,7 @@ ctx.fillStyle = g; ctx.fillRect(0, 0, viewW, viewH);
 function buildCamera3D(mode) {
 const yaw = cam.yaw; const base = CAM3[mode]; const D = base.D; const H = base.H;
 const P = [cam.x - Math.cos(yaw) * D, cam.y - Math.sin(yaw) * D, H];
-const Q = [cam.x + Math.cos(yaw) * 30, cam.y + Math.sin(yaw) * 30, 14];
+const Q = [cam.x + Math.cos(yaw) * 85, cam.y + Math.sin(yaw) * 85, 10];
 const F = v3norm(v3sub(Q, P)); const R = v3norm(v3cross([0, 0, 1], F)); const U = v3cross(F, R);
 const focal = viewH * 0.95 * clamp(cam.scale, 0.2, 2.0);
 c3 = { P, F, R, U, focal, cx: viewW / 2 + shakeX, cy: viewH / 2 + shakeY };

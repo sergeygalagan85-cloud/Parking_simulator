@@ -1,7 +1,9 @@
-const CACHE = 'c5-parking-pwa-v3';
+const CACHE = 'c5-parking-pwa-v4';
+const SW_VERSION = 'v44';
 const BASE = self.registration.scope;
 const INDEX = new URL('index.html', BASE).href;
 const SHELL = [BASE, INDEX, new URL('manifest.webmanifest', BASE).href, new URL('icon.svg', BASE).href];
+// v44: обновлённый worker принудительно активируется и очищает предыдущий кеш.
 
 self.addEventListener('install', event => {
   event.waitUntil(

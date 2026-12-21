@@ -16,7 +16,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v68';
+ const VERSION = 'v70';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1089,6 +1089,8 @@ const runtime = LEVELS.map(buildRuntime);
 
 // FREE CITY v36: four courtyards, parking rows and wrap helpers.
 const FREE_W=WORLD_W, FREE_H=WORLD_H;
+const FREE_PARK_LENGTH=CAR.length*2; // польский экзаменационный ориентир: около двух длин авто
+const FREE_PARK_WIDTH=CAR.width+28; // место для выхода водителя и пассажира
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeParkingResultShown=false;
 let freeCityRunId=0;
@@ -1103,7 +1105,7 @@ function buildFreeCity(){
   [{x:95,y:52,w:190,h:68,hz:72},{x:345,y:52,w:132,h:80,hz:82}],
   [{x:136,y:36,w:125,h:70,hz:74},{x:270,y:50,w:115,h:62,hz:66},{x:420,y:32,w:72,h:82,hz:84}]
  ];
- const walls=['#b8aa94','#9eabb5','#c1b6a4','#a7a29a'],parkXs=[65,185,305,425];
+ const walls=['#b8aa94','#9eabb5','#c1b6a4','#a7a29a'];
  blocks.forEach((b,k)=>{
   for(const spec of layouts[k]){
    const x=b.x+spec.x,y=b.y+spec.y;
@@ -1111,12 +1113,14 @@ function buildFreeCity(){
       (x+spec.w/2>584&&x-spec.w/2<696)||(y+spec.h/2>324&&y-spec.h/2<436))continue;
    add(x,y,spec.w,spec.h,'building',{color:walls[k],height:spec.hz,style:k});
   }
+  // Два полноразмерных параллельных места на квартал. Край каждого ряда
+  // отстоит от границы перекрёстка не менее чем на половину длины машины.
+  const parkXs=k%2===0?[116,336]:[164,374];
   parkXs.forEach(dx=>{
-   const x=b.x+dx,y=b.y+(k<2?187:130);
-   // Свободная полоса между парковкой, зданиями и широким тротуаром.
-   if(x-58<96||x+58>1184||y-30<96||y+30>(k<2?594:594)||
-      (x+58>584&&x-58<696)||(y+30>324&&y-30<436))return;
-   freeCity.parkingSlots.push({x,y,w:112,h:60,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k,status:'free',lastScore:null,ownerId:null,ownerName:null});
+   const x=b.x+dx,y=b.y+(k<2?187:130),halfL=FREE_PARK_LENGTH/2,halfW=FREE_PARK_WIDTH/2;
+   if(x-halfL<96||x+halfL>1184||y-halfW<96||y+halfW>624||
+      (x+halfL>584&&x-halfL<696)||(y+halfW>324&&y-halfW<436))return;
+   freeCity.parkingSlots.push({x,y,w:FREE_PARK_LENGTH,h:FREE_PARK_WIDTH,angle:0,bot:null,playerInside:false,pendingBot:false,pendingBotAt:0,zone:k,status:'free',lastScore:null,ownerId:null,ownerName:null});
   });
   // v52: по одному дереву в безопасных внутренних карманах четырёх дворов.
   // Координаты выбраны в промежутках между зданиями, вне тротуаров и парковочных рядов.
@@ -1330,8 +1334,8 @@ function loadFreeMode(){
  LEVELS.push(freeLvl);runtime.push(makeFreeCityRuntime(freeLvl));levelIdx=LEVELS.length-1;
  traffic=[];traffic=spawnTraffic(freeLvl,runtime[levelIdx]);
  freeCity.parkingSlots.forEach(slot=>{slot.bot=null;slot.occupied=false;slot.playerInside=false;slot.parkedByPlayer=false;slot.parkHold=0;slot.status='free';slot.lastScore=null;slot.ownerId=null;slot.ownerName=null;});
- // Ботами заняты две трети мест; каждый третий слот остаётся свободным.
- freeCity.parkingSlots.forEach((slot,i)=>{if(i%3!==0)addParkingBot(slot,i);});
+ // Машины занимают только четверть мест: парковочные зоны остаются доступны для тренировки.
+ freeCity.parkingSlots.forEach((slot,i)=>{if(i%4===3)addParkingBot(slot,i);});
  freeParkingResultShown=false;freeCityRunId=Date.now().toString(36)+'-'+(freeCityRunId+1);dom.btnNext.style.display='';dom.btnReplay.textContent='Ещё раз';
  clearTrafficAroundPlayer(freeLvl);
  zoomStage=0;baseZoom=1;camSnap=true;cam.x=state.x;cam.y=state.y;
@@ -1387,14 +1391,14 @@ function gLine3D(pts,width,color,dash=null){
 // Тактильные понижения бордюра у всех четырёх зебр (по обе стороны дороги).
 function freeCityRampPads(){
  return [
-  {x1:492,y1:314,x2:555,y2:332,axis:'x'},
-  {x1:492,y1:428,x2:555,y2:446,axis:'x'},
-  {x1:708,y1:314,x2:771,y2:332,axis:'x'},
-  {x1:708,y1:428,x2:771,y2:446,axis:'x'},
-  {x1:568,y1:244,x2:586,y2:307,axis:'y'},
-  {x1:694,y1:244,x2:712,y2:307,axis:'y'},
-  {x1:568,y1:452,x2:586,y2:515,axis:'y'},
-  {x1:694,y1:452,x2:712,y2:515,axis:'y'}
+  {x1:448,y1:314,x2:511,y2:332,axis:'x'},
+  {x1:448,y1:428,x2:511,y2:446,axis:'x'},
+  {x1:768,y1:314,x2:831,y2:332,axis:'x'},
+  {x1:768,y1:428,x2:831,y2:446,axis:'x'},
+  {x1:568,y1:188,x2:586,y2:251,axis:'y'},
+  {x1:694,y1:188,x2:712,y2:251,axis:'y'},
+  {x1:568,y1:508,x2:586,y2:571,axis:'y'},
+  {x1:694,y1:508,x2:712,y2:571,axis:'y'}
  ];
 }
 function drawFreeCityRampPads(is3D){
@@ -1447,8 +1451,10 @@ function drawFreeCityMarkings(is3D){
   // Четыре зебры на подходах к перекрёстку; полосы перпендикулярны потоку.
   const zebraAcrossHorizontal=(x)=>{for(let i=0;i<8;i++){const xx=x+i*9;line([[xx,332],[xx,428]],5.2,white);}};
   const zebraAcrossVertical=(y)=>{for(let i=0;i<8;i++){const yy=y+i*9;line([[592,yy],[688,yy]],5.2,white);}};
-  zebraAcrossHorizontal(492);zebraAcrossHorizontal(708);
-  zebraAcrossVertical(244);zebraAcrossVertical(452);
+  // Полосы зебры перпендикулярны направлению машин; переходы вынесены
+  // за перекрёсток с зазором не менее половины длины автомобиля.
+  zebraAcrossHorizontal(448);zebraAcrossHorizontal(768);
+  zebraAcrossVertical(188);zebraAcrossVertical(508);
   for(const slot of freeCity.parkingSlots){
    const x=slot.x,y=slot.y,w=slot.w/2,h=slot.h/2;
    line([[x-w,y-h],[x-w,y+h]],2.8,white);line([[x+w,y-h],[x+w,y+h]],2.8,white);
@@ -1618,7 +1624,13 @@ function drawFreeParkingDynamic(){
 function addParkingBot(slot,index){
  if(slot.bot)return;
  const bot={x:slot.x,y:slot.y,angle:slot.angle||0,color:['#e2e8f0','#b91c1c','#0f766e','#7c3aed','#d97706'][index%5],v:0,base:0,steer:0,braking:false,parked:true,slotIndex:index};
- slot.bot=bot;slot.occupied=true;slot.status='bot';traffic.push(bot);
+ slot.bot=bot;slot.occupied=true;slot.pendingBot=false;slot.status='bot';traffic.push(bot);
+}
+function playerClearedParkingSlot(slot){
+ const dx=freeDelta(state.x-slot.x,FREE_W),dy=freeDelta(state.y-slot.y,FREE_H);
+ const c=Math.cos(slot.angle||0),sn=Math.sin(slot.angle||0);
+ const along=dx*c+dy*sn,across=-dx*sn+dy*c;
+ return Math.abs(along)>slot.w/2+CAR.length/2+12||Math.abs(across)>slot.h/2+CAR.width/2+12;
 }
 function parkingSlotFit(slot){
  const corners=carCorners(state.x,state.y,state.angle);
@@ -1676,6 +1688,7 @@ function resumeFreeParking(){
 function updateFreeParking(dt){
  if(!freeMode)return;
  freeCity.parkingSlots.forEach((slot,i)=>{
+  if(slot.pendingBot){if(playerClearedParkingSlot(slot))addParkingBot(slot,i);return;}
   if(slot.occupied)return;
   const fit=parkingSlotFit(slot);
   const stopped=Math.abs(state.speed)<5;
@@ -1688,8 +1701,9 @@ function updateFreeParking(dt){
   }else{
    slot.parkHold=0;
    if(slot.playerInside&&slot.parkedByPlayer&&!fit.inside){
-    slot.playerInside=false;slot.parkedByPlayer=false;slot.occupied=true;
-    addParkingBot(slot,i);
+    // Не ставим бота прямо под выезжающую машину: ждём, пока весь кузов
+    // освободит парковочное место и безопасный зазор вокруг него.
+    slot.playerInside=false;slot.parkedByPlayer=false;slot.pendingBot=true;slot.status='player';
     state.won=false;freeParkingResultShown=false;
     dom.winModal.classList.remove('show');
     dom.btnNext.style.display='';
@@ -2282,8 +2296,8 @@ requestAnimationFrame(frame);
 
  // 21a. ПЕШЕХОДЫ И ОНЛАЙН-СОРЕВНОВАНИЕ
  const freePedRoute=[
-  [520,318],[520,442],[570,470],[704,470],[736,442],
-  [736,318],[704,280],[570,280],[520,318]
+  [480,318],[480,442],[570,540],[704,540],[800,442],
+  [800,318],[704,220],[570,220],[480,318]
  ];
  const freePedRouteLength=freePedRoute.slice(0,-1).reduce((sum,a,i)=>sum+Math.hypot(freePedRoute[i+1][0]-a[0],freePedRoute[i+1][1]-a[1]),0);
  function pedestrianCrossingBlocked(x,y){
@@ -2292,9 +2306,8 @@ requestAnimationFrame(frame);
   return traffic.some(t=>!t.parked&&t.v>3&&Math.hypot(freeDelta(t.x-x,FREE_W),freeDelta(t.y-y,FREE_H))<radius);
  }
  const pedestrians = [
-  {x:520,y:318,baseX:480,baseY:210,phase:0,axis:'x',range:72,speed:0.65,cityRoute:freePedRoute,cityDistance:0,citySpeed:24},
-  {x:520,y:318,baseX:930,baseY:250,phase:1.7,axis:'y',range:55,speed:0.5,cityRoute:freePedRoute,cityDistance:220,citySpeed:24},
-  {x:520,y:318,baseX:650,baseY:650,phase:3.1,axis:'x',range:85,speed:0.42,cityRoute:freePedRoute,cityDistance:440,citySpeed:24}
+  // В городе один неторопливый пешеход вместо трёх одновременно пересекающих дороги.
+  {x:480,y:318,baseX:480,baseY:210,phase:0,axis:'x',range:72,speed:0.65,cityRoute:freePedRoute,cityDistance:0,citySpeed:14}
  ];
  let pedestrianClock=0;
  function updatePedestrians(dt){

@@ -1277,13 +1277,15 @@ function buildFreeCity(){
   add(b.x+115,b.y+70,120,58,'building',{color:walls[k],height:68});
   add(b.x+345,b.y+70,120,58,'building',{color:walls[(k+1)%4],height:76});
   // Один ряд из четырёх мест: первое и последнее заняты, два средних оставлены для тренировки.
-  const bayX=[145,245,345,445];
-  bayX.forEach((dx,j)=>freeCity.parkingSlots.push({x:b.x+dx,y:b.y+185,w:96,h:40,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k}));
+  const bayX=[137,262,387,512];
+  bayX.forEach((dx,j)=>freeCity.parkingSlots.push({x:b.x+dx,y:b.y+185,w:116,h:60,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k}));
   // Два дерева остаются на газонах за пределами парковочных мест и проездов.
   add(b.x+65,b.y+130,24,24,'tree');add(b.x+420,b.y+130,24,24,'tree');
  });
  // Дополнительная небольшая парковочная зона у западной стороны нижнего квартала.
- for(const y of [500,600])freeCity.parkingSlots.push({x:128,y,w:40,h:96,angle:Math.PI/2,bot:null,playerInside:false,pendingBotAt:0,zone:4});
+ for(const y of [500,620])freeCity.parkingSlots.push({x:128,y,w:60,h:116,angle:Math.PI/2,bot:null,playerInside:false,pendingBotAt:0,zone:4});
+ gPoly([[88,455],[168,455],[168,735],[88,735]],nightMode?'#27313d':'#3b4652');
+ for(const y of [442,558,674])gLine([[88,y],[168,y]],3,nightMode?'#e5e7eb':'#f8fafc');
  freeCity.built=true;
 }
 function freeWrap(v,n){return ((v%n)+n)%n;}
@@ -1299,7 +1301,7 @@ function drawFreeCityStatic(){
  // Асфальтированные карманы парковки во дворах.
  for(const b of [{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}]){
   const x=b.x,y=b.y;
-  gPoly([[x+135,y+135],[x+535,y+135],[x+535,y+230],[x+135,y+230]],nightMode?'#27313d':'#3b4652');
+  gPoly([[x+75,y+135],[x+575,y+135],[x+575,y+230],[x+75,y+230]],nightMode?'#27313d':'#3b4652');
  }
  drawFreeCityMarkings(activeGPoly!==gPoly2D);
 }
@@ -1428,8 +1430,8 @@ function drawFreeCityMarkings(is3D){
   for(const x of [488,788])line([[x,330],[x,430]],3.4,white);
   for(const y of [258,512])line([[590,y],[690,y]],3.4,white);
   for(const b of [{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}]){
-   const x=b.x+135,y=b.y+135,w=400,h=95;line([[x,y],[x+w,y]],3,white);
-   for(let i=0;i<=4;i++)line([[x+i*100,y],[x+i*100,y+h]],3,white);
+   const x=b.x+75,y=b.y+135,w=500,h=95;line([[x,y],[x+w,y]],3,white);
+   for(let i=0;i<=4;i++)line([[x+i*125,y],[x+i*125,y+h]],3,white);
    line([[x,y+h],[x+w,y+h]],2,faint);
   }
   line([[100,326],[530,326]],2,curb);line([[750,326],[1180,326]],2,curb);

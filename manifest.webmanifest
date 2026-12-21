@@ -1,0 +1,18 @@
+{
+  "name": "C5 Parking Simulator",
+  "short_name": "C5 Parking",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f141b",
+  "theme_color": "#0f141b",
+  "description": "C5 Parking Simulator — installable web game",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

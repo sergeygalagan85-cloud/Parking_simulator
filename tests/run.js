@@ -1,6 +1,7 @@
 // Запуск: node tests/run.js
 // Собирает игру во временную папку и проверяет физику, трафик, парковку и свободный режим.
 const assert = require('assert');
+const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const os = require('os');
@@ -268,6 +269,9 @@ test('пешеходы свободного города ходят по тро�
       Math.min(a[0], b[0]) <= 592 && Math.max(a[0], b[0]) >= 688;
   });
   assert.ok(horizontalCrossing && verticalCrossing, 'маршрут не использует вынесенные зебры');
+  const appSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
+  assert.ok(appSource.includes('const zebraAcrossHorizontal=(x)=>{for(let i=0;i<8;i++){const yy=332+i*12;line([[x,yy],[x+63,yy]]'), 'зебра на горизонтальной дороге не повёрнута вдоль дороги');
+  assert.ok(appSource.includes('const zebraAcrossVertical=(y)=>{for(let i=0;i<8;i++){const xx=592+i*12;line([[xx,y],[xx,y+63]]'), 'зебра на вертикальной дороге не повёрнута вдоль дороги');
   const buildings = game.freeCity.obstacles.filter(o => o.type === 'building');
   for (let i = 0; i < Math.round(60 / DT); i++) game.stepPhysics(DT);
   for (const p of game.pedestrians) {

@@ -1514,8 +1514,6 @@ gPoly([tip, base1, base2], 'rgba(226,232,240,0.5)');
 }
 if(!freeMode)gLine([[0,0],[WORLD_W,0],[WORLD_W,WORLD_H],[0,WORLD_H],[0,0]],4,'#3b4b61',null);
  if(freeMode)drawFreeCityStatic();
- if(freeMode)drawFreeCityStatic();
- if(freeMode)drawFreeCityStatic();
 for (const o of lvl.obstacles) {
 if (o.type !== 'car') continue;
 if (is2D) softShadow(o.x, o.y, CAR.length, CAR.width, o.angle || 0);

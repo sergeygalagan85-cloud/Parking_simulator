@@ -573,7 +573,7 @@ let best = SENSOR_MAX;
 const world=freeMode?null:rayRectDist(ox,oy,dx,dy,WORLD_RECT);if(world!==null&&world<best)best=world;
 const sensorObs=freeMode?freeObstacleCopies(ox,oy):lvl.obstacles;
  for(const obs of sensorObs){const d=rayRectDist(ox,oy,dx,dy,{x:obs.x,y:obs.y,w:obs.w,h:obs.h,angle:obs.angle||0});if(d!==null&&d>=0&&d<best)best=d;}
-for (const t of traffic) { const d = rayRectDist(ox, oy, dx, dy, { x: t.x, y: t.y, w: CAR.length, h: CAR.width, angle: t.angle }); if (d !== null && d >= 0 && d < best) best = d; }
+for(const t of traffic){const tx=freeMode?nearestFreeCopy(t.x,ox,FREE_W):t.x,ty=freeMode?nearestFreeCopy(t.y,oy,FREE_H):t.y;const d=rayRectDist(ox,oy,dx,dy,{x:tx,y:ty,w:CAR.length,h:CAR.width,angle:t.angle});if(d!==null&&d>=0&&d<best)best=d;}
 return best;
 }
 function inParkingZone(x,y,angle,lvl) { if (!lvl.target || !lvl.target.w) return false; return carCorners(x,y,angle).some(p => pointInRect(p.x,p.y,lvl.target)); }
@@ -588,7 +588,7 @@ const corners = carCorners(state.x, state.y, state.angle);
 if (!freeMode && corners.some(p => p.x < 10 || p.x > WORLD_W - 10 || p.y < 10 || p.y > WORLD_H - 10)) return true;
 const obsList=freeMode?freeObstacleCopies(state.x,state.y):lvl.obstacles;
  for(const obs of obsList){if(polygonsCollide(corners,getRectCorners(obs.x,obs.y,obs.w,obs.h,obs.angle||0)))return true;}
-for (const t of traffic) { if (polygonsCollide(corners, carCorners(t.x, t.y, t.angle))) return true; }
+for(const t of traffic){const tx=freeMode?nearestFreeCopy(t.x,state.x,FREE_W):t.x,ty=freeMode?nearestFreeCopy(t.y,state.y,FREE_H):t.y;if(polygonsCollide(corners,carCorners(tx,ty,t.angle)))return true;}
 if (pedestrianHit(state.x,state.y,state.angle)) return true;
 if (online.active) for (const [id,p] of Object.entries(online.players)) { if (id===online.id || !p || p.won) continue; const overlap=polygonsCollide(corners,carCorners(p.x,p.y,p.angle)); if (overlap && !inPlayerOverlapZone(state.x,state.y,state.angle,lvl) && !inPlayerOverlapZone(p.x,p.y,p.angle,lvl)) return true; }
 return false;
@@ -1263,12 +1263,11 @@ function buildFreeCity(){
   add(b.x+390,b.y+48,145,72,'building',{color:walls[(k+1)%4],height:92});
   add(b.x+95,b.y+215,150,72,'building',{color:walls[(k+2)%4],height:70});
   add(b.x+390,b.y+215,145,72,'building',{color:walls[(k+3)%4],height:84});
-  for(let i=0;i<5;i++){
-   const x=b.x+165+i*57,y=b.y+132;
+  for(let row=0;row<2;row++)for(let col=0;col<2;col++){
+   const x=b.x+210+col*120,y=b.y+135+row*50,i=row*2+col;
    add(x,y,104,43,'car',{angle:0,color:paints[(k*3+i)%paints.length]});
-   add(x,y+58,104,43,'car',{angle:0,color:paints[(k*3+i+4)%paints.length]});
   }
-  for(const [x,y] of [[285,95],[320,190],[455,165],[55,160]])add(b.x+x,b.y+y,30,30,'tree');
+  for(const [x,y] of [[285,95],[285,245],[55,160],[545,160]])add(b.x+x,b.y+y,30,30,'tree');
  });
  freeCity.built=true;
 }
@@ -1309,7 +1308,8 @@ function makeFreeCityRuntime(lvl){
    ]});
   }
  }
- return {groups,props:[],center:null,lane:null,edgeIn:null,edgeOut:null};
+ const center=roundedRoute(lvl.route.corners,lvl.route.r);
+ return {groups,props:[],center,lane:resampleClosed(offsetClosed(center,LANE_OFFSET),60),edgeIn:offsetClosed(center,ROAD_HALF),edgeOut:offsetClosed(center,-ROAD_HALF)};
 }
 function drawFreeCopies2D(draw){
  const ix=Math.floor(cam.x/FREE_W),iy=Math.floor(cam.y/FREE_H);
@@ -1343,7 +1343,7 @@ function loadFreeMode(){
  buildFreeCity();freeMode=true;levelIdx=0;
  const lvl=LEVELS[0];
  Object.assign(state,{x:640,y:380,angle:0,speed:0,gear:'N',wheelAngle:0,steer:0,wheelGrabbed:false,wheelPointerId:null,wheelMoved:false,recenter:false,hits:0,hitCooldown:0,hitFlash:0,shake:0,won:false,overlapPct:0,trail:[],time:0,timerRunning:false,maneuvers:0,jerk:0,prevSpeed:0,turnSignal:0,distToTarget:0});
- const freeLvl={...lvl,obstacles:freeCity.obstacles,target:{x:0,y:0,angle:0,w:0,h:0},route:{corners:[[105,380],[640,105],[1175,380],[640,655]],r:145},traffic:[
+ const freeLvl={...lvl,obstacles:freeCity.obstacles,target:{x:0,y:0,angle:0,w:0,h:0},route:{corners:[[140,44],[1140,44],[1236,380],[1140,716],[140,716],[44,380]],r:48},traffic:[
   {at:.02,v:34,color:'#b45309'},{at:.14,v:31,color:'#0f766e'},{at:.27,v:36,color:'#7c3aed'},{at:.39,v:29,color:'#dc2626'},
   {at:.52,v:33,color:'#eab308'},{at:.65,v:30,color:'#2563eb'},{at:.77,v:35,color:'#64748b'},{at:.89,v:28,color:'#16a34a'}
  ]};

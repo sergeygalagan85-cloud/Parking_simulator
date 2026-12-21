@@ -5,6 +5,10 @@ const INDEX = new URL('index.html', BASE).href;
 const SHELL = [BASE, INDEX, new URL('manifest.webmanifest', BASE).href, new URL('icon.svg', BASE).href];
 // v44: обновлённый worker принудительно активируется и очищает предыдущий кеш.
 
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE)

@@ -189,6 +189,23 @@ test('свободный городской трафик не пересекае
   game.leaveFreeModeIfNeeded();
 });
 
+test('пешеход ждёт у зебры движущийся автомобиль и продолжает после проезда', () => {
+  game.loadFreeMode();
+  const ped = game.pedestrians[0];
+  const car = game.traffic().find(t => !t.parked);
+  assert.ok(car, 'нет движущегося автомобиля для теста');
+  ped.cityDistance = 0; ped.x = 520; ped.y = 318; ped.waiting = false;
+  Object.assign(car, { x: 520, y: 350, v: 14, parked: false });
+  game.updatePedestrians(DT);
+  assert.strictEqual(ped.waiting, true, 'пешеход не остановился перед машиной');
+  assert.strictEqual(ped.cityDistance, 0, 'пешеход зашёл на переход перед машиной');
+  car.x = 900; car.y = 350;
+  game.updatePedestrians(DT);
+  assert.strictEqual(ped.waiting, false, 'пешеход не продолжил путь после проезда машины');
+  assert.ok(ped.cityDistance > 0, 'пешеход не двинулся после освобождения перехода');
+  game.leaveFreeModeIfNeeded();
+});
+
 test('пешеходы свободного города ходят по тротуарам и переходят только по зебрам', () => {
   game.loadFreeMode();
   const route = game.pedestrians[0].cityRoute;

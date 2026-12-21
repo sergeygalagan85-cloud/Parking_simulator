@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v45 — Парковка игрока</title>
+<title>Парковка C5 Aircross v46 — Парковка игрока</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v45';
+ const VERSION = 'v46';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1264,6 +1264,7 @@ const runtime = LEVELS.map(buildRuntime);
 // FREE CITY v36: four courtyards, parking rows and wrap helpers.
 const FREE_W=WORLD_W, FREE_H=WORLD_H;
 const freeCity={obstacles:[],parkingSlots:[],built:false};
+let freeParkingResultShown=false;
 function buildFreeCity(){
  if(freeCity.built)return;
  const add=(x,y,w,h,type,extra={})=>freeCity.obstacles.push({x,y,w,h,type,...extra});
@@ -1656,6 +1657,8 @@ function finishFreeParking(slot,index,fit){
  dom.btnReplay.textContent='Продолжить движение';
  dom.btnNext.style.display='none';
  dom.winModal.classList.add('show');
+ // Результат виден короткое время, но не блокирует дальнейшее вождение.
+ setTimeout(()=>{if(freeMode&&freeParkingResultShown)dom.winModal.classList.remove('show');},2400);
  setStatus('ok','Парковка выполнена · оценка '+grade);
  beep(660,.15,'sine',.1);vibrate([40,60,40]);
 }
@@ -2266,7 +2269,7 @@ dom.btnDiffEasy.addEventListener('click', () => setDifficulty('easy'));
 dom.btnDiffNormal.addEventListener('click', () => setDifficulty('normal'));
 dom.btnDiffHard.addEventListener('click', () => setDifficulty('hard'));
 dom.btnReset.addEventListener('click', () => loadLevel(levelIdx));
-dom.btnReplay.addEventListener('click', () => { dom.winModal.classList.remove('show'); if(freeMode&&freeParkingResultShown){return;} loadLevel(levelIdx); });
+dom.btnReplay.addEventListener('click', () => { dom.winModal.classList.remove('show'); if(freeMode&&freeParkingResultShown){state.won=false;state.timerRunning=true;return;} loadLevel(levelIdx); });
 dom.btnNext.addEventListener('click', () => { dom.winModal.classList.remove('show'); const wasFree = freeMode; leaveFreeModeIfNeeded(); loadLevel(wasFree ? 0 : levelIdx + 1); });
 dom.btnRandom.addEventListener('click', () => { leaveFreeModeIfNeeded(); loadLevel(Math.floor(Math.random() * CAMPAIGN_COUNT)); });
 dom.btnFree.addEventListener('click', () => {

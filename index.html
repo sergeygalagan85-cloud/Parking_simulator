@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v49 — Парковка игрока</title>
+<title>Парковка C5 Aircross v50 — Парковка игрока</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v49';
+ const VERSION = 'v50';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1167,7 +1167,7 @@ const scr = projectPoly(f.pts.map(toCam));
 if (scr) { const dz = toCam(fc)[2]; const oldAlpha = ctx.globalAlpha; ctx.globalAlpha = oldAlpha * (Number.isFinite(s.alpha) ? clamp(s.alpha, 0.12, 1) : 1); fillScreen(scr, fogFill(shade(s.color, k), dz), fogFill(shade(s.color, k * 0.7), dz)); ctx.globalAlpha = oldAlpha; }
 }
 }
-function makeCarGroup(x, y, ang, paint, steer = 0, braking = false, turnSignal = 0) {
+function makeCarGroup(x, y, ang, paint, steer = 0, braking = false, turnSignal = 0, reverse = false) {
 const c = Math.cos(ang), s = Math.sin(ang);
 const at = (lx, ly) => [x + lx * c - ly * s, y + lx * s + ly * c];
 const hl = CAR.length / 2, hw = CAR.width / 2, wb = CAR.wheelBase / 2;
@@ -1182,9 +1182,13 @@ add(-wb, -halfTrack, ang, wheel, null, 0, 15, '#111827');
 add(-wb, halfTrack, ang, wheel, null, 0, 15, '#111827');
 add(hl + 0.5, -hw + 5, ang, rectLocal(1.5, 3.5), null, 11, 15, '#fde68a');
 add(hl + 0.5, hw - 5, ang, rectLocal(1.5, 3.5), null, 11, 15, '#fde68a');
-const tail = braking ? '#ff2222' : '#7f1d1d';
+const tail = braking ? '#ff2020' : '#681f25';
 add(-hl - 0.5, -hw + 5, ang, rectLocal(2, 5), null, 10, 16, tail);
 add(-hl - 0.5, hw - 5, ang, rectLocal(2, 5), null, 10, 16, tail);
+if (reverse) {
+ add(-hl - 0.65, -hw + 5, ang, rectLocal(1.7, 2.5), null, 10, 15, '#f8fafc');
+ add(-hl - 0.65, hw - 5, ang, rectLocal(1.7, 2.5), null, 10, 15, '#f8fafc');
+}
 add(14, -hw - 1.5, ang, rectLocal(2.5, 1.8), null, 19, 23, paint);
 add(14, hw + 1.5, ang, rectLocal(2.5, 1.8), null, 19, 23, paint);
 add(0, 0, ang, roundedLocal(hl, hw, 9, 2), null, 4, 20, paint);
@@ -1800,9 +1804,9 @@ function drawGround(lvl){
 function computeBraking() {
 const gas = keys.ArrowUp || keys.KeyW || touch.gas;
 const rev = keys.ArrowDown || keys.KeyS || touch.rev;
-return !!(touch.brake || keys.Space || keys.ArrowDown || keys.KeyS || (touch.rev && state.speed > 5) || (state.speed > 20 && !gas && !rev));
+return !!(touch.brake || keys.Space);
 }
-function drawCarBody2D(x, y, w, h, angle, color, isPlayer = false, steer = 0, brake = false, signal = 0) {
+function drawCarBody2D(x, y, w, h, angle, color, isPlayer = false, steer = 0, brake = false, signal = 0, reverse = false) {
 ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
 ctx.fillStyle = isPlayer ? '#0369a1' : '#334155';
 ctx.fillRect(w * 0.14, -CAR.mirrorSpan / 2, 9, 6); ctx.fillRect(w * 0.14, CAR.mirrorSpan / 2 - 6, 9, 6);
@@ -1828,8 +1832,10 @@ const g = ctx.createRadialGradient(-w / 2 - 2, 0, 4, -w / 2 - 2, 0, 18);
 g.addColorStop(0, 'rgba(255,60,60,0.55)'); g.addColorStop(1, 'rgba(255,60,60,0)');
 ctx.fillStyle = g; ctx.fillRect(-w / 2 - 20, -h / 2 - 6, 36, h + 12);
 }
-ctx.fillStyle = braking ? '#ff2222' : '#7f1d1d';
+ctx.fillStyle = braking ? '#ff2020' : '#681f25';
 ctx.fillRect(-w / 2 - 2, -h / 2 + 3, 4, 10); ctx.fillRect(-w / 2 - 2, h / 2 - 13, 4, 10);
+// Белые фонари заднего хода загораются только при выбранной передаче R.
+if (isPlayer && reverse) { ctx.fillStyle = '#f8fafc'; ctx.fillRect(-w / 2 - 2, -h / 2 + 15, 4, 7); ctx.fillRect(-w / 2 - 2, h / 2 - 22, 4, 7); }
 const sgn = isPlayer ? state.turnSignal : signal;
 if (sgn !== 0) {
 const blink = Math.floor(performance.now() / 300) % 2 === 0;
@@ -1935,7 +1941,7 @@ ctx.closePath(); ctx.fill();
 }
 }
 for(const t of traffic){const x=freeMode?nearestFreeCopy(t.x,cam.x,FREE_W):t.x,y=freeMode?nearestFreeCopy(t.y,cam.y,FREE_H):t.y;drawCarBody2D(x,y,CAR.length,CAR.width,t.angle,t.color,false,t.steer,!!t.braking,Math.abs(t.steer)>.15?Math.sign(t.steer):0);}
-const px=freeMode?nearestFreeCopy(state.x,cam.x,FREE_W):state.x,py=freeMode?nearestFreeCopy(state.y,cam.y,FREE_H):state.y;drawCarBody2D(px,py,CAR.length,CAR.width,state.angle,playerPaint(),true,state.steer);
+const px=freeMode?nearestFreeCopy(state.x,cam.x,FREE_W):state.x,py=freeMode?nearestFreeCopy(state.y,cam.y,FREE_H):state.y;drawCarBody2D(px,py,CAR.length,CAR.width,state.angle,playerPaint(),true,state.steer,computeBraking(),0,state.gear==='R');
 for (const [pid,p] of Object.entries(online.players)) if (pid!==online.id && p) { drawCarBody2D(p.x,p.y,CAR.length,CAR.width,p.angle,p.color||'#e879f9',false,0); ctx.save();ctx.fillStyle='#fff';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText(p.name||'Игрок',p.x,p.y-CAR.width);ctx.restore(); }
 drawPedestrians2D();
 drawSparks2D();
@@ -2010,7 +2016,7 @@ for(const [pid,p] of Object.entries(online.players))if(pid!==online.id&&p){const
 
 const braking = computeBraking();
 const playerX=freeMode?nearestFreeCopy(state.x,cam.x,FREE_W):state.x,playerY=freeMode?nearestFreeCopy(state.y,cam.y,FREE_H):state.y;
-groups.push(makeCarGroup(playerX,playerY,state.angle,state.hitFlash>0?'#ef4444':playerPaint(),state.steer,braking,state.turnSignal));
+groups.push(makeCarGroup(playerX,playerY,state.angle,state.hitFlash>0?'#ef4444':playerPaint(),state.steer,braking,state.turnSignal,state.gear==='R'));
 const eye = c3.P;
 for (const grp of groups) grp.dist = Math.hypot(grp.x - eye[0], grp.y - eye[1], 20 - eye[2]);
 groups.sort((a, b) => b.dist - a.dist);

@@ -1,9 +1,9 @@
-const CACHE = 'c5-parking-pwa-v9';
-const SW_VERSION = 'v51';
+const CACHE = 'c5-parking-pwa-v10';
+const SW_VERSION = 'v52';
 const BASE = self.registration.scope;
 const INDEX = new URL('index.html', BASE).href;
 const SHELL = [BASE, INDEX, new URL('manifest.webmanifest', BASE).href, new URL('icon.svg', BASE).href];
-// v51: четыре дерева добавлены в безопасные зоны внутренних дворов.
+// v52: деревья дворов получили разные размеры и оттенки в 2D/3D.
 
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();

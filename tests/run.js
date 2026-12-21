@@ -135,6 +135,29 @@ test('после результата городской парковки упр
   game.leaveFreeModeIfNeeded();
 });
 
+test('городские стрелки разметки совпадают с направлением обеих полос', () => {
+  game.loadFreeMode();
+  const arrows = game.freeCityLaneArrows();
+  assert.strictEqual(arrows.length, 8, 'должно быть по четыре стрелки на каждую полосу');
+  for (const arrow of arrows) {
+    const lane = runtime[game.levelIdx].lanes[arrow.laneIndex];
+    const dot = arrow.direction[0] * (lane[Math.floor(lane.length * ([0.125,0.375,0.625,0.875][arrows.filter(a=>a.laneIndex===arrow.laneIndex).indexOf(arrow)] + 2) % lane.length)][0] - arrow.x) +
+      arrow.direction[1] * (lane[Math.floor(lane.length * ([0.125,0.375,0.625,0.875][arrows.filter(a=>a.laneIndex===arrow.laneIndex).indexOf(arrow)] + 2) % lane.length)][1] - arrow.y);
+    assert.ok(dot > 0, 'стрелка направлена против движения по своей полосе');
+    assert.strictEqual(arrow.points.length, 3, 'у стрелки должна быть треугольная форма');
+  }
+  const lane0Top = arrows.find(a => a.laneIndex === 0 && a.y > 44);
+  const lane1Top = arrows.find(a => a.laneIndex === 1 && a.y < 44);
+  assert.ok(lane0Top && lane1Top, 'на верхней дороге нет стрелок двух встречных полос');
+  assert.ok(lane0Top.direction[0] > 0, 'нижняя полоса верхней дороги должна идти вправо');
+  assert.ok(lane1Top.direction[0] < 0, 'верхняя полоса верхней дороги должна идти влево');
+  for (const want of [0,1,2]) {
+    for (let k=0;k<3&&game.viewMode!==want;k++) game.cycleView();
+    game.render();
+  }
+  game.leaveFreeModeIfNeeded();
+});
+
 test('свободный городской трафик не пересекается полными габаритами на поворотах', () => {
   game.loadFreeMode();
   const cars = game.traffic().filter(t => !t.parked);

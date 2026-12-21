@@ -1571,7 +1571,7 @@ function loadFreeMode(){
  ]};
  LEVELS.push(freeLvl);runtime.push(makeFreeCityRuntime(freeLvl));levelIdx=LEVELS.length-1;
  traffic=[];traffic=spawnTraffic(freeLvl,runtime[levelIdx]);
- freeCity.parkingSlots.forEach(slot=>{slot.bot=null;slot.occupied=false;slot.playerInside=false;slot.parkedByPlayer=false;slot.parkHold=0;slot.status='free';slot.lastScore=null;slot.ownerId=null;slot.ownerName=null;});
+ freeCity.parkingSlots.forEach(slot=>{slot.bot=null;slot.occupied=false;slot.playerInside=false;slot.parkedByPlayer=false;slot.pendingBot=false;slot.parkHold=0;slot.status='free';slot.lastScore=null;slot.ownerId=null;slot.ownerName=null;});
  // Машины занимают только четверть мест: парковочные зоны остаются доступны для тренировки.
  freeCity.parkingSlots.forEach((slot,i)=>{if(i%4===3)addParkingBot(slot,i);});
  freeParkingResultShown=false;freeCityRunId=Date.now().toString(36)+'-'+(freeCityRunId+1);dom.btnNext.style.display='';dom.btnReplay.textContent='Ещё раз';
@@ -1687,8 +1687,9 @@ function drawFreeCityMarkings(is3D){
   // Пониженные бордюры и тактильная плитка у подходов к переходам.
   drawFreeCityRampPads(is3D);
   // Четыре зебры на подходах к перекрёстку; полосы перпендикулярны потоку.
-  const zebraAcrossHorizontal=(x)=>{for(let i=0;i<8;i++){const xx=x+i*9;line([[xx,332],[xx,428]],5.2,white);}};
-  const zebraAcrossVertical=(y)=>{for(let i=0;i<8;i++){const yy=y+i*9;line([[592,yy],[688,yy]],5.2,white);}};
+  // Полосы зебры идут вдоль оси дороги; повторяются поперёк направления пешехода.
+  const zebraAcrossHorizontal=(x)=>{for(let i=0;i<8;i++){const yy=332+i*12;line([[x,yy],[x+63,yy]],5.2,white);}};
+  const zebraAcrossVertical=(y)=>{for(let i=0;i<8;i++){const xx=592+i*12;line([[xx,y],[xx,y+63]],5.2,white);}};
   // Полосы зебры перпендикулярны направлению машин; переходы вынесены
   // за перекрёсток с зазором не менее половины длины автомобиля.
   zebraAcrossHorizontal(448);zebraAcrossHorizontal(768);

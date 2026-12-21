@@ -1,10 +1,11 @@
+
 <header>
  <div class="brand">
  <span id="brandName">C5 Aircross</span>
  <span class="badge">4.50×1.86 м · база 2.73 м</span>
  <span class="trophies" id="trophies">🏆 0/6</span>
  </div>
- <div class="levels" id="levelBtns"></div>
+ <div class="levels"><select id="levelSelect" aria-label="Выбрать режим парковки"><option value="">🎯 Парковка по уровням</option></select></div>
  <div class="controls-bar">
  <div class="zoom-box" title="Щипок двумя пальцами или клавиши + и −">
  <span>Масштаб</span>
@@ -13,11 +14,13 @@
  <span id="zoomVal">100%</span>
  <button id="btnZoomIn" title="Приблизить (+)">+</button>
  </div>
- <button id="btnView" title="Вид камеры (C)">Вид: 3D</button>
+ <button id="btnView" title="Переключить вид камеры (C)" aria-label="Переключить вид камеры">👁️ 3D</button>
  <button id="btnPaint" title="Цвет кузова">Цвет <span class="swatch" id="paintSwatch"></span></button>
  <button id="btnReset" title="Рестарт (R)">↺ (R)</button>
  <button id="btnRandom" title="Случайный уровень">🎲</button>
- <button id="btnFree" title="Свободная парковка">Свободно</button>
+ <button id="btnFree" title="Свободный городской режим" aria-label="Город">🏙️ Город</button>
+ <button id="btnOnline" title="Онлайн-соревнование до трёх игроков">🌐 Онлайн</button>
+ <button id="btnSoundQuick" class="sound-quick toggle-on" title="Выключить звук (M)" aria-label="Выключить звук">🔊</button>
  <button id="btnTrophies" title="Достижения">🏆</button>
  <div class="settings-wrap">
  <button id="btnSettings" title="Настройки">⚙</button>
@@ -74,6 +77,7 @@
  </div>
  </div>
  </div>
+ <div class="modal" id="onlineModal"><div class="modal-card"><h2>🌐 Онлайн-парковка</h2><p id="onlineStatus">Создай комнату или введи код друга.</p><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center"><button id="btnCreateRoom">Создать комнату</button><input id="roomCodeInput" maxlength="6" placeholder="Код комнаты" style="width:110px;text-transform:uppercase;background:#0f141b;color:#e6edf5;border:1px solid #2a3749;border-radius:8px;padding:7px"><button id="btnJoinRoom">Подключиться</button></div><p id="roomCodeDisplay" style="font-size:22px;font-weight:800;letter-spacing:4px"></p><div id="onlinePlayers" style="text-align:left;font-size:13px"></div><div class="modal-actions"><button id="btnStartOnline" class="btn-primary" disabled>Старт гонки</button><button id="btnLeaveOnline">Закрыть</button></div><small style="color:#8fa1b7">До 3 игроков · нужен интернет · соединение через PeerJS</small></div></div>
  <div class="modal" id="winModal">
  <div class="modal-card">
  <h2 id="winTitle">Идеальная парковка!</h2>

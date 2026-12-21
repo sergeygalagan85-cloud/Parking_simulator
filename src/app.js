@@ -16,7 +16,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v61';
+ const VERSION = 'v62';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -504,11 +504,21 @@ state.angle = a0 + dA;
 state.x = rx + Math.cos(state.angle) * half; state.y = ry + Math.sin(state.angle) * half;
 if(freeMode){const rawX=state.x,rawY=state.y,nx=freeWrap(rawX,FREE_W),ny=freeWrap(rawY,FREE_H);if(Math.abs(nx-rawX)>FREE_W/2||Math.abs(ny-rawY)>FREE_H/2)state.trail=[];state.x=nx;state.y=ny;}
  if (collides(lvl)) {
- // Отменяем только последний подшаг: машина остаётся перед препятствием,
- // а не телепортируется на старт и не продолжает движение сквозь объект.
- state.x = prev.x; state.y = prev.y; state.angle = prev.angle;
- state.speed = 0; state.steer = 0; state.wheelAngle = 0;
- clearTrafficAroundPlayer(lvl);
+ // После аварии возвращаем автомобиль на безопасную дорогу.
+ const respawns=freeMode?[
+  {x:lvl.start.x,y:lvl.start.y,angle:lvl.start.angle},
+  {x:280,y:380,angle:0},{x:1000,y:380,angle:Math.PI},
+  {x:640,y:600,angle:Math.PI/2}
+ ]:[lvl.start];
+ let placed=false;
+ for(const spot of respawns){
+  state.x=spot.x;state.y=spot.y;state.angle=spot.angle;
+  state.speed=0;state.steer=0;state.wheelAngle=0;state.wheelGrabbed=false;state.wheelPointerId=null;state.recenter=false;
+  clearTrafficAroundPlayer(lvl);
+  if(!collides(lvl)){placed=true;break;}
+ }
+ if(!placed){state.x=lvl.start.x;state.y=lvl.start.y;state.angle=lvl.start.angle;}
+ state.speed=0;state.steer=0;state.wheelAngle=0;state.trail=[];
  registerHit(); if (online.active) sendOnline({type:'crash',target:'all'}); break;
 }
 }
@@ -1575,7 +1585,8 @@ function parkingSlotFit(slot){
  return {inside,angleError,centerError};
 }
 function finishFreeParking(slot,index,fit){
- state.won=false;state.timerRunning=false;freeParkingResultShown=true;
+ // Городская парковка — пауза результата, а не завершение уровня.
+ state.won=false;state.speed=0;state.steer=0;state.wheelAngle=0;state.timerRunning=true;freeParkingResultShown=true;
  slot.playerInside=true;slot.parkedByPlayer=true;slot.status='player';
  const owner=online.active?(online.players[online.id]?.name||(online.host?'Хозяин':'Вы')):'Вы';
  slot.ownerId=online.active?online.id:'local';slot.ownerName=owner;
@@ -1599,9 +1610,20 @@ function finishFreeParking(slot,index,fit){
  dom.btnNext.style.display='none';
  dom.winModal.classList.add('show');
  // Результат виден короткое время, но не блокирует дальнейшее вождение.
- setTimeout(()=>{if(freeMode&&freeParkingResultShown)dom.winModal.classList.remove('show');},2400);
+ setTimeout(()=>{if(freeMode&&freeParkingResultShown)resumeFreeParking();},2400);
  setStatus('ok','Парковка выполнена · оценка '+grade);
  beep(660,.15,'sine',.1);vibrate([40,60,40]);
+}
+function resumeFreeParking(){
+ if(!freeMode||!freeParkingResultShown)return false;
+ freeParkingResultShown=false;
+ state.won=false;
+ state.timerRunning=true;
+ dom.winModal.classList.remove('show');
+ dom.btnReplay.textContent='Ещё раз';
+ dom.btnNext.style.display='none';
+ setStatus('ok','Продолжай движение — парковка засчитана');
+ return true;
 }
 function updateFreeParking(dt){
  if(!freeMode)return;
@@ -2274,7 +2296,7 @@ dom.btnDiffEasy.addEventListener('click', () => setDifficulty('easy'));
 dom.btnDiffNormal.addEventListener('click', () => setDifficulty('normal'));
 dom.btnDiffHard.addEventListener('click', () => setDifficulty('hard'));
 dom.btnReset.addEventListener('click', () => loadLevel(levelIdx));
-dom.btnReplay.addEventListener('click', () => { dom.winModal.classList.remove('show'); if(freeMode&&freeParkingResultShown){state.won=false;state.timerRunning=true;return;} loadLevel(levelIdx); });
+dom.btnReplay.addEventListener('click', () => { if(freeMode&&resumeFreeParking())return; dom.winModal.classList.remove('show'); loadLevel(levelIdx); });
 dom.btnNext.addEventListener('click', () => { dom.winModal.classList.remove('show'); const wasFree = freeMode; leaveFreeModeIfNeeded(); loadLevel(wasFree ? 0 : levelIdx + 1); });
 dom.btnRandom.addEventListener('click', () => { leaveFreeModeIfNeeded(); loadLevel(Math.floor(Math.random() * CAMPAIGN_COUNT)); });
 dom.btnFree.addEventListener('click', () => {
@@ -2314,7 +2336,7 @@ get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },
 get freeMode() { return freeMode; },
-loadLevel, loadFreeMode, leaveFreeModeIfNeeded, stepPhysics, updateCamera, render, cam, cycleView,
+loadLevel, loadFreeMode, leaveFreeModeIfNeeded, stepPhysics, updateCamera, render, cam, cycleView, resumeFreeParking, moveCar,
 get viewW() { return viewW; }, get viewH() { return viewH; }, get viewMode() { return viewMode; }
 };
 }

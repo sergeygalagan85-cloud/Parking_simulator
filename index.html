@@ -1760,7 +1760,7 @@ for (const grp of groups) {
 if (grp.specs.length > 8) drawCarShadow3D(grp.x, grp.y, grp.ang || 0, CAR.length, CAR.width);
 for (const sp of grp.specs) drawPrism3D(sp);
 }
-for (const ped of pedestrians) { const q=toCam([ped.x,ped.y,24]); if(q[2]>=NEAR){const px=c3.cx+q[0]*c3.focal/q[2], py=c3.cy-q[1]*c3.focal/q[2];const z=clamp(c3.focal/q[2],0.25,2.2);ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(px,py-9*z,4*z,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2563eb';ctx.fillRect(px-3*z,py-5*z,6*z,13*z);}}
+for(const ped of pedestrians){const pedX=freeMode?nearestFreeCopy(ped.x,cam.x,FREE_W):ped.x,pedY=freeMode?nearestFreeCopy(ped.y,cam.y,FREE_H):ped.y;const q=toCam([pedX,pedY,24]); if(q[2]>=NEAR){const px=c3.cx+q[0]*c3.focal/q[2], py=c3.cy-q[1]*c3.focal/q[2];const z=clamp(c3.focal/q[2],0.25,2.2);ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(px,py-9*z,4*z,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2563eb';ctx.fillRect(px-3*z,py-5*z,6*z,13*z);}}
 drawSparks3D();
 if (braking) {
 const c = Math.cos(state.angle), sn = Math.sin(state.angle);

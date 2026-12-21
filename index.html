@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v51 — Парковка игрока</title>
+<title>Парковка C5 Aircross v52 — Парковка игрока</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v51';
+ const VERSION = 'v52';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1295,7 +1295,7 @@ function buildFreeCity(){
       (x+58>584&&x-58<696)||(y+30>324&&y-30<436))return;
    freeCity.parkingSlots.push({x,y,w:116,h:60,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k});
   });
-  // v51: по одному дереву в безопасных внутренних карманах четырёх дворов.
+  // v52: по одному дереву в безопасных внутренних карманах четырёх дворов.
   // Координаты выбраны в промежутках между зданиями, вне тротуаров и парковочных рядов.
   const trees=[
    [[228,52]],
@@ -1307,7 +1307,7 @@ function buildFreeCity(){
    const x=b.x+tx,y=b.y+ty;
    if(x-18<96||x+18>1184||y-18<96||y+18>624||
       (x+18>584&&x-18<696)||(y+18>324&&y-18<436))continue;
-   add(x,y,22,22,'tree');
+   add(x,y,22,22,'tree',{variant:[0.18,0.42,0.68,0.9][k]});
   }
  });
  freeCity.built=true;
@@ -1379,7 +1379,7 @@ function makeFreeCityRuntime(lvl){
   const groups=[];
   for(const o of lvl.obstacles){
    if(o.type==='car')groups.push(makeCarGroup(o.x,o.y,o.angle||0,o.color||'#64748b'));
-   else if(o.type==='tree')groups.push(makeTree(o.x,o.y,()=>.5));
+   else if(o.type==='tree')groups.push(makeTree(o.x,o.y,()=>Number.isFinite(o.variant)?o.variant:.5));
    else if(o.type==='building'){
     const h=o.height||80,wall=o.color||'#a7a29a',hx=o.w/2,hy=o.h/2;
     const specs=[
@@ -1857,7 +1857,16 @@ ctx.restore();
 function drawObstacles2D(lvl) {
 for (const obs of lvl.obstacles) {
 if(obs.type==='car')drawCarBody2D(obs.x,obs.y,obs.w,obs.h,obs.angle||0,obs.color||'#475569',false,0);
-else if(obs.type==='tree'){ctx.save();ctx.translate(obs.x,obs.y);ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(4,7,18,11,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=nightMode?'#245234':'#3d8b50';ctx.beginPath();ctx.arc(0,0,16,0,Math.PI*2);ctx.fill();ctx.fillStyle='#6b4b32';ctx.fillRect(-3,-3,6,9);ctx.restore();}
+else if(obs.type==='tree'){
+ ctx.save();ctx.translate(obs.x,obs.y);
+ const variant=Number.isFinite(obs.variant)?obs.variant:.5,crown=13+variant*7;
+ ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(4,7,crown*1.18,crown*.72,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=nightMode?(variant>.55?'#2c6540':'#245234'):(variant>.55?'#4b9b57':'#3d8b50');
+ ctx.beginPath();ctx.arc(0,0,crown,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#6b4b32';ctx.fillRect(-3,-3,6,9);
+ ctx.fillStyle=nightMode?'rgba(147,197,157,.16)':'rgba(220,252,231,.24)';ctx.beginPath();ctx.arc(-crown*.28,-crown*.3,crown*.34,0,Math.PI*2);ctx.fill();
+ ctx.restore();
+}
 else if(obs.type==='building'){
  ctx.save();ctx.translate(obs.x,obs.y);
  const w=obs.w,h=obs.h,roof=obs.color||'#b8aa94';

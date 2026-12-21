@@ -135,6 +135,27 @@ test('после результата городской парковки упр
   game.leaveFreeModeIfNeeded();
 });
 
+test('мультиплеер начисляет очки игроку один раз и синхронизирует счёт', () => {
+  const online = game.online;
+  Object.assign(online, {
+    active: true, host: true, room: 'TESTROOM', id: 'host', winner: null,
+    roundId: 7, scoreByPlayer: {}, scoreEvents: [], lastScoreEvent: null,
+    players: { host: { name: 'Хозяин', won: false }, guest: { name: 'Алиса', won: false } }
+  });
+  const sent = [];
+  const conn = { peer: 'guest', open: true, send: packet => sent.push(packet) };
+  online.conns = [conn];
+  const packet = { type: 'state', from: 'guest', state: { x: 10, y: 20, angle: 0, speed: 0, time: 12, won: true, score: 84 } };
+  game.handleOnlinePacket(packet, conn);
+  assert.strictEqual(online.scoreByPlayer.guest, 84, 'очки не начислены игроку');
+  assert.strictEqual(online.lastScoreEvent.playerName, 'Алиса');
+  assert.strictEqual(online.lastScoreEvent.score, 84);
+  assert.ok(sent.some(p => p.type === 'snapshot' && p.scoreByPlayer.guest === 84), 'счёт не разослан участникам');
+  game.handleOnlinePacket(packet, conn);
+  assert.strictEqual(online.scoreByPlayer.guest, 84, 'повторный пакет начислил очки второй раз');
+  online.active = false; online.host = false; online.conns = []; online.players = {};
+});
+
 test('детализированные модели машин отрисовывают сигналы без изменения габаритов', () => {
   const before = { length: CAR.length, width: CAR.width, wheelBase: CAR.wheelBase, trackWidth: CAR.trackWidth };
   game.drawCarBody2D(640, 380, CAR.length, CAR.width, 0, '#0284c7', true, 0.12, true, 1, true);

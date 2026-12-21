@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v52 — Парковка игрока</title>
+<title>Парковка C5 Aircross v53 — Парковка игрока</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v52';
+ const VERSION = 'v53';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1276,11 +1276,11 @@ function buildFreeCity(){
  const blocks=[{x:88,y:88},{x:694,y:88},{x:88,y:434},{x:694,y:434}];
  const layouts=[
   [{x:115,y:97,w:166,h:82,hz:88},{x:330,y:97,w:142,h:76,hz:82}],
-  [{x:78,y:97,w:125,h:95,hz:96},{x:280,y:97,w:190,h:70,hz:76}],
+  [{x:104,y:97,w:125,h:95,hz:96},{x:300,y:97,w:190,h:70,hz:76}],
   [{x:95,y:52,w:190,h:68,hz:72},{x:345,y:52,w:132,h:80,hz:82}],
   [{x:70,y:32,w:145,h:74,hz:78},{x:270,y:50,w:115,h:62,hz:66},{x:420,y:32,w:72,h:82,hz:84}]
  ];
- const walls=['#b8aa94','#9eabb5','#c1b6a4','#a7a29a'],parkXs=[75,195,315,435];
+ const walls=['#b8aa94','#9eabb5','#c1b6a4','#a7a29a'],parkXs=[65,175,285,395];
  blocks.forEach((b,k)=>{
   for(const spec of layouts[k]){
    const x=b.x+spec.x,y=b.y+spec.y;
@@ -1289,7 +1289,7 @@ function buildFreeCity(){
    add(x,y,spec.w,spec.h,'building',{color:walls[k],height:spec.hz,style:k});
   }
   parkXs.forEach(dx=>{
-   const x=b.x+dx,y=b.y+(k<2?172:130);
+   const x=b.x+dx,y=b.y+(k<2?187:130);
    // Свободная полоса между парковкой, зданиями и широким тротуаром.
    if(x-58<96||x+58>1184||y-30<96||y+30>(k<2?594:594)||
       (x+58>584&&x-58<696)||(y+30>324&&y-30<436))return;
@@ -1317,6 +1317,17 @@ function freeDelta(v,n){return ((v+n/2)%n+n)%n-n/2;}
 function nearestFreeCopy(v,camV,n){return v+Math.round((camV-v)/n)*n;}
 function freeObstacleCopies(x,y){
  return freeCity.obstacles.map(o=>({...o,x:nearestFreeCopy(o.x,x,FREE_W),y:nearestFreeCopy(o.y,y,FREE_H)}));
+}
+function freeTileOffsets(){
+ const ix=Math.floor(cam.x/FREE_W),iy=Math.floor(cam.y/FREE_H),out=[];
+ for(let tx=ix-2;tx<=ix+2;tx++)for(let ty=iy-2;ty<=iy+2;ty++)out.push({x:tx*FREE_W,y:ty*FREE_H});
+ return out;
+}
+function is3DInView(x,y,z=40,margin=180){
+ const p=toCam([x,y,z]),depth=p[2];
+ if(depth < -100 || depth > FOG.far)return false;
+ const halfWidth=Math.max(180,depth*viewW/(2*c3.focal)*1.4+margin);
+ return Math.abs(p[0])<=halfWidth;
 }
 function drawFreeCityStatic(){
  const blocks=[{x:88,y:88},{x:694,y:88},{x:88,y:434},{x:694,y:434}];
@@ -1404,8 +1415,7 @@ function makeFreeCityRuntime(lvl){
 }
 
 function drawFreeCopies2D(draw){
- const ix=Math.floor(cam.x/FREE_W),iy=Math.floor(cam.y/FREE_H);
- for(let x=ix-1;x<=ix+1;x++)for(let y=iy-1;y<=iy+1;y++)draw(x*FREE_W,y*FREE_H);
+ for(const offset of freeTileOffsets())draw(offset.x,offset.y);
 }
 
 // 13. ЗАГРУЗКА УРОВНЯ
@@ -1795,7 +1805,7 @@ function drawGround(lvl){
  drawGroundOuter();
  if(freeMode){
   const ix=Math.floor(cam.x/FREE_W),iy=Math.floor(cam.y/FREE_H);
-  for(let x=ix-1;x<=ix+1;x++)for(let y=iy-1;y<=iy+1;y++){
+  for(let x=ix-2;x<=ix+2;x++)for(let y=iy-2;y<=iy+2;y++){
    worldDrawOffset={x:x*FREE_W,y:y*FREE_H};
    drawGroundStatic(lvl);
   }
@@ -1956,7 +1966,7 @@ ctx.lineTo(fx + Math.cos(a2) * lightLen, fy + Math.sin(a2) * lightLen);
 ctx.closePath(); ctx.fill();
 }
 }
-for(const t of traffic){const x=freeMode?nearestFreeCopy(t.x,cam.x,FREE_W):t.x,y=freeMode?nearestFreeCopy(t.y,cam.y,FREE_H):t.y;drawCarBody2D(x,y,CAR.length,CAR.width,t.angle,t.color,false,t.steer,!!t.braking,Math.abs(t.steer)>.15?Math.sign(t.steer):0);}
+for(const t of traffic){const drawAt=(ox,oy)=>drawCarBody2D(t.x+ox,t.y+oy,CAR.length,CAR.width,t.angle,t.color,false,t.steer,!!t.braking,Math.abs(t.steer)>.15?Math.sign(t.steer):0);if(freeMode)drawFreeCopies2D(drawAt);else drawAt(0,0);}
 const px=freeMode?nearestFreeCopy(state.x,cam.x,FREE_W):state.x,py=freeMode?nearestFreeCopy(state.y,cam.y,FREE_H):state.y;drawCarBody2D(px,py,CAR.length,CAR.width,state.angle,playerPaint(),true,state.steer,computeBraking(),0,state.gear==='R');
 for (const [pid,p] of Object.entries(online.players)) if (pid!==online.id && p) { drawCarBody2D(p.x,p.y,CAR.length,CAR.width,p.angle,p.color||'#e879f9',false,0); ctx.save();ctx.fillStyle='#fff';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText(p.name||'Игрок',p.x,p.y-CAR.width);ctx.restore(); }
 drawPedestrians2D();
@@ -2025,9 +2035,9 @@ drawGround(lvl);
 if (nightMode) drawHeadlights3D();
 const rt = runtime[levelIdx];
 const groups=[];
-if(rt){if(freeMode){for(const g0 of rt.groups){const ox=nearestFreeCopy(g0.x,cam.x,FREE_W)-g0.x,oy=nearestFreeCopy(g0.y,cam.y,FREE_H)-g0.y;groups.push({...g0,x:g0.x+ox,y:g0.y+oy,specs:g0.specs.map(sp=>({...sp,x:sp.x+ox,y:sp.y+oy}))});}}else{groups.push(...rt.groups);for(const p of rt.props)groups.push(p);}}
+if(rt){if(freeMode){for(const g0 of rt.groups){for(const tile of freeTileOffsets()){const x=g0.x+tile.x,y=g0.y+tile.y;if(!is3DInView(x,y,45,220))continue;const ox=tile.x,oy=tile.y;groups.push({...g0,x,y,specs:g0.specs.map(sp=>({...sp,x:sp.x+ox,y:sp.y+oy}))});}}}else{groups.push(...rt.groups);for(const p of rt.props)groups.push(p);}}
 const sigOf = (steer) => (Math.abs(steer) > 0.15 ? Math.sign(steer) : 0);
-for(const t of traffic){const x=freeMode?nearestFreeCopy(t.x,cam.x,FREE_W):t.x,y=freeMode?nearestFreeCopy(t.y,cam.y,FREE_H):t.y;groups.push(makeCarGroup(x,y,t.angle,t.color,t.steer,!!t.braking,sigOf(t.steer)));}
+for(const t of traffic){if(freeMode){for(const tile of freeTileOffsets()){const x=t.x+tile.x,y=t.y+tile.y;if(is3DInView(x,y,20,90))groups.push(makeCarGroup(x,y,t.angle,t.color,t.steer,!!t.braking,sigOf(t.steer)));}}else groups.push(makeCarGroup(t.x,t.y,t.angle,t.color,t.steer,!!t.braking,sigOf(t.steer)));}
 for(const [pid,p] of Object.entries(online.players))if(pid!==online.id&&p){const x=freeMode?nearestFreeCopy(p.x,cam.x,FREE_W):p.x,y=freeMode?nearestFreeCopy(p.y,cam.y,FREE_H):p.y;groups.push(makeCarGroup(x,y,p.angle,p.color||'#e879f9',0,false,0));}
 
 const braking = computeBraking();
@@ -2040,7 +2050,7 @@ for (const grp of groups) {
 if (grp.specs.length > 8) drawCarShadow3D(grp.x, grp.y, grp.ang || 0, CAR.length, CAR.width);
 for (const sp of grp.specs) drawPrism3D(sp);
 }
-for(const ped of pedestrians){const pedX=freeMode?nearestFreeCopy(ped.x,cam.x,FREE_W):ped.x,pedY=freeMode?nearestFreeCopy(ped.y,cam.y,FREE_H):ped.y;const q=toCam([pedX,pedY,24]); if(q[2]>=NEAR){const px=c3.cx+q[0]*c3.focal/q[2], py=c3.cy-q[1]*c3.focal/q[2];const z=clamp(c3.focal/q[2],0.25,2.2);ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(px,py-9*z,4*z,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2563eb';ctx.fillRect(px-3*z,py-5*z,6*z,13*z);}}
+for(const ped of pedestrians){const tiles=freeMode?freeTileOffsets():[{x:0,y:0}];for(const tile of tiles){const pedX=ped.x+tile.x,pedY=ped.y+tile.y;if(!is3DInView(pedX,pedY,24,30))continue;const q=toCam([pedX,pedY,24]);if(q[2]>=NEAR){const px=c3.cx+q[0]*c3.focal/q[2],py=c3.cy-q[1]*c3.focal/q[2],z=clamp(c3.focal/q[2],0.25,2.2);ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(px,py-9*z,4*z,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2563eb';ctx.fillRect(px-3*z,py-5*z,6*z,13*z);}}}
 drawSparks3D();
 if (braking) {
 const c = Math.cos(state.angle), sn = Math.sin(state.angle);
@@ -2327,12 +2337,7 @@ requestAnimationFrame(frame);
   return false;
  }
  function drawPedestrians2D(){
-  for(const p of pedestrians){
-   ctx.save();ctx.translate(p.x,p.y);ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(2,8,7,4,0,0,Math.PI*2);ctx.fill();
-   ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(0,-7,5,0,Math.PI*2);ctx.fill();
-   ctx.fillStyle='#2563eb';ctx.fillRect(-4,-2,8,13);
-   ctx.strokeStyle='#e5e7eb';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-2,10);ctx.lineTo(-5,17);ctx.moveTo(2,10);ctx.lineTo(5,17);ctx.stroke();ctx.restore();
-  }
+  for(const p of pedestrians){const drawAt=(ox,oy)=>{ctx.save();ctx.translate(p.x+ox,p.y+oy);ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(2,8,7,4,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fbbf24';ctx.beginPath();ctx.arc(0,-7,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2563eb';ctx.fillRect(-4,-2,8,13);ctx.strokeStyle='#e5e7eb';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-2,10);ctx.lineTo(-5,17);ctx.moveTo(2,10);ctx.lineTo(5,17);ctx.stroke();ctx.restore();};if(freeMode)drawFreeCopies2D(drawAt);else drawAt(0,0);}
  }
 
 

@@ -1,9 +1,9 @@
-const CACHE = 'c5-parking-pwa-v14';
-const SW_VERSION = 'v56';
+const CACHE = 'c5-parking-pwa-v15';
+const SW_VERSION = 'v57';
 const BASE = self.registration.scope;
 const INDEX = new URL('index.html', BASE).href;
 const SHELL = [BASE, INDEX, new URL('manifest.webmanifest', BASE).href, new URL('icon.svg', BASE).href];
-// v56: после столкновения машина остаётся перед препятствием, без телепортации на старт.
+// v57: в 2D/3D добавлены детали зданий, деревья и скамейки во дворах.
 
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();

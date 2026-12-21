@@ -1658,7 +1658,7 @@ ctx.save(); ctx.translate(viewW / 2 + shakeX, viewH / 2 + shakeY); ctx.scale(s, 
 activeGPoly = gPoly2D;
 drawGroundOuter();
 const layer=ensureStaticLayer(lvl);
-if(freeMode)drawFreeCopies2D((ox,oy)=>ctx.drawImage(layer,ox-LAYER_PAD,oy-LAYER_PAD,WORLD_W+2*LAYER_PAD,H= WORLD_H+2*LAYER_PAD));else ctx.drawImage(layer,-LAYER_PAD,-LAYER_PAD,WORLD_W+2*LAYER_PAD,WORLD_H+2*LAYER_PAD);
+if(freeMode)drawFreeCopies2D((ox,oy)=>ctx.drawImage(layer,ox-LAYER_PAD,oy-LAYER_PAD,WORLD_W+2*LAYER_PAD,WORLD_H+2*LAYER_PAD));else ctx.drawImage(layer,-LAYER_PAD,-LAYER_PAD,WORLD_W+2*LAYER_PAD,WORLD_H+2*LAYER_PAD);
 if(freeMode)worldDrawOffset={x:nearestFreeCopy(state.x,cam.x,FREE_W)-state.x,y:nearestFreeCopy(state.y,cam.y,FREE_H)-state.y};drawGroundDynamic(lvl);worldDrawOffset={x:0,y:0};
 if (nightMode) {
 const c = Math.cos(state.angle), sn = Math.sin(state.angle);
@@ -1675,10 +1675,8 @@ ctx.lineTo(fx + Math.cos(a2) * lightLen, fy + Math.sin(a2) * lightLen);
 ctx.closePath(); ctx.fill();
 }
 }
-for (const t of traffic) {
-drawCarBody2D(t.x, t.y, CAR.length, CAR.width, t.angle, t.color, false, t.steer, !!t.braking, Math.abs(t.steer) > 0.15 ? Math.sign(t.steer) : 0);
-}
-drawCarBody2D(state.x, state.y, CAR.length, CAR.width, state.angle, playerPaint(), true, state.steer);
+for(const t of traffic){const x=freeMode?nearestFreeCopy(t.x,cam.x,FREE_W):t.x,y=freeMode?nearestFreeCopy(t.y,cam.y,FREE_H):t.y;drawCarBody2D(x,y,CAR.length,CAR.width,t.angle,t.color,false,t.steer,!!t.braking,Math.abs(t.steer)>.15?Math.sign(t.steer):0);}
+const px=freeMode?nearestFreeCopy(state.x,cam.x,FREE_W):state.x,py=freeMode?nearestFreeCopy(state.y,cam.y,FREE_H):state.y;drawCarBody2D(px,py,CAR.length,CAR.width,state.angle,playerPaint(),true,state.steer);
 for (const [pid,p] of Object.entries(online.players)) if (pid!==online.id && p) { drawCarBody2D(p.x,p.y,CAR.length,CAR.width,p.angle,p.color||'#e879f9',false,0); ctx.save();ctx.fillStyle='#fff';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText(p.name||'Игрок',p.x,p.y-CAR.width);ctx.restore(); }
 drawPedestrians2D();
 drawSparks2D();

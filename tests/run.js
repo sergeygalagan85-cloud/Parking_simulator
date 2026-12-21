@@ -118,6 +118,23 @@ test('парковка игрока переводит место из free в p
   game.leaveFreeModeIfNeeded();
 });
 
+test('после результата городской парковки управление можно продолжить', () => {
+  game.loadFreeMode();
+  const slot = game.freeCity.parkingSlots.find(s => s.status === 'free' && !s.occupied);
+  assert.ok(slot, 'нет свободного места');
+  Object.assign(state, { x: slot.x, y: slot.y, angle: slot.angle || 0, speed: 0 });
+  for (let i = 0; i < 60; i++) game.stepPhysics(DT);
+  assert.strictEqual(game.freeParkingResultShown, true, 'результат парковки не показан');
+  assert.strictEqual(state.won, false, 'городская парковка не должна завершать уровень');
+  assert.strictEqual(game.resumeFreeParking(), true, 'не удалось закрыть результат и продолжить поездку');
+  assert.strictEqual(game.freeParkingResultShown, false);
+  keys.ArrowUp = true;
+  simulate(1);
+  keys.ArrowUp = false;
+  assert.ok(Math.hypot(state.x-slot.x,state.y-slot.y)>8, 'машина осталась заблокированной после парковки');
+  game.leaveFreeModeIfNeeded();
+});
+
 test('свободный городской трафик не пересекается полными габаритами на поворотах', () => {
   game.loadFreeMode();
   const cars = game.traffic().filter(t => !t.parked);
@@ -182,15 +199,16 @@ test('парковка засчитывается, когда машина ст�
   assert.strictEqual(state.won, true);
 });
 
-test('машина не проходит сквозь препятствие, а при ударе регистрируется касание', () => {
+test('после аварии машина возвращается на дорогу и сбрасывает скорость', () => {
   game.loadLevel(0);
-  const obs = LEVELS[0].obstacles[0]; // машина на x=356, y=542
-  Object.assign(state, { x: obs.x - 130, y: obs.y, angle: 0, speed: 0 });
-  keys.ArrowUp = true;
-  simulate(3);
-  keys.ArrowUp = false;
-  const frontEdge = state.x + CAR.length / 2;
-  assert.ok(frontEdge <= obs.x - obs.w / 2 + 2, 'машина въехала в препятствие');
+  const start = { ...LEVELS[0].start };
+  const obs = LEVELS[0].obstacles[0];
+  Object.assign(state, { x: obs.x - 130, y: obs.y, angle: 0, speed: 140 });
+  game.moveCar(DT, LEVELS[0]);
+  assert.strictEqual(state.x, start.x, 'после аварии машина не вернулась на стартовую дорогу');
+  assert.strictEqual(state.y, start.y);
+  assert.strictEqual(state.angle, start.angle);
+  assert.strictEqual(state.speed, 0, 'скорость не сброшена');
   assert.ok(state.hits >= 1, 'касание не засчитано');
 });
 

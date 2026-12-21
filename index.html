@@ -1313,14 +1313,11 @@ function makeFreeCityRuntime(lvl){
    }
   }
   const center=roundedRoute(lvl.route.corners,lvl.route.r);
-  // Two separated lane centre paths, one in each direction.
   const laneIn=resampleClosed(offsetClosed(center,22),24);
   const laneOut=resampleClosed(offsetClosed(center,-22),24).reverse();
   return {groups,props:[],center,lanes:[laneIn,laneOut],lane:laneIn,edgeIn:offsetClosed(center,44),edgeOut:offsetClosed(center,-44)};
- }
- const center=roundedRoute(lvl.route.corners,lvl.route.r);
- return {groups,props:[],center,lane:resampleClosed(offsetClosed(center,LANE_OFFSET),60),edgeIn:offsetClosed(center,ROAD_HALF),edgeOut:offsetClosed(center,-ROAD_HALF)};
 }
+
 function drawFreeCopies2D(draw){
  const ix=Math.floor(cam.x/FREE_W),iy=Math.floor(cam.y/FREE_H);
  for(let x=ix-1;x<=ix+1;x++)for(let y=iy-1;y<=iy+1;y++)draw(x*FREE_W,y*FREE_H);
@@ -1414,57 +1411,23 @@ function drawFreeCityMarkings(is3D){
   const white=nightMode?'rgba(255,255,255,.92)':'rgba(250,250,250,.98)';
   const faint=nightMode?'rgba(255,255,255,.45)':'rgba(255,255,255,.62)';
   const dash=(a,b,w=2.8)=>line([a,b],w,white,[20,17]);
-  // Outer ring centre markings, interrupted at junctions.
-  for(const [a,b] of [
-   [[105,44],[540,44]],[[740,44],[1175,44]],[[105,676],[540,676]],[[740,676],[1175,676]],
-   [[44,105],[44,275]],[[44,485],[44,655]],[[1236,105],[1236,275]],[[1236,485],[1236,655]]
-  ])dash(a,b,3.2);
-  // Kerb boundaries, also broken where streets meet.
-  for(const [a,b] of [
-   [[100,2],[540,2]],[[740,2],[1180,2]],[[100,86],[540,86]],[[740,86],[1180,86]],
-   [[100,634],[540,634]],[[740,634],[1180,634]],[[100,718],[540,718]],[[740,718],[1180,718]],
-   [[2,100],[2,275]],[[2,485],[2,660]],[[86,100],[86,275]],[[86,485],[86,660]],
-   [[1194,100],[1194,275]],[[1194,485],[1194,660]],[[1278,100],[1278,275]],[[1278,485],[1278,660]]
-  ])line(a,2.2,curb);
-  // Cross-street centre lines.
-  dash([100,380],[530,380]);dash([750,380],[1180,380]);
-  dash([640,100],[640,275]);dash([640,485],[640,660]);
-  // Zebra bars perpendicular to the direction of traffic.
+  for(const [a,b] of [[[105,44],[540,44]],[[740,44],[1175,44]],[[105,676],[540,676]],[[740,676],[1175,676]],[[44,105],[44,275]],[[44,485],[44,655]],[[1236,105],[1236,275]],[[1236,485],[1236,655]]])dash(a,b,3.2);
+  for(const [a,b] of [[[100,2],[540,2]],[[740,2],[1180,2]],[[100,86],[540,86]],[[740,86],[1180,86]],[[100,634],[540,634]],[[740,634],[1180,634]],[[100,718],[540,718]],[[740,718],[1180,718]],[[2,100],[2,275]],[[2,485],[2,660]],[[86,100],[86,275]],[[86,485],[86,660]],[[1194,100],[1194,275]],[[1194,485],[1194,660]],[[1278,100],[1278,275]],[[1278,485],[1278,660]]])line([a,b],2.2,curb);
+  dash([100,380],[530,380]);dash([750,380],[1180,380]);dash([640,100],[640,275]);dash([640,485],[640,660]);
   const acrossHorizontal=(x)=>{for(let i=0;i<7;i++){const xx=x+i*8;line([[xx,330],[xx,430]],5.2,white);}};
   const acrossVertical=(y)=>{for(let i=0;i<7;i++){const yy=y+i*8;line([[590,yy],[690,yy]],5.2,white);}};
-  acrossHorizontal(500);acrossHorizontal(700);
-  acrossVertical(270);acrossVertical(430);
-  // Stop bars before crossings.
+  acrossHorizontal(500);acrossHorizontal(700);acrossVertical(270);acrossVertical(430);
   for(const x of [488,788])line([[x,330],[x,430]],3.4,white);
   for(const y of [258,512])line([[590,y],[690,y]],3.4,white);
-  // Parking bays: one row, open at the access aisle.
   for(const b of [{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}]){
-   const x=b.x+135,y=b.y+135,w=400,h=95;
-   line([[x,y],[x+w,y]],3,white);
+   const x=b.x+135,y=b.y+135,w=400,h=95;line([[x,y],[x+w,y]],3,white);
    for(let i=0;i<=4;i++)line([[x+i*100,y],[x+i*100,y+h]],3,white);
    line([[x,y+h],[x+w,y+h]],2,faint);
   }
-  // Internal road edges and lane guidance.
   line([[100,326],[530,326]],2,curb);line([[750,326],[1180,326]],2,curb);
   line([[100,434],[530,434]],2,curb);line([[750,434],[1180,434]],2,curb);
   line([[586,100],[586,275]],2,curb);line([[694,100],[694,275]],2,curb);
   line([[586,485],[586,660]],2,curb);line([[694,485],[694,660]],2,curb);
- }
- for(const x0 of [546,694]){
-  for(let i=0;i<6;i++)line([[x0+i*7,326],[x0+i*7,434]],5,white);
- }
- // Стоп-линии перед переходами.
- line([[586,278],[694,278]],3,white);
- line([[586,482],[694,482]],3,white);
- line([[530,326],[530,434]],3,white);
- line([[750,326],[750,434]],3,white);
- // Парковочные места: ровные перпендикулярные линии с открытым въездом.
- for(const b of [{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}]){
-  const x=b.x+135,y=b.y+135;
-  line([[x,y],[x+400,y]],3,white);
-  for(let i=0;i<=4;i++)line([[x+i*100,y],[x+i*100,y+95]],3,white);
-  line([[x,y+95],[x+400,y+95]],2,nightMode?'rgba(255,255,255,.38)':'rgba(255,255,255,.55)');
- }
 }
 
 // Туман: дальние объекты в 3D смешиваются с цветом горизонта

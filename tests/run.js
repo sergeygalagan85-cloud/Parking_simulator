@@ -12,6 +12,16 @@ const game = loadGame(path.join(outDir, 'index.html'));
 const { LEVELS, runtime, state, keys, CAR, PPM } = game;
 const DT = 1 / 60;
 function rectCornersOf(r) { return [[r.x - r.w/2, r.y - r.h/2], [r.x + r.w/2, r.y - r.h/2], [r.x + r.w/2, r.y + r.h/2], [r.x - r.w/2, r.y + r.h/2]].map(([x, y]) => { const c = Math.cos(r.angle), s = Math.sin(r.angle); const dx = x - r.x, dy = y - r.y; return [r.x + dx * c - dy * s, r.y + dx * s + dy * c]; }); }
+function polygonsOverlap(a, b) {
+  for (const poly of [a, b]) for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length];
+    const axis = [-(q[1] - p[1]), q[0] - p[0]];
+    const project = points => points.map(v => v[0] * axis[0] + v[1] * axis[1]);
+    const pa = project(a), pb = project(b);
+    if (Math.max(...pa) < Math.min(...pb) || Math.max(...pb) < Math.min(...pa)) return false;
+  }
+  return true;
+}
 function carCornersOf(st) { const hl = CAR.length/2, hw = CAR.width/2, c = Math.cos(st.angle), s = Math.sin(st.angle); return [[hl,hw],[hl,-hw],[-hl,-hw],[-hl,hw]].map(([x,y]) => [st.x + x*c - y*s, st.y + x*s + y*c]); }
 let failed = 0;
 function test(name, fn) {
@@ -109,7 +119,7 @@ test('свободный городской трафик не пересекае
     }
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
       const a = all[i], b = all[j];
-      if (game.polygonsCollide(game.carCorners(a.x, a.y, a.angle), game.carCorners(b.x, b.y, b.angle))) overlapFrames++;
+      if (polygonsOverlap(carCornersOf(a), carCornersOf(b))) overlapFrames++;
     }
   }
   assert.strictEqual(overlapFrames, 0, 'полные прямоугольные габариты машин пересеклись');

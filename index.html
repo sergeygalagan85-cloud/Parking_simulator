@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v54 — Парковка игрока</title>
+<title>Парковка C5 Aircross v55 — Парковка игрока</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v54';
+ const VERSION = 'v55';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -858,11 +858,15 @@ if(t.parked)continue;
 const ahead = aheadDistance(t, lvl);
 let target = t.base;
 if (ahead < 40) target = 0; else if (ahead < 120) target = t.base * 0.5;
+// На дугах снижаем скорость, чтобы бот не выносило наружу и не срезал встречную полосу.
+const turnErr = Math.abs(angleDiff(t.angle, Math.atan2(t.path[t.wp][1] - t.y, t.path[t.wp][0] - t.x)));
+if (turnErr > 0.55) target = Math.min(target, t.base * 0.45);
+else if (turnErr > 0.28) target = Math.min(target, t.base * 0.7);
 t.braking = target < t.v - 0.5 || t.v < 0.5; // стоп-сигналы трафика
 const accel = target < t.v ? 140 : 45;
 t.v += clamp(target - t.v, -accel * dt, accel * dt);
 const n = t.path.length; let tgt = t.path[t.wp];
-if (Math.hypot(tgt[0] - t.x, tgt[1] - t.y) < 40) { t.wp = (t.wp + 1) % n; tgt = t.path[t.wp]; }
+if (Math.hypot(tgt[0] - t.x, tgt[1] - t.y) < 16) { t.wp = (t.wp + 1) % n; tgt = t.path[t.wp]; }
 const desired = Math.atan2(tgt[1] - t.y, tgt[0] - t.x);
 const err = angleDiff(t.angle, desired);
 const wantSteer = clamp(err * 1.6, -CAR.maxWheelAngle * 0.9, CAR.maxWheelAngle * 0.9);
@@ -1256,7 +1260,7 @@ else groups.push(...splitBox(obs));
 const rt = { groups, props: buildProps(idx), center: null, lane: null, edgeIn: null, edgeOut: null };
 if (lvl.route) {
 rt.center = roundedRoute(lvl.route.corners, lvl.route.r);
-rt.lane = resampleClosed(offsetClosed(rt.center, LANE_OFFSET), 60);
+rt.lane = resampleClosed(offsetClosed(rt.center, LANE_OFFSET), 16);
 rt.edgeIn = offsetClosed(rt.center, ROAD_HALF);
 rt.edgeOut = offsetClosed(rt.center, -ROAD_HALF);
 }
@@ -1408,10 +1412,11 @@ function makeFreeCityRuntime(lvl){
     groups.push({x:o.x,y:o.y,ang:0,specs});
    }
   }
-  const center=roundedRoute(lvl.route.corners,lvl.route.r);
-  const laneIn=resampleClosed(offsetClosed(center,22),24);
-  const laneOut=resampleClosed(offsetClosed(center,-22),24).reverse();
-  return {groups,props:[],center,lanes:[laneIn,laneOut],lane:laneIn,edgeIn:offsetClosed(center,44),edgeOut:offsetClosed(center,-44)};
+  const center=roundedRoute(lvl.route.corners,165);
+  // Два встречных потока разведены на 52 px: ширина машины 44.6 px, остаётся зазор.
+  const laneIn=resampleClosed(offsetClosed(center,26),16);
+  const laneOut=resampleClosed(offsetClosed(center,-26),16).reverse();
+  return {groups,props:[],center,lanes:[laneIn,laneOut],lane:laneIn,edgeIn:offsetClosed(center,52),edgeOut:offsetClosed(center,-52)};
 }
 
 function drawFreeCopies2D(draw){

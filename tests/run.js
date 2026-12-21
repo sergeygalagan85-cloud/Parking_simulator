@@ -101,6 +101,13 @@ test('парковка игрока переводит место из free в p
   game.loadFreeMode();
   const slot = game.freeCity.parkingSlots.find(s => s.status === 'free' && !s.occupied);
   assert.ok(slot, 'нет свободного парковочного места');
+  assert.ok(slot.w >= 2 * CAR.length, 'параллельное место короче двух длин автомобиля');
+  assert.ok(slot.h >= CAR.width + 20, 'недостаточно бокового пространства для выхода');
+  assert.strictEqual(game.freeCity.parkingSlots.length, 8, 'ожидалось два места на каждый из четырёх кварталов');
+  for (const s of game.freeCity.parkingSlots) {
+    if (s.x < 640) assert.ok(586 - (s.x + s.w / 2) >= CAR.length / 2 - 1, 'парковочный ряд слева слишком близко к перекрёстку');
+    else assert.ok((s.x - s.w / 2) - 694 >= CAR.length / 2 - 1, 'парковочный ряд справа слишком близко к перекрёстку');
+  }
   Object.assign(state, { x: slot.x, y: slot.y, angle: slot.angle || 0, speed: 0 });
   for (let i = 0; i < 60; i++) game.stepPhysics(DT);
   assert.strictEqual(slot.status, 'player', 'место не перешло в состояние игрока');
@@ -108,9 +115,13 @@ test('парковка игрока переводит место из free в p
   assert.strictEqual(game.freeParkingResultShown, true, 'результат парковки не показан');
   assert.ok(Number.isFinite(slot.lastScore), 'оценка парковки не сохранена');
   const score = slot.lastScore;
-  state.x = slot.x + 160; state.y = slot.y; state.speed = 0;
+  state.x = slot.x + 120; state.y = slot.y; state.speed = 0;
   game.stepPhysics(DT);
-  assert.strictEqual(slot.status, 'bot', 'после выезда место не перешло к боту');
+  assert.strictEqual(slot.status, 'player', 'бот появился до освобождения места кузовом');
+  assert.strictEqual(slot.pendingBot, true, 'ожидание безопасного выезда не включено');
+  state.x = slot.x + 190;
+  game.stepPhysics(DT);
+  assert.strictEqual(slot.status, 'bot', 'после полного выезда место не перешло к боту');
   assert.strictEqual(slot.occupied, true);
   assert.ok(slot.bot && slot.bot.parked, 'бот не создан на освобождённом месте');
   assert.ok(game.traffic().includes(slot.bot), 'бот не добавлен в городской трафик');
@@ -245,17 +256,18 @@ test('пешеход ждёт у зебры движущийся автомоб�
 test('пешеходы свободного города ходят по тротуарам и переходят только по зебрам', () => {
   game.loadFreeMode();
   const route = game.pedestrians[0].cityRoute;
+  assert.strictEqual(game.pedestrians.length, 1, 'в городе должно быть только одно одновременно движущееся лицо');
   const horizontalCrossing = route.some((a, i) => {
     const b = route[i + 1]; if (!b || Math.abs(a[0] - b[0]) > 0.01) return false;
-    return (a[0] >= 492 && a[0] <= 555 || a[0] >= 708 && a[0] <= 771) &&
+    return (a[0] === 480 || a[0] === 800) &&
       Math.min(a[1], b[1]) <= 332 && Math.max(a[1], b[1]) >= 428;
   });
   const verticalCrossing = route.some((a, i) => {
     const b = route[i + 1]; if (!b || Math.abs(a[1] - b[1]) > 0.01) return false;
-    return (a[1] >= 244 && a[1] <= 307 || a[1] >= 452 && a[1] <= 515) &&
+    return (a[1] === 220 || a[1] === 540) &&
       Math.min(a[0], b[0]) <= 592 && Math.max(a[0], b[0]) >= 688;
   });
-  assert.ok(horizontalCrossing && verticalCrossing, 'маршрут не использует оба направления зебр');
+  assert.ok(horizontalCrossing && verticalCrossing, 'маршрут не использует вынесенные зебры');
   const buildings = game.freeCity.obstacles.filter(o => o.type === 'building');
   for (let i = 0; i < Math.round(60 / DT); i++) game.stepPhysics(DT);
   for (const p of game.pedestrians) {

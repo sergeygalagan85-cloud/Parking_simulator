@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v47 — Парковка игрока</title>
+<title>Парковка C5 Aircross v48 — Парковка игрока</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -254,7 +254,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v47';
+ const VERSION = 'v48';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1268,19 +1268,38 @@ let freeParkingResultShown=false;
 function buildFreeCity(){
  if(freeCity.built)return;
  const add=(x,y,w,h,type,extra={})=>freeCity.obstacles.push({x,y,w,h,type,...extra});
+ // Центральные улицы: вертикальная полоса x=586..694, горизонтальная y=326..434.
+ // Внешняя проезжая часть проходит за бордюрами x=86/1194 и y=86/634.
+ // Поэтому каждый объект размещаем только внутри своего квартала.
  const blocks=[{x:88,y:88},{x:694,y:88},{x:88,y:434},{x:694,y:434}];
  const layouts=[
-  [{x:115,y:47,w:166,h:82,hz:88},{x:385,y:42,w:142,h:76,hz:82}],
-  [{x:78,y:35,w:125,h:95,hz:96},{x:280,y:40,w:210,h:70,hz:76}],
-  [{x:95,y:35,w:190,h:68,hz:72},{x:365,y:28,w:132,h:88,hz:90}],
-  [{x:70,y:32,w:145,h:74,hz:78},{x:300,y:50,w:115,h:62,hz:66},{x:455,y:32,w:75,h:82,hz:84}]
+  [{x:115,y:97,w:166,h:82,hz:88},{x:330,y:97,w:142,h:76,hz:82}],
+  [{x:78,y:97,w:125,h:95,hz:96},{x:280,y:97,w:190,h:70,hz:76}],
+  [{x:95,y:66,w:190,h:68,hz:72},{x:345,y:66,w:132,h:88,hz:90}],
+  [{x:70,y:32,w:145,h:74,hz:78},{x:270,y:50,w:115,h:62,hz:66},{x:420,y:32,w:72,h:82,hz:84}]
  ];
  const walls=['#b8aa94','#9eabb5','#c1b6a4','#a7a29a'],parkXs=[75,195,315,435];
  blocks.forEach((b,k)=>{
-  for(const spec of layouts[k])add(b.x+spec.x,b.y+spec.y,spec.w,spec.h,'building',{color:walls[k],height:spec.hz,style:k});
-  parkXs.forEach(dx=>freeCity.parkingSlots.push({x:b.x+dx,y:b.y+160,w:116,h:60,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k}));
-  const trees=[[[38,105],[270,105],[455,105]],[[38,105],[250,105],[455,105]],[[38,105],[270,105],[455,105]],[[38,105],[250,105],[455,105]]][k];
-  for(const [tx,ty] of trees)add(b.x+tx,b.y+ty,22,22,'tree');
+  for(const spec of layouts[k]){
+   const x=b.x+spec.x,y=b.y+spec.y;
+   // Защитная проверка: дом не должен заходить на центральную или внешнюю дорогу.
+   if(x-spec.w/2<96||x+spec.w/2>1184||y-spec.h/2<96||y+spec.h/2>624||
+      (x+spec.w/2>584&&x-spec.w/2<696)||(y+spec.h/2>324&&y-spec.h/2<436))continue;
+   add(x,y,spec.w,spec.h,'building',{color:walls[k],height:spec.hz,style:k});
+  }
+  parkXs.forEach(dx=>{
+   const x=b.x+dx,y=b.y+(k<2?180:156);
+   if(x-58<96||x+58>1184||y-30<96||y+30>624||
+      (x+58>584&&x-58<696)||(y+30>324&&y-30<436))return;
+   freeCity.parkingSlots.push({x,y,w:116,h:60,angle:0,bot:null,playerInside:false,pendingBotAt:0,zone:k});
+  });
+  const trees=[];
+  for(const [tx,ty] of trees){
+   const x=b.x+tx,y=b.y+ty;
+   if(x-18<96||x+18>1184||y-18<96||y+18>624||
+      (x+18>584&&x-18<696)||(y+18>324&&y-18<436))continue;
+   add(x,y,22,22,'tree');
+  }
  });
  freeCity.built=true;
 }

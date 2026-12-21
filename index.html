@@ -1285,7 +1285,7 @@ function buildFreeCity(){
    add(x,y,spec.w,spec.h,'building',{color:walls[k],height:spec.hz,style:k});
   }
   parkXs.forEach(dx=>{
-   const x=b.x+dx,y=b.y+(k<2?260:130);
+   const x=b.x+dx,y=b.y+(k<2?172:130);
    // Свободная полоса между парковкой, зданиями и широким тротуаром.
    if(x-58<96||x+58>1184||y-30<96||y+30>(k<2?594:594)||
       (x+58>584&&x-58<696)||(y+30>324&&y-30<436))return;

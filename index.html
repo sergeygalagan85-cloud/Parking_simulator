@@ -1265,8 +1265,8 @@ function buildFreeCity(){
   add(b.x+390,b.y+35,100,50,'building',{color:walls[(k+1)%4],height:92});
   add(b.x+110,b.y+235,100,50,'building',{color:walls[(k+2)%4],height:70});
   add(b.x+390,b.y+235,100,50,'building',{color:walls[(k+3)%4],height:84});
-  for(let row=0;row<2;row++)for(let col=0;col<4;col++){
-   const x=b.x+160+col*110,y=b.y+125+row*55,i=row*4+col;
+  for(let row=0;row<2;row++)for(let col=0;col<3;col++){
+   const x=b.x+185+col*110,y=b.y+125+row*55,i=row*3+col;
    add(x,y,100,42,'car',{angle:0,color:paints[(k*3+i)%paints.length]});
   }
   for(const [x,y] of [[300,75],[55,160],[560,160]])add(b.x+x,b.y+y,30,30,'tree');
@@ -1291,7 +1291,7 @@ function drawFreeCityStatic(){
  for(const b of [{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}]){
   const x=b.x,y=b.y;
   gPoly([[x+135,y+112],[x+455,y+112],[x+455,y+204],[x+135,y+204]],nightMode?'#263a32':'#426047');
-  for(let i=0;i<4;i++){const px=x+108+i*110;gLine([[px,y+111],[px,y+153]],2,'rgba(255,255,255,.75)',null);gLine([[px,y+169],[px,y+205]],2,'rgba(255,255,255,.75)',null);}
+  for(let i=0;i<3;i++){const px=x+135+i*110;gLine([[px,y+111],[px,y+153]],2,'rgba(255,255,255,.75)',null);gLine([[px,y+169],[px,y+205]],2,'rgba(255,255,255,.75)',null);}
   gLine([[x+135,y+153],[x+455,y+153]],2,'rgba(255,255,255,.4)',[12,8]);
   gPoly([[x+260,y+119],[x+345,y+119],[x+345,y+143],[x+260,y+143]],'#477b4c');
   gPoly([[x+260,y+176],[x+345,y+176],[x+345,y+198],[x+260,y+198]],'#477b4c');

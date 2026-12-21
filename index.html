@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v35 — онлайн</title>
+<title>Парковка C5 Aircross v37 — онлайн</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -244,7 +244,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v36';
+ const VERSION = 'v37';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -268,7 +268,7 @@
  const WORLD_RECT = { x: WORLD_W / 2, y: WORLD_H / 2, w: WORLD_W, h: WORLD_H, angle: 0 };
  const SENSOR_MAX = 3.0 * PPM;
  const WIN_ANGLE_TOL = 0.24;
- const ZOOM_MIN = 0.5, ZOOM_MAX = 3;
+ const ZOOM_MIN = 0.25, ZOOM_MAX = 3;
  const NEAR = 6;
  const GROUND_Z = 0.3;
  const FRAME_MARGIN = 60;
@@ -1154,7 +1154,7 @@ for (const f of faces) {
 const fc = centroid(f.pts); if (v3dot(f.n, v3sub(c3.P, fc)) <= 0) continue;
 const lit = Math.max(0, v3dot(f.n, LIGHT)); const k = 0.45 + 0.55 * lit;
 const scr = projectPoly(f.pts.map(toCam));
-if (scr) { const dz = toCam(fc)[2]; fillScreen(scr, fogFill(shade(s.color, k), dz), fogFill(shade(s.color, k * 0.7), dz)); }
+if (scr) { const dz = toCam(fc)[2]; const oldAlpha = ctx.globalAlpha; ctx.globalAlpha = oldAlpha * (Number.isFinite(s.alpha) ? clamp(s.alpha, 0.12, 1) : 1); fillScreen(scr, fogFill(shade(s.color, k), dz), fogFill(shade(s.color, k * 0.7), dz)); ctx.globalAlpha = oldAlpha; }
 }
 }
 function makeCarGroup(x, y, ang, paint, steer = 0, braking = false, turnSignal = 0) {
@@ -1257,19 +1257,23 @@ const freeCity={obstacles:[],built:false};
 function buildFreeCity(){
  if(freeCity.built)return;
  const add=(x,y,w,h,type,extra={})=>freeCity.obstacles.push({x,y,w,h,type,...extra});
+ // Каждый двор занимает собственную зону между центральными и внешними дорогами.
+ // Все статические объекты лежат внутри квартала; проезжие коридоры остаются свободными.
  const blocks=[{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}];
  const walls=['#687482','#82776b','#596777','#8b8175'];
  const paints=['#e5e7eb','#b91c1c','#1d4ed8','#0f766e','#d97706','#475569','#7c3aed','#f1f5f9','#334155','#a16207'];
  blocks.forEach((b,k)=>{
-  add(b.x+110,b.y+35,100,50,'building',{color:walls[k],height:78});
-  add(b.x+390,b.y+35,100,50,'building',{color:walls[(k+1)%4],height:92});
-  add(b.x+110,b.y+235,100,50,'building',{color:walls[(k+2)%4],height:70});
-  add(b.x+390,b.y+235,100,50,'building',{color:walls[(k+3)%4],height:84});
+  // Два здания в глубине двора, с отдельными пятнами застройки.
+  add(b.x+105,b.y+48,112,68,'building',{color:walls[k],height:76});
+  add(b.x+395,b.y+48,112,68,'building',{color:walls[(k+1)%4],height:88});
+  // Шесть парковочных мест в центральной парковочной площадке.
   for(let row=0;row<2;row++)for(let col=0;col<3;col++){
-   const x=b.x+185+col*110,y=b.y+125+row*55,i=row*3+col;
-   add(x,y,100,42,'car',{angle:0,color:paints[(k*3+i)%paints.length]});
+   const x=b.x+150+col*110,y=b.y+145+row*60,i=row*3+col;
+   add(x,y,96,40,'car',{angle:0,color:paints[(k*3+i)%paints.length]});
   }
-  for(const [x,y] of [[300,75],[55,160],[560,160]])add(b.x+x,b.y+y,30,30,'tree');
+  // Деревья вынесены на боковые газоны, вне парковочных рядов и дорог.
+  for(const [dx,dy] of [[65,145],[445,145],[65,220],[445,220]])
+   add(b.x+dx,b.y+dy,24,24,'tree');
  });
  freeCity.built=true;
 }
@@ -1281,6 +1285,7 @@ function freeObstacleCopies(x,y){
 }
 function drawFreeCityStatic(){
  const road=nightMode?'#151d29':'#303b4b',walk=nightMode?'#59636d':'#a7a29a';
+ // Непрерывные главные улицы и поперечные проезды.
  for(const [x,y,w,h] of [[0,0,FREE_W,88],[0,FREE_H-88,FREE_W,88],[0,0,88,FREE_H],[FREE_W-88,0,88,FREE_H],[0,326,FREE_W,108],[586,0,108,FREE_H]])gPoly([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],road);
  for(const y of [84,322,434,672])gLine([[0,y],[FREE_W,y]],5,walk,[14,8]);
  for(const x of [84,582,698,1196])gLine([[x,0],[x,FREE_H]],5,walk,[14,8]);
@@ -1290,11 +1295,21 @@ function drawFreeCityStatic(){
  gLine([[640,440],[640,660]],2,'rgba(255,255,255,.55)',[22,18]);
  for(const b of [{x:70,y:70},{x:710,y:70},{x:70,y:430},{x:710,y:430}]){
   const x=b.x,y=b.y;
-  gPoly([[x+135,y+112],[x+455,y+112],[x+455,y+204],[x+135,y+204]],nightMode?'#263a32':'#426047');
-  for(let i=0;i<3;i++){const px=x+135+i*110;gLine([[px,y+111],[px,y+153]],2,'rgba(255,255,255,.75)',null);gLine([[px,y+169],[px,y+205]],2,'rgba(255,255,255,.75)',null);}
-  gLine([[x+135,y+153],[x+455,y+153]],2,'rgba(255,255,255,.4)',[12,8]);
-  gPoly([[x+260,y+119],[x+345,y+119],[x+345,y+143],[x+260,y+143]],'#477b4c');
-  gPoly([[x+260,y+176],[x+345,y+176],[x+345,y+198],[x+260,y+198]],'#477b4c');
+  // Газоны по краям двора.
+  gPoly([[x+48,y+112],[x+82,y+112],[x+82,y+244],[x+48,y+244]],nightMode?'#263a32':'#426047');
+  gPoly([[x+430,y+112],[x+464,y+112],[x+464,y+244],[x+430,y+244]],nightMode?'#263a32':'#426047');
+  // Парковочная площадка и шесть чётко размеченных мест.
+  gPoly([[x+100,y+120],[x+430,y+120],[x+430,y+252],[x+100,y+252]],nightMode?'#263a32':'#426047');
+  gLine([[x+100,y+120],[x+430,y+120],[x+430,y+252],[x+100,y+252],[x+100,y+120]],2,'rgba(226,232,240,.55)',null);
+  for(let row=0;row<2;row++){
+   const yy=y+120+row*66;
+   for(let col=0;col<3;col++){
+    const xx=x+100+col*110;
+    gLine([[xx+5,yy+5],[xx+105,yy+5]],2,'rgba(255,255,255,.78)',null);
+    gLine([[xx+5,yy+61],[xx+105,yy+61]],2,'rgba(255,255,255,.45)',null);
+   }
+  }
+  gLine([[x+100,y+186],[x+430,y+186]],2,'rgba(255,255,255,.45)',[12,8]);
  }
 }
 function makeFreeCityRuntime(lvl){
@@ -1305,8 +1320,8 @@ function makeFreeCityRuntime(lvl){
   else if(o.type==='building'){
    const h=o.height||80;
    groups.push({x:o.x,y:o.y,ang:0,specs:[
-    {x:o.x,y:o.y,ang:0,base:rectLocal(o.w/2,o.h/2),top:null,z0:0,z1:h,color:o.color||'#687482'},
-    {x:o.x,y:o.y,ang:0,base:rectLocal(o.w/2-5,o.h/2-5),top:null,z0:h,z1:h+5,color:'#374151'}
+    {x:o.x,y:o.y,ang:0,base:rectLocal(o.w/2,o.h/2),top:null,z0:0,z1:h,color:o.color||'#687482',alpha:0.48},
+    {x:o.x,y:o.y,ang:0,base:rectLocal(o.w/2-5,o.h/2-5),top:null,z0:h,z1:h+5,color:'#374151',alpha:0.26}
    ]});
   }
  }
@@ -1694,7 +1709,7 @@ const yaw = cam.yaw; const base = CAM3[mode]; const D = base.D; const H = base.H
 const P = [cam.x - Math.cos(yaw) * D, cam.y - Math.sin(yaw) * D, H];
 const Q = [cam.x + Math.cos(yaw) * 30, cam.y + Math.sin(yaw) * 30, 14];
 const F = v3norm(v3sub(Q, P)); const R = v3norm(v3cross([0, 0, 1], F)); const U = v3cross(F, R);
-const focal = viewH * 0.95 * clamp(cam.scale, 0.4, 2.0);
+const focal = viewH * 0.95 * clamp(cam.scale, 0.2, 2.0);
 c3 = { P, F, R, U, focal, cx: viewW / 2 + shakeX, cy: viewH / 2 + shakeY };
 }
 // Контактная тень под машиной: мягкий широкий слой и тёмное ядро под колёсами

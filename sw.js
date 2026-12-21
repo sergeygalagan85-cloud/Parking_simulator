@@ -1,9 +1,9 @@
-const CACHE = 'c5-parking-pwa-v18';
-const SW_VERSION = 'v60';
+const CACHE = 'c5-parking-pwa-v19';
+const SW_VERSION = 'v61';
 const BASE = self.registration.scope;
 const INDEX = new URL('index.html', BASE).href;
 const SHELL = [BASE, INDEX, new URL('manifest.webmanifest', BASE).href, new URL('icon.svg', BASE).href];
-// v60: добавлены тактильные понижения бордюров у пешеходных переходов.
+// v61: постоянный счёт городской парковки и защита от повторного начисления.
 
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();

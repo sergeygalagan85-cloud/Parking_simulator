@@ -115,7 +115,7 @@ test('парковка игрока переводит место из free в p
     assert.strictEqual(row.length,expected,'неверное количество мест в квартале '+zone);
   }
   const prototype=game.freeCity.parkingSlots.filter(s=>s.zone===0);
-  assert.deepStrictEqual(prototype.map(s=>s.kind).sort(),['parallel','parallel','perpendicular'],'в первом квартале должны быть разные типы парковки');
+  assert.strictEqual(Array.from(prototype, s => s.kind).sort().join(','),'parallel,parallel,perpendicular','в первом квартале должны быть разные типы парковки');
   const obstacles=game.freeCity.obstacles.filter(o=>(o.type==='building'||o.type==='bench')&&o.x<600&&o.y<400);
   for(const s of prototype){
     const c=Math.cos(s.angle||0),sn=Math.sin(s.angle||0),hx=Math.abs(c)*s.w/2+Math.abs(sn)*s.h/2,hy=Math.abs(sn)*s.w/2+Math.abs(c)*s.h/2;

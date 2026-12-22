@@ -1146,7 +1146,7 @@ function buildFreeCity(){
   if(k===0){
    freeCity.parkingSlots.push(
     {x:350,y:275,w:FREE_PARK_LENGTH,h:FREE_PARK_WIDTH,angle:0,kind:'parallel',instruction:'Параллельно бордюру: включи правый поворотник, остановись рядом с местом, сдай назад с поворотом руля к бордюру, затем выровняй колёса.' ,bot:null,playerInside:false,pendingBot:false,status:'free',zone:k},
-    {x:525,y:245,w:FREE_PARK_LENGTH,h:FREE_PARK_WIDTH,angle:Math.PI/2,kind:'perpendicular',instruction:'Перпендикулярно: проедь немного дальше места, включи правый поворотник, поверни в карман и выровняй автомобиль по боковым линиям.',bot:null,playerInside:false,pendingBot:false,status:'free',zone:k}
+    {x:500,y:290,w:FREE_PARK_LENGTH,h:FREE_PARK_WIDTH,angle:Math.PI/2,kind:'perpendicular',instruction:'Перпендикулярно: проедь немного дальше места, включи правый поворотник, поверни в карман и выровняй автомобиль по боковым линиям.',bot:null,playerInside:false,pendingBot:false,status:'free',zone:k}
    );
   }
   // v52: по одному дереву в безопасных внутренних карманах четырёх дворов.
@@ -1486,9 +1486,13 @@ function drawFreeCityMarkings(is3D){
   zebraAcrossHorizontal(448);zebraAcrossHorizontal(768);
   zebraAcrossVertical(188);zebraAcrossVertical(508);
   for(const slot of freeCity.parkingSlots){
-   const x=slot.x,y=slot.y,w=slot.w/2,h=slot.h/2;
-   line([[x-w,y-h],[x-w,y+h]],2.8,white);line([[x+w,y-h],[x+w,y+h]],2.8,white);
-   line([[x-w,y-h],[x+w,y-h]],2.8,white);
+   const corners=getRectCorners(slot.x,slot.y,slot.w,slot.h,slot.angle||0).map(p=>[p.x,p.y]);
+   line([...corners,corners[0]],2.8,white);
+   // Короткая поперечная отметка у въезда; обе линии повёрнуты вместе с местом.
+   const c=Math.cos(slot.angle||0),sn=Math.sin(slot.angle||0),half=slot.w/2;
+   const a=[slot.x+c*half-sn*slot.h/2,slot.y+sn*half+c*slot.h/2];
+   const b=[slot.x+c*half+sn*slot.h/2,slot.y+sn*half-c*slot.h/2];
+   line([a,b],2.8,white);
   }
   line([[100,326],[530,326]],2,curb);line([[750,326],[1180,326]],2,curb);
   line([[100,434],[530,434]],2,curb);line([[750,434],[1180,434]],2,curb);

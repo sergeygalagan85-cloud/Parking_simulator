@@ -104,14 +104,22 @@ test('парковка игрока переводит место из free в p
   assert.ok(slot, 'нет свободного парковочного места');
   assert.strictEqual(slot.w, 5.5 * PPM, 'длина места не соответствует белорусскому нормативному ориентиру 5,5 м');
   assert.strictEqual(slot.h, 2.5 * PPM, 'ширина места не соответствует белорусскому нормативу 2,5 м');
-  assert.strictEqual(game.freeCity.parkingSlots.length, 4, 'ожидалось одно отдельное место на каждый из четырёх кварталов');
+  assert.strictEqual(game.freeCity.parkingSlots.length, 6, 'ожидалось три учебных места в первом квартале и по одному в остальных');
   for (const s of game.freeCity.parkingSlots) {
-    if (s.x < 640) assert.ok(586 - (s.x + s.w / 2) >= CAR.length / 2 - 1, 'парковочный ряд слева слишком близко к перекрёстку');
-    else assert.ok((s.x - s.w / 2) - 694 >= CAR.length / 2 - 1, 'парковочный ряд справа слишком близко к перекрёстку');
+    const c=Math.cos(s.angle||0),sn=Math.sin(s.angle||0),halfX=Math.abs(c)*s.w/2+Math.abs(sn)*s.h/2;
+    if (s.x < 640) assert.ok(586 - (s.x + halfX) >= CAR.length / 2 - 1, 'парковочное место слева слишком близко к перекрёстку');
+    else assert.ok((s.x - halfX) - 694 >= CAR.length / 2 - 1, 'парковочное место справа слишком близко к перекрёстку');
   }
-  for (const zone of [0,1,2,3]) {
+  for (const [zone,expected] of [[0,3],[1,1],[2,1],[3,1]]) {
     const row=game.freeCity.parkingSlots.filter(s=>s.zone===zone);
-    assert.strictEqual(row.length,1,'в квартале должно быть ровно одно отдельное место');
+    assert.strictEqual(row.length,expected,'неверное количество мест в квартале '+zone);
+  }
+  const prototype=game.freeCity.parkingSlots.filter(s=>s.zone===0);
+  assert.deepStrictEqual(prototype.map(s=>s.kind).sort(),['parallel','parallel','perpendicular'],'в первом квартале должны быть разные типы парковки');
+  const obstacles=game.freeCity.obstacles.filter(o=>(o.type==='building'||o.type==='bench')&&o.x<600&&o.y<400);
+  for(const s of prototype){
+    const c=Math.cos(s.angle||0),sn=Math.sin(s.angle||0),hx=Math.abs(c)*s.w/2+Math.abs(sn)*s.h/2,hy=Math.abs(sn)*s.w/2+Math.abs(c)*s.h/2;
+    for(const o of obstacles){const ox=Math.abs(s.x-o.x),oy=Math.abs(s.y-o.y);assert.ok(ox>=hx+o.w/2||oy>=hy+o.h/2,'парковочное место пересекается с домом или скамейкой');}
   }
   Object.assign(state, { x: slot.x, y: slot.y, angle: slot.angle || 0, speed: 0 });
   for (let i = 0; i < 60; i++) game.stepPhysics(DT);

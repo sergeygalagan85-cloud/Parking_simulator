@@ -102,17 +102,16 @@ test('парковка игрока переводит место из free в p
   game.loadFreeMode();
   const slot = game.freeCity.parkingSlots.find(s => s.status === 'free' && !s.occupied);
   assert.ok(slot, 'нет свободного парковочного места');
-  assert.ok(slot.w >= 2 * CAR.length, 'параллельное место короче двух длин автомобиля');
-  assert.ok(slot.h >= CAR.width + 20, 'недостаточно бокового пространства для выхода');
-  assert.strictEqual(game.freeCity.parkingSlots.length, 8, 'ожидалось два места на каждый из четырёх кварталов');
+  assert.strictEqual(slot.w, 5.5 * PPM, 'длина места не соответствует белорусскому нормативному ориентиру 5,5 м');
+  assert.strictEqual(slot.h, 2.5 * PPM, 'ширина места не соответствует белорусскому нормативу 2,5 м');
+  assert.strictEqual(game.freeCity.parkingSlots.length, 4, 'ожидалось одно отдельное место на каждый из четырёх кварталов');
   for (const s of game.freeCity.parkingSlots) {
     if (s.x < 640) assert.ok(586 - (s.x + s.w / 2) >= CAR.length / 2 - 1, 'парковочный ряд слева слишком близко к перекрёстку');
     else assert.ok((s.x - s.w / 2) - 694 >= CAR.length / 2 - 1, 'парковочный ряд справа слишком близко к перекрёстку');
   }
   for (const zone of [0,1,2,3]) {
-    const row=game.freeCity.parkingSlots.filter(s=>s.zone===zone).sort((a,b)=>a.x-b.x);
-    assert.strictEqual(row.length,2,'в квартале должно быть ровно два места');
-    assert.ok(row[1].x-row[0].x>=row[0].w,'парковочные зоны соседних мест пересекаются');
+    const row=game.freeCity.parkingSlots.filter(s=>s.zone===zone);
+    assert.strictEqual(row.length,1,'в квартале должно быть ровно одно отдельное место');
   }
   Object.assign(state, { x: slot.x, y: slot.y, angle: slot.angle || 0, speed: 0 });
   for (let i = 0; i < 60; i++) game.stepPhysics(DT);

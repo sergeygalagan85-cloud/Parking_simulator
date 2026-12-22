@@ -16,7 +16,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v73';
+ const VERSION = 'v74';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -880,6 +880,18 @@ if (pinchDist > 0 && d > 0) { zoomMul = clamp(zoomMul * (d / pinchDist), ZOOM_MI
 });
 const endPointer = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinchDist = 0; };
 canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('click',(e)=>{
+ if(!freeMode||VIEW_MODES[viewMode]!=='top')return;
+ const r=canvas.getBoundingClientRect();
+ const wx=(e.clientX-r.left-viewW/2-shakeX)/cam.scale+cam.x;
+ const wy=(e.clientY-r.top-viewH/2-shakeY)/cam.scale+cam.y;
+ const x=nearestFreeCopy(wx,state.x,FREE_W),y=nearestFreeCopy(wy,state.y,FREE_H);
+ const slot=freeCity.parkingSlots.find(s=>Math.abs(freeDelta(x-s.x,FREE_W))<=s.w/2+10&&Math.abs(freeDelta(y-s.y,FREE_H))<=s.h/2+10);
+ if(slot){
+  const title=slot.kind==='perpendicular'?'Перпендикулярная парковка':'Параллельная парковка';
+  setStatus('accent',title+' · '+(slot.instruction||'Заезжай медленно, ориентируясь по линиям места.'));
+ }
+});
 canvas.addEventListener('pointercancel', endPointer);
 function resizeView() {
 const r = canvas.getBoundingClientRect();
@@ -1130,6 +1142,13 @@ function buildFreeCity(){
   if(x-halfL<96||x+halfL>1184||y-halfW<96||y+halfW>624||
      (x+halfL>584&&x-halfL<696)||(y+halfW>324&&y-halfW<436))return;
   freeCity.parkingSlots.push({x,y,w:FREE_PARK_LENGTH,h:FREE_PARK_WIDTH,angle:0,bot:null,playerInside:false,pendingBot:false,pendingBotAt:0,zone:k,status:'free',lastScore:null,ownerId:null,ownerName:null});
+  // Первый квартал — учебный образец с тремя разными сценариями парковки.
+  if(k===0){
+   freeCity.parkingSlots.push(
+    {x:350,y:275,w:FREE_PARK_LENGTH,h:FREE_PARK_WIDTH,angle:0,kind:'parallel',instruction:'Параллельно бордюру: включи правый поворотник, остановись рядом с местом, сдай назад с поворотом руля к бордюру, затем выровняй колёса.' ,bot:null,playerInside:false,pendingBot:false,status:'free',zone:k},
+    {x:520,y:245,w:FREE_PARK_LENGTH,h:FREE_PARK_WIDTH,angle:Math.PI/2,kind:'perpendicular',instruction:'Перпендикулярно: проедь немного дальше места, включи правый поворотник, поверни в карман и выровняй автомобиль по боковым линиям.',bot:null,playerInside:false,pendingBot:false,status:'free',zone:k}
+   );
+  }
   // v52: по одному дереву в безопасных внутренних карманах четырёх дворов.
   // Координаты выбраны в промежутках между зданиями, вне тротуаров и парковочных рядов.
   const trees=[
@@ -1629,6 +1648,12 @@ function drawFreeParkingDynamic(){
   const status=slot.status||(slot.parkedByPlayer?'player':slot.occupied?'bot':'free');
   const color=status==='player'?'#facc15':status==='bot'?'#ef4444':'#22c55e';
   line([c[0],c[1],c[2],c[3],c[0]],3.4,color);
+  if(!is3D&&slot.kind){
+   const label=slot.kind==='parallel'?'ПАРАЛЛ.':'ПЕРПЕНД.';
+   ctx.save();ctx.translate(slot.x+ox,slot.y+oy);ctx.rotate(slot.angle||0);
+   ctx.fillStyle='rgba(15,23,42,.78)';ctx.fillRect(-slot.w/2+3,-8,slot.w-6,16);
+   ctx.fillStyle='#fff';ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,0,0);ctx.restore();
+  }
   if(!slot.occupied&&!slot.playerInside)line([c[0],c[1],c[2],c[3],c[0]],1.2,'rgba(34,197,94,.42)',[7,5]);
  }
 }

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v72 — Парковка игрока</title>
+<title>Парковка C5 Aircross v73 — Парковка игрока</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -909,6 +909,14 @@ return path[t.wp];
 function updateTraffic(dt) {
 const lvl = LEVELS[levelIdx];
 updateFreeParking(dt);
+if(freeMode&&freeTrafficQueue.length){
+ const entry=freeTrafficQueue[0];entry.wait-=dt;
+ if(entry.wait<=0){
+  const added=spawnTraffic({...lvl,traffic:[entry.cfg]},runtime[levelIdx]);
+  if(added.length){traffic.push(...added);freeTrafficQueue.shift();}
+  else entry.wait=2;
+ }
+}
 for(const t of traffic){
 if(t.parked)continue;
 const ahead=aheadDistance(t,lvl);
@@ -1330,6 +1338,7 @@ const FREE_W=WORLD_W, FREE_H=WORLD_H;
 const FREE_PARK_LENGTH=5.5*PPM; // СН 3.01.03-2020, п. 11.7.13: до 5,5 м для легкового места
 const FREE_PARK_WIDTH=2.5*PPM; // нормативная ширина 2,5 м
 const freeCity={obstacles:[],parkingSlots:[],built:false};
+let freeTrafficQueue=[];
 let freeParkingResultShown=false;
 let freeCityRunId=0;
 function buildFreeCity(){
@@ -1569,7 +1578,8 @@ function loadFreeMode(){
    {at:.13,v:24,color:'#b45309',lane:0},{at:.47,v:33,color:'#0f766e',lane:1},{at:.82,v:28,color:'#7c3aed',lane:0}
  ]};
  LEVELS.push(freeLvl);runtime.push(makeFreeCityRuntime(freeLvl));levelIdx=LEVELS.length-1;
- traffic=[];traffic=spawnTraffic(freeLvl,runtime[levelIdx]);
+ traffic=spawnTraffic({...freeLvl,traffic:[freeLvl.traffic[0]]},runtime[levelIdx]);
+ freeTrafficQueue=[{cfg:freeLvl.traffic[1],wait:8},{cfg:freeLvl.traffic[2],wait:13}];
  freeCity.parkingSlots.forEach(slot=>{slot.bot=null;slot.occupied=false;slot.playerInside=false;slot.parkedByPlayer=false;slot.pendingBot=false;slot.parkHold=0;slot.status='free';slot.lastScore=null;slot.ownerId=null;slot.ownerName=null;});
  // Машины занимают только четверть мест: парковочные зоны остаются доступны для тренировки.
  freeCity.parkingSlots.forEach((slot,i)=>{if(i%4===3)addParkingBot(slot,i);});
@@ -1586,6 +1596,7 @@ LEVELS.pop();
 runtime.pop();
 }
 freeMode = false;
+freeTrafficQueue=[];
 }
 
 // 14. РАЗМЕТКА, ПОЛ, ТУМАН
@@ -2533,42 +2544,32 @@ requestAnimationFrame(frame);
 }
 
  // 21a. ПЕШЕХОДЫ И ОНЛАЙН-СОРЕВНОВАНИЕ
- const freePedRoute=[
-  [480,318],[480,442],[570,540],[704,540],[800,442],
-  [800,318],[704,220],[570,220],[480,318]
+ const freePedRoutes=[
+  [[120,112],[540,112],[558,130],[558,292],[540,304],[120,304],[108,292],[108,130],[120,112]],
+  [[730,112],[1150,112],[1168,130],[1168,292],[1150,304],[730,304],[718,292],[718,130],[730,112]],
+  [[120,452],[540,452],[558,470],[558,596],[540,608],[120,608],[108,596],[108,470],[120,452]],
+  [[730,452],[1150,452],[1168,470],[1168,596],[1150,608],[730,608],[718,596],[718,470],[730,452]]
  ];
- const freePedRouteLength=freePedRoute.slice(0,-1).reduce((sum,a,i)=>sum+Math.hypot(freePedRoute[i+1][0]-a[0],freePedRoute[i+1][1]-a[1]),0);
- function pedestrianCrossingBlocked(x,y){
-  const radius=112;
-  if(Math.abs(state.speed)>3&&Math.hypot(freeDelta(state.x-x,FREE_W),freeDelta(state.y-y,FREE_H))<radius)return true;
-  return traffic.some(t=>!t.parked&&t.v>3&&Math.hypot(freeDelta(t.x-x,FREE_W),freeDelta(t.y-y,FREE_H))<radius);
- }
- const pedestrians = [
-  // В городе один неторопливый пешеход вместо трёх одновременно пересекающих дороги.
-  {x:480,y:318,baseX:480,baseY:210,phase:0,axis:'x',range:72,speed:0.65,cityRoute:freePedRoute,cityDistance:210,citySpeed:8.5,cityPause:0}
+ const routeLength=route=>route.slice(0,-1).reduce((sum,a,i)=>sum+Math.hypot(route[i+1][0]-a[0],route[i+1][1]-a[1]),0);
+ const pedestrians=[
+  {x:120,y:112,angle:0,cityRoute:freePedRoutes[0],cityRouteLength:routeLength(freePedRoutes[0]),cityDistance:0,citySpeed:5.2,cityPause:0,cityPauseDuration:22},
+  {x:1150,y:150,angle:Math.PI/2,cityRoute:freePedRoutes[1],cityRouteLength:routeLength(freePedRoutes[1]),cityDistance:95,citySpeed:7.1,cityPause:5,cityPauseDuration:31},
+  {x:558,y:540,angle:Math.PI/2,cityRoute:freePedRoutes[2],cityRouteLength:routeLength(freePedRoutes[2]),cityDistance:245,citySpeed:4.6,cityPause:12,cityPauseDuration:27},
+  {x:730,y:608,angle:Math.PI,cityRoute:freePedRoutes[3],cityRouteLength:routeLength(freePedRoutes[3]),cityDistance:390,citySpeed:6.3,cityPause:19,cityPauseDuration:35}
  ];
  let pedestrianClock=0;
  function updatePedestrians(dt){
   pedestrianClock+=dt;
   for(const p of pedestrians){
    if(freeMode&&p.cityRoute){
-    const route=p.cityRoute,total=freePedRouteLength;
+    const route=p.cityRoute,total=p.cityRouteLength||routeLength(route);
     const previous=((p.cityDistance||0)%total+total)%total;
     if((p.cityPause||0)>0){p.cityPause=Math.max(0,p.cityPause-dt);p.waiting=true;continue;}
     const advanced=previous+p.citySpeed*dt;
-    let next=advanced%total,d=next,segment=-1,local=0;
-    if(advanced>=total)p.cityPause=18;
-    for(let i=0;i<route.length-1;i++){
-     const a=route[i],b=route[i+1],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
-     if(d<=len||i===route.length-2){segment=i;local=d;break;}
-     d-=len;
-    }
-    // Пешеход ждёт у бордюра, если к зебре приближается игрок или движущийся автомобиль.
-    const crossing=segment===0||segment===2||segment===4||segment===6;
-    const a=route[Math.max(0,segment)];
-    const waiting=crossing&&local<10&&pedestrianCrossingBlocked(a[0],a[1]);
-    if(waiting){next=previous;d=next;segment=-1;}
-    p.cityDistance=next;p.waiting=!!waiting;
+    const next=advanced%total;
+    let d=next;
+    if(advanced>=total)p.cityPause=p.cityPauseDuration||24;
+    p.cityDistance=next;p.waiting=false;
     for(let i=0;i<route.length-1;i++){
      const from=route[i],to=route[i+1],len=Math.hypot(to[0]-from[0],to[1]-from[1]);
      if(d<=len||i===route.length-2){

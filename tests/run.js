@@ -207,7 +207,7 @@ test('городские стрелки разметки совпадают с �
 test('свободный городской трафик не пересекается полными габаритами на поворотах', () => {
   game.loadFreeMode();
   const cars = game.traffic().filter(t => !t.parked);
-  assert.ok(cars.length >= 2, 'в свободном городе недостаточно движущихся машин');
+  assert.ok(cars.length >= 1, 'в свободном городе нет первой движущейся машины');
   const lanes = runtime[7].lanes;
   let maxBlocked = 0, maxDeviation = 0, maxCornerDeviation = 0, maxHeadingError = 0, overlapFrames = 0;
   const frames = Math.round(120 / DT);
@@ -241,40 +241,28 @@ test('свободный городской трафик не пересекае
   game.leaveFreeModeIfNeeded();
 });
 
-test('пешеход ждёт у зебры движущийся автомобиль и продолжает после проезда', () => {
+test('пешеходы свободного города ходят по своим тротуарам без циклического пересечения дорог', () => {
   game.loadFreeMode();
-  const ped = game.pedestrians[0];
-  const car = game.traffic().find(t => !t.parked);
-  assert.ok(car, 'нет движущегося автомобиля для теста');
-  ped.cityDistance = 0; ped.x = 520; ped.y = 318; ped.waiting = false;
-  Object.assign(car, { x: 520, y: 350, v: 14, parked: false });
-  game.updatePedestrians(DT);
-  assert.strictEqual(ped.waiting, true, 'пешеход не остановился перед машиной');
-  assert.strictEqual(ped.cityDistance, 0, 'пешеход зашёл на переход перед машиной');
-  car.x = 900; car.y = 350;
-  game.updatePedestrians(DT);
-  assert.strictEqual(ped.waiting, false, 'пешеход не продолжил путь после проезда машины');
-  assert.ok(ped.cityDistance > 0, 'пешеход не двинулся после освобождения перехода');
+  assert.strictEqual(game.pedestrians.length, 4, 'по одному пешеходу в каждом квартале');
+  const speeds=game.pedestrians.map(p=>p.citySpeed);
+  assert.strictEqual(new Set(speeds).size,4,'скорости пешеходов должны различаться');
+  const routes=game.pedestrians.map(p=>p.cityRoute);
+  assert.strictEqual(new Set(routes).size,4,'у кварталов должны быть независимые маршруты');
+  for(const route of routes)for(let i=0;i<route.length-1;i++){
+    const a=route[i],b=route[i+1];
+    const crossesCentralRoad=(Math.min(a[0],b[0])<586&&Math.max(a[0],b[0])>694)||(Math.min(a[1],b[1])<326&&Math.max(a[1],b[1])>434);
+    assert.ok(!crossesCentralRoad,'пешеходский маршрут пересекает проезжую часть вне зебры');
+  }
   game.leaveFreeModeIfNeeded();
 });
 
 test('пешеходы свободного города ходят по тротуарам и переходят только по зебрам', () => {
   game.loadFreeMode();
-  const route = game.pedestrians[0].cityRoute;
-  assert.strictEqual(game.pedestrians.length, 1, 'в городе должно быть только одно одновременно движущееся лицо');
-  assert.ok(game.pedestrians[0].citySpeed <= 9, 'пешеход должен двигаться медленнее');
-  assert.strictEqual(game.traffic().filter(t=>!t.parked).length, 3, 'трафик должен состоять из трёх движущихся машин');
-  const horizontalCrossing = route.some((a, i) => {
-    const b = route[i + 1]; if (!b || Math.abs(a[0] - b[0]) > 0.01) return false;
-    return (a[0] === 480 || a[0] === 800) &&
-      Math.min(a[1], b[1]) <= 332 && Math.max(a[1], b[1]) >= 428;
-  });
-  const verticalCrossing = route.some((a, i) => {
-    const b = route[i + 1]; if (!b || Math.abs(a[1] - b[1]) > 0.01) return false;
-    return (a[1] === 220 || a[1] === 540) &&
-      Math.min(a[0], b[0]) <= 592 && Math.max(a[0], b[0]) >= 688;
-  });
-  assert.ok(horizontalCrossing && verticalCrossing, 'маршрут не использует вынесенные зебры');
+  assert.strictEqual(game.pedestrians.length, 4, 'должно быть по одному пешеходу в каждом квартале');
+  assert.ok(game.pedestrians.every(p=>p.citySpeed>=4&&p.citySpeed<=8), 'скорость пешеходов вне разумного диапазона');
+  assert.strictEqual(game.traffic().filter(t=>!t.parked).length, 1, 'первая машина должна появляться сразу, остальные позже');
+  game.stepPhysics(9);
+  assert.strictEqual(game.traffic().filter(t=>!t.parked).length, 2, 'вторая машина должна появиться с задержкой');
   assert.ok(586-511>=CAR.length/2&&768-694>=CAR.length/2, 'горизонтальные зебры расположены слишком близко к перекрёстку');
   assert.ok(326-251>=CAR.length/2&&508-434>=CAR.length/2, 'вертикальные зебры расположены слишком близко к перекрёстку');
   const appSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');

@@ -886,9 +886,9 @@ canvas.addEventListener('click',(e)=>{
  const wx=(e.clientX-r.left-viewW/2-shakeX)/cam.scale+cam.x;
  const wy=(e.clientY-r.top-viewH/2-shakeY)/cam.scale+cam.y;
  const x=nearestFreeCopy(wx,state.x,FREE_W),y=nearestFreeCopy(wy,state.y,FREE_H);
- const slot=freeCity.parkingSlots.find(s=>Math.abs(freeDelta(x-s.x,FREE_W))<=s.w/2+10&&Math.abs(freeDelta(y-s.y,FREE_H))<=s.h/2+10);
+ const slot=freeCity.parkingSlots.find(s=>{const dx=freeDelta(x-s.x,FREE_W),dy=freeDelta(y-s.y,FREE_H),c=Math.cos(s.angle||0),sn=Math.sin(s.angle||0),lx=dx*c+dy*sn,ly=-dx*sn+dy*c;return Math.abs(lx)<=s.w/2+10&&Math.abs(ly)<=s.h/2+10;});
  if(slot){
-  const title=slot.kind==='perpendicular'?'Перпендикулярная парковка':'Параллельная парковка';
+  const title=slot.kind==='perpendicular'?'Перпендикулярная парковка':slot.kind==='angled'?'Косая парковка':'Параллельная парковка';
   setStatus('accent',title+' · '+(slot.instruction||'Заезжай медленно, ориентируясь по линиям места.'));
  }
 });
@@ -1141,12 +1141,12 @@ function buildFreeCity(){
   const x=b.x+dx,y=b.y+(k<2?187:130),halfL=FREE_PARK_LENGTH/2,halfW=FREE_PARK_WIDTH/2;
   if(x-halfL<96||x+halfL>1184||y-halfW<96||y+halfW>624||
      (x+halfL>584&&x-halfL<696)||(y+halfW>324&&y-halfW<436))return;
-  freeCity.parkingSlots.push({x,y,w:FREE_PARK_LENGTH,h:FREE_PARK_WIDTH,angle:0,bot:null,playerInside:false,pendingBot:false,pendingBotAt:0,zone:k,status:'free',lastScore:null,ownerId:null,ownerName:null});
+  freeCity.parkingSlots.push({x,y,w:FREE_PARK_LENGTH,h:FREE_PARK_WIDTH,angle:0,kind:'parallel',instruction:'Параллельно бордюру: включи правый поворотник, остановись рядом с местом, сдавай назад с поворотом к бордюру и выровняй автомобиль между линиями.',bot:null,playerInside:false,pendingBot:false,pendingBotAt:0,zone:k,status:'free',lastScore:null,ownerId:null,ownerName:null});
   // Первый квартал — учебный образец с тремя разными сценариями парковки.
   if(k===0){
    freeCity.parkingSlots.push(
     {x:350,y:275,w:FREE_PARK_LENGTH,h:FREE_PARK_WIDTH,angle:0,kind:'parallel',instruction:'Параллельно бордюру: включи правый поворотник, остановись рядом с местом, сдай назад с поворотом руля к бордюру, затем выровняй колёса.' ,bot:null,playerInside:false,pendingBot:false,status:'free',zone:k},
-    {x:520,y:245,w:FREE_PARK_LENGTH,h:FREE_PARK_WIDTH,angle:Math.PI/2,kind:'perpendicular',instruction:'Перпендикулярно: проедь немного дальше места, включи правый поворотник, поверни в карман и выровняй автомобиль по боковым линиям.',bot:null,playerInside:false,pendingBot:false,status:'free',zone:k}
+    {x:525,y:245,w:FREE_PARK_LENGTH,h:FREE_PARK_WIDTH,angle:Math.PI/2,kind:'perpendicular',instruction:'Перпендикулярно: проедь немного дальше места, включи правый поворотник, поверни в карман и выровняй автомобиль по боковым линиям.',bot:null,playerInside:false,pendingBot:false,status:'free',zone:k}
    );
   }
   // v52: по одному дереву в безопасных внутренних карманах четырёх дворов.
@@ -1166,7 +1166,7 @@ function buildFreeCity(){
  });
  // Скамейки в тихих карманах дворов: вне проезжей части и парковочных прямоугольников.
  const benches=[
-  {x:550,y:180,w:30,h:12},
+  {x:535,y:135,w:30,h:12},
   {x:1140,y:180,w:30,h:12},
   {x:550,y:500,w:30,h:12},
   {x:850,y:520,w:30,h:12}
@@ -1302,7 +1302,7 @@ function makeFreeCityRuntime(lvl){
      specs.push({x:wx,y:o.y-hy-1.8,ang:0,base:rectLocal(7,1.8),top:null,z0:22+row*25,z1:38+row*25,color:row?'#6d9db4':'#8fc2d6'});
     }
     specs.push({x:o.x-hx+18,y:o.y+hy+2.2,ang:0,base:rectLocal(7,2.2),top:null,z0:0,z1:22,color:'#594638'});
-    specs.push({x:o.x,y:o.y,ang:0,base:rectLocal(hx-11,hy-11),top:null,z0:h+7,z1:h+9,color:'#777f83'});
+    specs.push({x:o.x,y:o.y,ang:0,base:rectLocal(hx-11,hy-11),top:null,z0:h+7,z1:h+9,color:'#777f83',roof:true});
     groups.push({x:o.x,y:o.y,ang:0,specs});
    }else if(o.type==='bench'){
     const w=o.w||30,h=o.h||12;
@@ -1649,7 +1649,7 @@ function drawFreeParkingDynamic(){
   const color=status==='player'?'#facc15':status==='bot'?'#ef4444':'#22c55e';
   line([c[0],c[1],c[2],c[3],c[0]],3.4,color);
   if(!is3D&&slot.kind){
-   const label=slot.kind==='parallel'?'ПАРАЛЛ.':'ПЕРПЕНД.';
+   const label=slot.kind==='parallel'?'ПАРАЛЛ.':slot.kind==='angled'?'КОСАЯ':'ПЕРПЕНД.';
    ctx.save();ctx.translate(slot.x+ox,slot.y+oy);ctx.rotate(slot.angle||0);
    ctx.fillStyle='rgba(15,23,42,.78)';ctx.fillRect(-slot.w/2+3,-8,slot.w-6,16);
    ctx.fillStyle='#fff';ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,0,0);ctx.restore();
@@ -2043,14 +2043,14 @@ activeGPoly = gPoly3D;
 drawGround(lvl);
 if (nightMode) drawHeadlights3D();
 const rt = runtime[levelIdx];
+const playerX=freeMode?nearestFreeCopy(state.x,cam.x,FREE_W):state.x,playerY=freeMode?nearestFreeCopy(state.y,cam.y,FREE_H):state.y;
 const groups=[];
-if(rt){if(freeMode){for(const g0 of rt.groups){for(const tile of freeTileOffsets()){const x=g0.x+tile.x,y=g0.y+tile.y;if(!is3DInView(x,y,45,220))continue;const ox=tile.x,oy=tile.y;groups.push({...g0,x,y,specs:g0.specs.map(sp=>({...sp,x:sp.x+ox,y:sp.y+oy}))});}}}else{groups.push(...rt.groups);for(const p of rt.props)groups.push(p);}}
+if(rt){if(freeMode){for(const g0 of rt.groups){for(const tile of freeTileOffsets()){const x=g0.x+tile.x,y=g0.y+tile.y;if(!is3DInView(x,y,45,220))continue;const ox=tile.x,oy=tile.y;groups.push({...g0,x,y,specs:g0.specs.map(sp=>{const sx=sp.x+ox,sy=sp.y+oy;const near=Math.hypot(freeDelta(playerX-sx,FREE_W),freeDelta(playerY-sy,FREE_H))<190;return {...sp,x:sx,y:sy,...(sp.roof&&near?{alpha:.18}:{})};})});}}}else{groups.push(...rt.groups);for(const p of rt.props)groups.push(p);}}
 const sigOf = (steer) => (Math.abs(steer) > 0.15 ? Math.sign(steer) : 0);
 for(const t of traffic){if(freeMode){for(const tile of freeTileOffsets()){const x=t.x+tile.x,y=t.y+tile.y;if(is3DInView(x,y,20,90))groups.push(makeCarGroup(x,y,t.angle,t.color,t.steer,!!t.braking,sigOf(t.steer)));}}else groups.push(makeCarGroup(t.x,t.y,t.angle,t.color,t.steer,!!t.braking,sigOf(t.steer)));}
 for(const [pid,p] of Object.entries(online.players))if(pid!==online.id&&p){const x=freeMode?nearestFreeCopy(p.x,cam.x,FREE_W):p.x,y=freeMode?nearestFreeCopy(p.y,cam.y,FREE_H):p.y;groups.push(makeCarGroup(x,y,p.angle,p.color||'#e879f9',0,false,0));}
 
 const braking = computeBraking();
-const playerX=freeMode?nearestFreeCopy(state.x,cam.x,FREE_W):state.x,playerY=freeMode?nearestFreeCopy(state.y,cam.y,FREE_H):state.y;
 groups.push(makeCarGroup(playerX,playerY,state.angle,state.hitFlash>0?'#ef4444':playerPaint(),state.steer,braking,state.turnSignal,state.gear==='R'));
 const eye = c3.P;
 for (const grp of groups) grp.dist = Math.hypot(grp.x - eye[0], grp.y - eye[1], 20 - eye[2]);

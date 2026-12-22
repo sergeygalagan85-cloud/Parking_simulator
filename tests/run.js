@@ -262,6 +262,8 @@ test('пешеходы свободного города ходят по тро�
   game.loadFreeMode();
   const route = game.pedestrians[0].cityRoute;
   assert.strictEqual(game.pedestrians.length, 1, 'в городе должно быть только одно одновременно движущееся лицо');
+  assert.ok(game.pedestrians[0].citySpeed <= 9, 'пешеход должен двигаться медленнее');
+  assert.strictEqual(game.traffic().filter(t=>!t.parked).length, 3, 'трафик должен состоять из трёх движущихся машин');
   const horizontalCrossing = route.some((a, i) => {
     const b = route[i + 1]; if (!b || Math.abs(a[0] - b[0]) > 0.01) return false;
     return (a[0] === 480 || a[0] === 800) &&

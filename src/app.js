@@ -16,7 +16,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v70';
+ const VERSION = 'v71';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1089,8 +1089,8 @@ const runtime = LEVELS.map(buildRuntime);
 
 // FREE CITY v36: four courtyards, parking rows and wrap helpers.
 const FREE_W=WORLD_W, FREE_H=WORLD_H;
-const FREE_PARK_LENGTH=CAR.length*2; // польский экзаменационный ориентир: около двух длин авто
-const FREE_PARK_WIDTH=CAR.width+28; // место для выхода водителя и пассажира
+const FREE_PARK_LENGTH=5.5*PPM; // СН 3.01.03-2020, п. 11.7.13: до 5,5 м для легкового места
+const FREE_PARK_WIDTH=2.5*PPM; // нормативная ширина 2,5 м
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeParkingResultShown=false;
 let freeCityRunId=0;
@@ -1113,15 +1113,14 @@ function buildFreeCity(){
       (x+spec.w/2>584&&x-spec.w/2<696)||(y+spec.h/2>324&&y-spec.h/2<436))continue;
    add(x,y,spec.w,spec.h,'building',{color:walls[k],height:spec.hz,style:k});
   }
-  // Два полноразмерных параллельных места на квартал. Край каждого ряда
-  // отстоит от границы перекрёстка не менее чем на половину длины машины.
-  const parkXs=k%2===0?[116,336]:[162,382];
-  parkXs.forEach(dx=>{
-   const x=b.x+dx,y=b.y+(k<2?187:130),halfL=FREE_PARK_LENGTH/2,halfW=FREE_PARK_WIDTH/2;
-   if(x-halfL<96||x+halfL>1184||y-halfW<96||y+halfW>624||
-      (x+halfL>584&&x-halfL<696)||(y+halfW>324&&y-halfW<436))return;
-   freeCity.parkingSlots.push({x,y,w:FREE_PARK_LENGTH,h:FREE_PARK_WIDTH,angle:0,bot:null,playerInside:false,pendingBot:false,pendingBotAt:0,zone:k,status:'free',lastScore:null,ownerId:null,ownerName:null});
-  });
+  // Одно отдельное параллельное машино-место на квартал: 5,5 × 2,5 м.
+  // Текущая компактная сетка улиц не позволяет честно выдержать 15 м до
+  // всех переходов; это ограничение вынесено в отдельную задачу перестройки карты.
+  const dx=k%2===0?116:382;
+  const x=b.x+dx,y=b.y+(k<2?187:130),halfL=FREE_PARK_LENGTH/2,halfW=FREE_PARK_WIDTH/2;
+  if(x-halfL<96||x+halfL>1184||y-halfW<96||y+halfW>624||
+     (x+halfL>584&&x-halfL<696)||(y+halfW>324&&y-halfW<436))continue;
+  freeCity.parkingSlots.push({x,y,w:FREE_PARK_LENGTH,h:FREE_PARK_WIDTH,angle:0,bot:null,playerInside:false,pendingBot:false,pendingBotAt:0,zone:k,status:'free',lastScore:null,ownerId:null,ownerName:null});
   // v52: по одному дереву в безопасных внутренних карманах четырёх дворов.
   // Координаты выбраны в промежутках между зданиями, вне тротуаров и парковочных рядов.
   const trees=[

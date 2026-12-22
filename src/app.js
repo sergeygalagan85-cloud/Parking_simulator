@@ -16,7 +16,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v71';
+ const VERSION = 'v72';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1328,7 +1328,7 @@ function loadFreeMode(){
  const lvl=LEVELS[0];
  Object.assign(state,{x:280,y:407,angle:0,speed:0,gear:'N',wheelAngle:0,steer:0,wheelGrabbed:false,wheelPointerId:null,wheelMoved:false,recenter:false,hits:0,hitCooldown:0,hitFlash:0,shake:0,won:false,overlapPct:0,trail:[],time:0,timerRunning:false,maneuvers:0,jerk:0,prevSpeed:0,turnSignal:0,distToTarget:0});
  const freeLvl={...lvl,start:{x:640,y:380,angle:0},obstacles:freeCity.obstacles,target:{x:0,y:0,angle:0,w:0,h:0},route:{corners:[[44,44],[1236,44],[1236,676],[44,676]],r:110},traffic:[
-   {at:.08,v:30,color:'#b45309',lane:0},{at:.32,v:28,color:'#0f766e',lane:1},{at:.56,v:31,color:'#7c3aed',lane:0},{at:.80,v:29,color:'#dc2626',lane:1}
+   {at:.13,v:24,color:'#b45309',lane:0},{at:.47,v:33,color:'#0f766e',lane:1},{at:.82,v:28,color:'#7c3aed',lane:0}
  ]};
  LEVELS.push(freeLvl);runtime.push(makeFreeCityRuntime(freeLvl));levelIdx=LEVELS.length-1;
  traffic=[];traffic=spawnTraffic(freeLvl,runtime[levelIdx]);
@@ -2307,7 +2307,7 @@ requestAnimationFrame(frame);
  }
  const pedestrians = [
   // В городе один неторопливый пешеход вместо трёх одновременно пересекающих дороги.
-  {x:480,y:318,baseX:480,baseY:210,phase:0,axis:'x',range:72,speed:0.65,cityRoute:freePedRoute,cityDistance:0,citySpeed:14}
+  {x:480,y:318,baseX:480,baseY:210,phase:0,axis:'x',range:72,speed:0.65,cityRoute:freePedRoute,cityDistance:210,citySpeed:8.5,cityPause:0}
  ];
  let pedestrianClock=0;
  function updatePedestrians(dt){
@@ -2316,7 +2316,10 @@ requestAnimationFrame(frame);
    if(freeMode&&p.cityRoute){
     const route=p.cityRoute,total=freePedRouteLength;
     const previous=((p.cityDistance||0)%total+total)%total;
-    let next=(previous+p.citySpeed*dt)%total,d=next,segment=-1,local=0;
+    if((p.cityPause||0)>0){p.cityPause=Math.max(0,p.cityPause-dt);p.waiting=true;continue;}
+    const advanced=previous+p.citySpeed*dt;
+    let next=advanced%total,d=next,segment=-1,local=0;
+    if(advanced>=total)p.cityPause=18;
     for(let i=0;i<route.length-1;i++){
      const a=route[i],b=route[i+1],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
      if(d<=len||i===route.length-2){segment=i;local=d;break;}

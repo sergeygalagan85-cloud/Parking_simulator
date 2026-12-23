@@ -1142,6 +1142,37 @@ FREE_CITY_ROAD.fullWidth=2*(FREE_CITY_ROAD.sidewalkWidth+FREE_CITY_ROAD.parkingW
  FREE_CITY_ROAD.curbWidth+FREE_CITY_ROAD.laneWidth*FREE_CITY_ROAD.lanesPerDirection);
 const FREE_PARK_LENGTH=5.5*PPM; // СН 3.01.03-2020, п. 11.7.13: до 5,5 м для легкового места
 const FREE_PARK_WIDTH=FREE_CITY_ROAD.parkingWidth;
+// Единый параметрический поперечник прямого участка улицы.
+// Нормаль задаёт стороны относительно направления от a к b:
+// отрицательная сторона — правая по ходу движения.
+function makeFreeCityRoadSegment(a,b){
+ const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+ if(length<1e-6)throw new Error('Длина уличного сегмента должна быть больше нуля');
+ const nx=-dy/length,ny=dx/length;
+ const halfCarriageway=FREE_CITY_ROAD.carriagewayWidth/2;
+ const parking=FREE_CITY_ROAD.parkingWidth,curb=FREE_CITY_ROAD.curbWidth,sidewalk=FREE_CITY_ROAD.sidewalkWidth;
+ const halfTotal=halfCarriageway+parking+curb+sidewalk;
+ const point=(p,offset)=>[p[0]+nx*offset,p[1]+ny*offset];
+ const line=offset=>[point(a,offset),point(b,offset)];
+ const band=(from,to)=>[point(a,from),point(b,from),point(b,to),point(a,to)];
+ const lanes=[];
+ const laneCount=FREE_CITY_ROAD.lanesPerDirection*2;
+ for(let i=0;i<laneCount;i++){
+  const offset=-halfCarriageway+(i+.5)*FREE_CITY_ROAD.laneWidth;
+  lanes.push({offset,direction:offset<0?'forward':'reverse',points:line(offset)});
+ }
+ const laneBoundaries=[];
+ for(let i=0;i<=laneCount;i++)laneBoundaries.push(line(-halfCarriageway+i*FREE_CITY_ROAD.laneWidth));
+ return {
+  start:a.slice(),end:b.slice(),length,normal:[nx,ny],
+  carriageway:band(-halfCarriageway,halfCarriageway),
+  parkingStrips:[band(-halfCarriageway-parking,-halfCarriageway),band(halfCarriageway,halfCarriageway+parking)],
+  curbs:[band(-halfCarriageway-parking-curb,-halfCarriageway-parking),band(halfCarriageway+parking,halfCarriageway+parking+curb)],
+  sidewalks:[band(-halfTotal,-halfTotal+sidewalk),band(halfTotal-sidewalk,halfTotal)],
+  lanes,laneBoundaries,
+  outerEdges:[line(-halfTotal),line(halfTotal)]
+ };
+}
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeTrafficQueue=[];
 let freeParkingResultShown=false;

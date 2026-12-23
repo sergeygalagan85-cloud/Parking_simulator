@@ -1127,8 +1127,21 @@ const runtime = LEVELS.map(buildRuntime);
 
 // FREE CITY v36: four courtyards, parking rows and wrap helpers.
 const FREE_W=WORLD_W, FREE_H=WORLD_H;
+// Геометрический норматив для новой улицы вокруг учебного квартала.
+// На каждой стороне: тротуар 2 м + парковочный карман 2,5 м +
+// две полосы движения по 3,25 м. Противоположная сторона зеркальная.
+const FREE_CITY_ROAD={
+ laneWidth:3.25*PPM,
+ parkingWidth:2.5*PPM,
+ sidewalkWidth:2*PPM,
+ curbWidth:0.15*PPM,
+ lanesPerDirection:2
+};
+FREE_CITY_ROAD.carriagewayWidth=FREE_CITY_ROAD.laneWidth*FREE_CITY_ROAD.lanesPerDirection*2;
+FREE_CITY_ROAD.fullWidth=2*(FREE_CITY_ROAD.sidewalkWidth+FREE_CITY_ROAD.parkingWidth+
+ FREE_CITY_ROAD.curbWidth+FREE_CITY_ROAD.laneWidth*FREE_CITY_ROAD.lanesPerDirection);
 const FREE_PARK_LENGTH=5.5*PPM; // СН 3.01.03-2020, п. 11.7.13: до 5,5 м для легкового места
-const FREE_PARK_WIDTH=2.5*PPM; // нормативная ширина 2,5 м
+const FREE_PARK_WIDTH=FREE_CITY_ROAD.parkingWidth;
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeTrafficQueue=[];
 let freeParkingResultShown=false;
@@ -2518,7 +2531,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

@@ -479,6 +479,18 @@ test('граф перекрёстка создаёт допустимые тра
     for(const route of routes){
       assert.strictEqual(route.toApproach,expected[approach][route.movement],
         'траектория должна выходить на правильную улицу');
+      const incoming=approach==='north'?[0,1]:approach==='south'?[0,-1]:
+        approach==='east'?[-1,0]:[1,0];
+      const inRight=[-incoming[1],incoming[0]];
+      const outgoing=route.toApproach==='north'?[0,-1]:route.toApproach==='south'?[0,1]:
+        route.toApproach==='east'?[1,0]:[-1,0];
+      const outRight=[-outgoing[1],outgoing[0]];
+      const startOffset=(route.points[0][0]-node.center[0])*inRight[0]+
+        (route.points[0][1]-node.center[1])*inRight[1];
+      const endOffset=(route.points[route.points.length-1][0]-node.center[0])*outRight[0]+
+        (route.points[route.points.length-1][1]-node.center[1])*outRight[1];
+      assert.ok(Math.abs(startOffset-route.incomingOffset)<1e-6,'старт не лежит на оси входящей полосы');
+      assert.ok(Math.abs(endOffset-route.outgoingOffset)<1e-6,'выход не лежит на оси нужной полосы');
       assert.ok(route.points.length>=2,'у маршрута должны быть точки');
       assert.ok(route.points.every(p=>p.every(Number.isFinite)),'маршрут содержит нечисловую координату');
       if(route.movement==='straight'){
@@ -493,10 +505,6 @@ test('граф перекрёстка создаёт допустимые тра
         }
         const first=route.arcPoints[1],start=route.arcPoints[0];
         const last=route.arcPoints[8],before=route.arcPoints[7];
-        const incoming=route.fromApproach==='north'?[0,1]:route.fromApproach==='south'?[0,-1]:
-          route.fromApproach==='east'?[-1,0]:[1,0];
-        const outgoing=route.toApproach==='north'?[0,-1]:route.toApproach==='south'?[0,1]:
-          route.toApproach==='east'?[1,0]:[-1,0];
         assert.ok((first[0]-start[0])*incoming[0]+(first[1]-start[1])*incoming[1]>0,
           'дуга должна начинаться по касательной входящей полосы');
         assert.ok((last[0]-before[0])*outgoing[0]+(last[1]-before[1])*outgoing[1]>0,

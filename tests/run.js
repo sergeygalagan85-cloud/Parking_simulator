@@ -203,6 +203,18 @@ test('детализированные модели машин отрисовы�
     'визуальные детали не должны менять физические габариты');
 });
 
+test('геометрия новой улицы квартала предусматривает две полосы в каждом направлении и парковку у бордюра', () => {
+  const road = game.FREE_CITY_ROAD;
+  assert.strictEqual(road.lanesPerDirection, 2, 'в каждом направлении должно быть две полосы');
+  assert.strictEqual(road.laneWidth, 3.25 * PPM, 'ширина полосы должна быть 3,25 м');
+  assert.strictEqual(road.parkingWidth, 2.5 * PPM, 'парковочная полоса должна быть 2,5 м');
+  assert.strictEqual(road.sidewalkWidth, 2 * PPM, 'тротуар должен быть не уже 2 м');
+  assert.strictEqual(road.carriagewayWidth, 13 * PPM, 'четыре полосы движения должны занимать 13 м');
+  assert.ok(road.fullWidth >= 22 * PPM, 'полный поперечник улицы не учитывает парковку/тротуары');
+  assert.strictEqual(game.freeCity.parkingSlots[0].w, 5.5 * PPM, 'длина стандартного места должна быть 5,5 м');
+  assert.strictEqual(game.freeCity.parkingSlots[0].h, road.parkingWidth, 'ширина места должна совпадать с парковочным карманом');
+});
+
 test('городские стрелки разметки совпадают с направлением обеих полос', () => {
   game.loadFreeMode();
   const arrows = game.freeCityLaneArrows();

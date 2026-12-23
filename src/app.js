@@ -1443,6 +1443,34 @@ function makeFreeCityCenteredRect(center,width,depth,angle=0){
 }
 // Единый runtime-контракт для будущих 2D/3D-рендерера, коллизий и hit-test.
 // Функция не меняет действующий компактный свободный город.
+function freeCityPointSegmentDistance(p,a,b){
+ const dx=b[0]-a[0],dy=b[1]-a[1],length2=dx*dx+dy*dy;
+ const t=length2?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/length2)):0;
+ return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dy*t);
+}
+function freeCitySegmentsIntersect(a,b,c,d){
+ const cross=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
+ const abC=cross(a,b,c),abD=cross(a,b,d),cdA=cross(c,d,a),cdB=cross(c,d,b),eps=1e-8;
+ if(Math.abs(abC)<eps&&freeCityPointSegmentDistance(c,a,b)<eps)return true;
+ if(Math.abs(abD)<eps&&freeCityPointSegmentDistance(d,a,b)<eps)return true;
+ if(Math.abs(cdA)<eps&&freeCityPointSegmentDistance(a,c,d)<eps)return true;
+ if(Math.abs(cdB)<eps&&freeCityPointSegmentDistance(b,c,d)<eps)return true;
+ return ((abC>eps&&abD< -eps)||(abC< -eps&&abD>eps))&&
+  ((cdA>eps&&cdB< -eps)||(cdA< -eps&&cdB>eps));
+}
+function freeCitySegmentDistance(a,b,c,d){
+ if(freeCitySegmentsIntersect(a,b,c,d))return 0;
+ return Math.min(freeCityPointSegmentDistance(a,c,d),freeCityPointSegmentDistance(b,c,d),
+  freeCityPointSegmentDistance(c,a,b),freeCityPointSegmentDistance(d,a,b));
+}
+function freeCityPolylineDistance(a,b){
+ let best=Infinity;
+ for(let i=0;i<a.length-1;i++)for(let j=0;j<b.length-1;j++){
+  best=Math.min(best,freeCitySegmentDistance(a[i],a[i+1],b[j],b[j+1]));
+  if(best===0)return 0;
+ }
+ return best;
+}
 // Граф поворотов одного перекрёстка. Все координаты рассчитаны по правостороннему
 // движению и центрам полос; траектории общие для будущего трафика и игрока.
 function makeFreeCityIntersectionTrafficGraph(node){
@@ -1500,7 +1528,17 @@ function makeFreeCityIntersectionTrafficGraph(node){
    }
   }
  }
- return {nodeId:node.id,routes};
+ const conflictPairs=[];
+ const conflictDistance=laneWidth*.65;
+ for(let i=0;i<routes.length;i++)for(let j=i+1;j<routes.length;j++){
+  const a=routes[i],b=routes[j];
+  const distance=freeCityPolylineDistance(a.points,b.points);
+  if(distance<conflictDistance){
+   conflictPairs.push({id:a.id+'|'+b.id,routeA:a.id,routeB:b.id,distance,
+    reason:distance<1e-6?'crossing':'clearance'});
+  }
+ }
+ return {nodeId:node.id,routes,conflictPairs,conflictDistance};
 }
 function makeFreeCityQuarterRuntime(quarter){
  if(!quarter||!Array.isArray(quarter.roads)||!Array.isArray(quarter.nodes)||!quarter.interior)
@@ -1551,6 +1589,7 @@ function makeFreeCityQuarterRuntime(quarter){
  const block=quarter.block;
  const trafficGraphs=quarter.nodes.map(makeFreeCityIntersectionTrafficGraph);
  const trafficRoutes=trafficGraphs.flatMap(g=>g.routes);
+ const trafficConflicts=trafficGraphs.flatMap(g=>g.conflictPairs);
  addSurface('courtyard-ground','courtyard-ground',[
   [block.left,block.top],[block.right,block.top],[block.right,block.bottom],[block.left,block.bottom]
  ]);
@@ -1592,7 +1631,7 @@ function makeFreeCityQuarterRuntime(quarter){
  const obstacles=buildings.map(b=>({...b,type:'building'}));
  return {bounds:{left:quarter.block.left,top:quarter.block.top,right:quarter.block.right,bottom:quarter.block.bottom},
   roads:quarter.roads,nodes:quarter.nodes,surfaces,markings,crossings,noParkingZones,parkingSlots,
-  buildings,obstacles,pedestrianRoutes,drivablePolygons,trafficGraphs,trafficRoutes,publicSpace:interior.publicSpace,source:quarter};
+  buildings,obstacles,pedestrianRoutes,drivablePolygons,trafficGraphs,trafficRoutes,trafficConflicts,publicSpace:interior.publicSpace,source:quarter};
 }
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeTrafficQueue=[];

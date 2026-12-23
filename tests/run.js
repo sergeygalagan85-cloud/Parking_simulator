@@ -233,7 +233,7 @@ test('стыки прямых улиц сохраняют все границы 
   assert.ok(Math.abs(first.startSection[first.startSection.length-1][1]-game.FREE_CITY_ROAD.fullWidth/2)<1e-6,'внешняя граница второго тротуара потеряна');
 });
 test('четырёхсторонний перекрёсток связывает четыре подхода и освобождает углы от парковки', () => {
-  const center=[500,400],node=game.makeFreeCityIntersection(center,700,48,12);
+  const center=[500,400],node=game.makeFreeCityIntersection(center,700,120,12);
   assert.strictEqual(node.roads.length,4,'должно быть четыре подхода');
   assert.strictEqual(node.corners.length,4,'должно быть четыре скруглённых угла');
   assert.strictEqual(node.crosswalks.length,4,'на каждом подходе должен быть переход');
@@ -245,7 +245,7 @@ test('четырёхсторонний перекрёсток связывает
   }
   for(const corner of node.corners){
     assert.strictEqual(corner.arc.length,13,'угол должен быть непрерывно аппроксимирован');
-    for(const p of corner.arc)assert.ok(Math.abs(Math.hypot(p[0]-corner.center[0],p[1]-corner.center[1])-48)<1e-6,'радиус бордюра не должен меняться');
+    for(const p of corner.arc)assert.ok(Math.abs(Math.hypot(p[0]-corner.center[0],p[1]-corner.center[1])-120)<1e-6,'радиус бордюра не должен меняться');
   }
   assert.strictEqual(node.cornerProfiles.length,4,'нужны четыре комплекта угловых профилей');
   const offsets=[0,game.FREE_CITY_ROAD.parkingWidth,
@@ -263,8 +263,8 @@ test('четырёхсторонний перекрёсток связывает
       const layer=profile.layers[j],d=offsets[j];
       assert.strictEqual(layer.points.length,node.corners[i].arc.length,profile.id+': число точек дуги изменилось');
       for(const p of layer.points)
-        assert.ok(Math.abs(Math.hypot(p[0]-layer.center[0],p[1]-layer.center[1])-48)<1e-6,
-          profile.id+': радиус углового слоя должен сохраняться');
+        assert.ok(Math.abs(Math.hypot(p[0]-layer.center[0],p[1]-layer.center[1] )-(120-d))<1e-6,
+          profile.id+': радиус слоя должен уменьшаться на ширину профиля');
       const [startCheck,endCheck]=[
         i===0?endpointChecks[0]:i===1?(p=>Math.abs(p[0]-(center[0]-node.carriagewayHalfWidth-d))<1e-6):
         i===2?(p=>Math.abs(p[1]-(center[1]+node.carriagewayHalfWidth+d))<1e-6):
@@ -287,7 +287,7 @@ test('четырёхсторонний перекрёсток связывает
   assert.ok(zones.south.minY>center[1]+half,'южная запретная зона не должна заходить в перекрёсток');
   assert.ok(zones.west.maxX<center[0]-half,'западная запретная зона не должна заходить в перекрёсток');
   assert.ok(node.crosswalks.every(w=>w.depth===48),'ширина переходов должна быть единой');
-  assert.throws(()=>game.makeFreeCityIntersection(center,100,48),/Длина подхода/,'слишком короткий подход должен отклоняться');
+  assert.throws(()=>game.makeFreeCityIntersection(center,100,120),/Длина подхода/,'слишком короткий подход должен отклоняться');
 });
 test('четыре подхода перекрёстка сохраняют полный поперечный профиль и совпадают попарно', () => {
   const area=poly=>Math.abs(poly.reduce((sum,p,i)=>{const q=poly[(i+1)%poly.length];return sum+p[0]*q[1]-q[0]*p[1];},0))/2;

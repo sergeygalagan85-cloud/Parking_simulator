@@ -559,6 +559,13 @@ test('параметрический сегмент улицы сохраняе�
   for(const [a,b] of cases){
     const road=game.makeFreeCityRoadSegment(a,b);
     assert.strictEqual(road.lanes.length,4,'должно быть четыре полосы движения');
+    assert.strictEqual(road.lanes.filter(l=>l.direction==='forward').length,2,'должно быть две полосы по ходу сегмента');
+    assert.strictEqual(road.lanes.filter(l=>l.direction==='reverse').length,2,'должно быть две встречные полосы');
+    for(const lane of road.lanes){
+      const cross=(b[0]-a[0])*(lane.points[0][1]-a[1])-(b[1]-a[1])*(lane.points[0][0]-a[0]);
+      assert.ok(lane.direction==='forward'?cross>0:cross<0,
+        'поток должен идти по правой стороне относительно направления сегмента');
+    }
     assert.strictEqual(road.laneBoundaries.length,5,'должно быть пять границ полос');
     assert.strictEqual(road.parkingStrips.length,2,'парковочные полосы должны быть с обеих сторон');
     assert.strictEqual(road.sidewalks.length,2,'тротуары должны быть с обеих сторон');

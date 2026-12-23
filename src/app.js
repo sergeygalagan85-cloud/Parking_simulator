@@ -1144,7 +1144,7 @@ const FREE_PARK_LENGTH=5.5*PPM; // СН 3.01.03-2020, п. 11.7.13: до 5,5 м �
 const FREE_PARK_WIDTH=FREE_CITY_ROAD.parkingWidth;
 // Единый параметрический поперечник прямого участка улицы.
 // Нормаль задаёт стороны относительно направления от a к b:
-// отрицательная сторона — правая по ходу движения.
+// в экранных координатах положительная сторона — правая по ходу движения.
 // Скругление угла ломаной: касательные точки и дуга постоянного радиуса.
 function makeFreeCityCorner(a,b,c,radius,samples=12){
  if(!(radius>0)||!Number.isFinite(radius))throw new Error('Радиус скругления должен быть положительным');
@@ -1443,6 +1443,64 @@ function makeFreeCityCenteredRect(center,width,depth,angle=0){
 }
 // Единый runtime-контракт для будущих 2D/3D-рендерера, коллизий и hit-test.
 // Функция не меняет действующий компактный свободный город.
+// Граф поворотов одного перекрёстка. Все координаты рассчитаны по правостороннему
+// движению и центрам полос; траектории общие для будущего трафика и игрока.
+function makeFreeCityIntersectionTrafficGraph(node){
+ if(!node||!node.geometry||!Array.isArray(node.center))throw new Error('Для графа движения нужен корректный перекрёсток');
+ const dirs={north:[0,1],east:[-1,0],south:[0,-1],west:[1,0]};
+ const directionName=v=>Object.keys(dirs).find(k=>Math.abs(dirs[k][0]-v[0])<1e-8&&Math.abs(dirs[k][1]-v[1])<1e-8);
+ const center=node.center,armLength=node.geometry.armLength;
+ const laneWidth=FREE_CITY_ROAD.laneWidth;
+ const turnRadius=Math.max(FREE_PARK_WIDTH,laneWidth*1.7);
+ const routes=[];
+ for(const fromApproach of Object.keys(dirs)){
+  const inDir=dirs[fromApproach],inRight=[-inDir[1],inDir[0]];
+  for(let laneIndex=0;laneIndex<2;laneIndex++){
+   const lane=laneIndex===0?'inner':'outer';
+   const offset=laneWidth*(laneIndex+.5);
+   const movements=laneIndex===0?['straight','left']:['straight','right'];
+   for(const movement of movements){
+    const outDir=movement==='straight'?inDir:
+     movement==='right'?inRight:[-inRight[0],-inRight[1]];
+    const outApproach=directionName(outDir);
+    const outRight=[-outDir[1],outDir[0]];
+    const outOffset=laneWidth*(movement==='left'?.5:movement==='right'?1.5:laneIndex+.5);
+    const start=[center[0]-inDir[0]*armLength+inRight[0]*offset,
+     center[1]-inDir[1]*armLength+inRight[1]*offset];
+    const end=[center[0]+outDir[0]*armLength+outRight[0]*outOffset,
+     center[1]+outDir[1]*armLength+outRight[1]*outOffset];
+    let points=[start,end],arcPoints=[],turnCenter=null;
+    if(movement!=='straight'){
+     const side=movement==='right'?1:-1;
+     const centerOffset=offset+turnRadius*side;
+     turnCenter=[center[0]+(inRight[0]+outRight[0])*centerOffset,
+      center[1]+(inRight[1]+outRight[1])*centerOffset];
+     const arcStart=movement==='right'?
+      [turnCenter[0]-inRight[0]*turnRadius,turnCenter[1]-inRight[1]*turnRadius]:
+      [turnCenter[0]+inRight[0]*turnRadius,turnCenter[1]+inRight[1]*turnRadius];
+     const arcEnd=movement==='right'?
+      [turnCenter[0]-outRight[0]*turnRadius,turnCenter[1]-outRight[1]*turnRadius]:
+      [turnCenter[0]+outRight[0]*turnRadius,turnCenter[1]+outRight[1]*turnRadius];
+     const startAngle=Math.atan2(arcStart[1]-turnCenter[1],arcStart[0]-turnCenter[0]);
+     const sweep=movement==='right'?Math.PI/2:-Math.PI/2;
+     arcPoints=Array.from({length:9},(_,i)=>{
+      const angle=startAngle+sweep*i/8;
+      return [turnCenter[0]+Math.cos(angle)*turnRadius,turnCenter[1]+Math.sin(angle)*turnRadius];
+     });
+     const arcLast=arcPoints[arcPoints.length-1];
+     if(Math.hypot(arcLast[0]-arcEnd[0],arcLast[1]-arcEnd[1])>1e-5)
+      throw new Error('Дуга поворота не совпадает с выходной полосой');
+     points=[start,...arcPoints,end];
+    }
+    routes.push({id:node.id+'-'+fromApproach+'-'+lane+'-'+movement,nodeId:node.id,
+     fromApproach,toApproach:outApproach,movement,lane,laneIndex,
+     incomingOffset:offset,outgoingOffset:outOffset,laneWidth,turnRadius:movement==='straight'?0:turnRadius,
+     turnCenter,arcPoints,points,width:laneWidth});
+   }
+  }
+ }
+ return {nodeId:node.id,routes};
+}
 function makeFreeCityQuarterRuntime(quarter){
  if(!quarter||!Array.isArray(quarter.roads)||!Array.isArray(quarter.nodes)||!quarter.interior)
   throw new Error('Модель квартала не полная');
@@ -1490,6 +1548,8 @@ function makeFreeCityQuarterRuntime(quarter){
  }
  const interior=quarter.interior;
  const block=quarter.block;
+ const trafficGraphs=quarter.nodes.map(makeFreeCityIntersectionTrafficGraph);
+ const trafficRoutes=trafficGraphs.flatMap(g=>g.routes);
  addSurface('courtyard-ground','courtyard-ground',[
   [block.left,block.top],[block.right,block.top],[block.right,block.bottom],[block.left,block.bottom]
  ]);
@@ -1531,7 +1591,7 @@ function makeFreeCityQuarterRuntime(quarter){
  const obstacles=buildings.map(b=>({...b,type:'building'}));
  return {bounds:{left:quarter.block.left,top:quarter.block.top,right:quarter.block.right,bottom:quarter.block.bottom},
   roads:quarter.roads,nodes:quarter.nodes,surfaces,markings,crossings,noParkingZones,parkingSlots,
-  buildings,obstacles,pedestrianRoutes,drivablePolygons,publicSpace:interior.publicSpace,source:quarter};
+  buildings,obstacles,pedestrianRoutes,drivablePolygons,trafficGraphs,trafficRoutes,publicSpace:interior.publicSpace,source:quarter};
 }
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeTrafficQueue=[];
@@ -2922,7 +2982,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

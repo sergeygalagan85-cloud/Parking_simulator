@@ -1290,6 +1290,27 @@ function makeFreeCityRoadSegment(a,b){
 }
 // Изолированная геометрия одного квартала: четыре перекрёстка и четыре
 // соединяющих их прямых улицы. Пока не подключена к игровому рендеру.
+// План внутренней территории: здания не перекрывают пешеходное кольцо и две оси проходов.
+function makeFreeCityQuarterInterior(block){
+ const inset=96,cx=block.center[0],cy=block.center[1];
+ const bx=block.width*.22,by=block.height*.20;
+ const buildings=[
+  {id:'northWest',x:cx-bx,y:cy-by,w:360,h:260,kind:'residential'},
+  {id:'northEast',x:cx+bx,y:cy-by,w:360,h:260,kind:'residential'},
+  {id:'southWest',x:cx-bx,y:cy+by,w:360,h:260,kind:'residential'},
+  {id:'southEast',x:cx+bx,y:cy+by,w:360,h:260,kind:'public'}
+ ];
+ const pedestrianLoop=[
+  [block.left+inset,block.top+inset],[block.right-inset,block.top+inset],
+  [block.right-inset,block.bottom-inset],[block.left+inset,block.bottom-inset]
+ ];
+ const pedestrianSpines=[
+  [[cx,block.top+inset],[cx,block.bottom-inset]],
+  [[block.left+inset,cy],[block.right-inset,cy]]
+ ];
+ const publicSpace={id:'centralSquare',x:cx,y:cy,w:260,h:210,kind:'square'};
+ return {buildings,pedestrianLoop,pedestrianSpines,publicSpace,inset};
+}
 function makeFreeCityQuarterPrototype(origin=[0,0],width=2400,height=2200,armLength=600,cornerRadius=120){
  if(!Array.isArray(origin)||origin.length!==2||!origin.every(Number.isFinite))throw new Error('Начало квартала задано некорректно');
  if(!(width>2*armLength)||!(height>2*armLength))throw new Error('Размер квартала должен оставлять прямые участки между перекрёстками');
@@ -1314,7 +1335,7 @@ function makeFreeCityQuarterPrototype(origin=[0,0],width=2400,height=2200,armLen
   joins.push({road:road.id,node:road.fromNode,approach:road.fromApproach,segmentEnd:'start',segmentSection:road.geometry.startSection,nodeSection:from.startSection});
   joins.push({road:road.id,node:road.toNode,approach:road.toApproach,segmentEnd:'end',segmentSection:road.geometry.endSection,nodeSection:to.startSection});
  }
- return {origin:origin.slice(),width,height,armLength,cornerRadius,nodes,roads,block,joins};
+ return {origin:origin.slice(),width,height,armLength,cornerRadius,nodes,roads,block,joins,interior:makeFreeCityQuarterInterior(block)};
 }
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeTrafficQueue=[];
@@ -2705,7 +2726,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

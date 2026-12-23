@@ -1463,6 +1463,24 @@ function freeCitySegmentDistance(a,b,c,d){
  return Math.min(freeCityPointSegmentDistance(a,c,d),freeCityPointSegmentDistance(b,c,d),
   freeCityPointSegmentDistance(c,a,b),freeCityPointSegmentDistance(d,a,b));
 }
+function freeCityPointInPolygon(point,polygon){
+ let inside=false;
+ for(let i=0,j=polygon.length-1;i<polygon.length;j=i++){
+  const a=polygon[i],b=polygon[j];
+  if(((a[1]>point[1])!==(b[1]>point[1]))&&
+   point[0]<(b[0]-a[0])*(point[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+ }
+ return inside;
+}
+function freeCityPolylineIntersectsPolygon(points,polygon){
+ for(let i=0;i<points.length-1;i++){
+  const a=points[i],b=points[i+1];
+  if(freeCityPointInPolygon(a,polygon)||freeCityPointInPolygon(b,polygon))return true;
+  for(let j=0;j<polygon.length;j++)
+   if(freeCitySegmentsIntersect(a,b,polygon[j],polygon[(j+1)%polygon.length]))return true;
+ }
+ return false;
+}
 function freeCityPolylineDistance(a,b){
  let best=Infinity;
  for(let i=0;i<a.length-1;i++)for(let j=0;j<b.length-1;j++){
@@ -1529,6 +1547,12 @@ function makeFreeCityIntersectionTrafficGraph(node){
   }
  }
  const conflictPairs=[];
+ const crosswalkConflicts=[];
+ const crosswalks=node.geometry.crosswalks.map(c=>({id:node.id+'-'+c.id,
+  polygon:makeFreeCityCrosswalkPolygon(c)}));
+ for(const route of routes)for(const crossing of crosswalks)
+  if(freeCityPolylineIntersectsPolygon(route.points,crossing.polygon))
+   crosswalkConflicts.push({routeId:route.id,crossingId:crossing.id});
  const conflictDistance=laneWidth*.65;
  for(let i=0;i<routes.length;i++)for(let j=i+1;j<routes.length;j++){
   const a=routes[i],b=routes[j];
@@ -1539,7 +1563,7 @@ function makeFreeCityIntersectionTrafficGraph(node){
     reason:distance<1e-6?'crossing':'clearance'});
   }
  }
- return {nodeId:node.id,routes,conflictPairs,conflictDistance};
+ return {nodeId:node.id,routes,conflictPairs,crosswalkConflicts,conflictDistance};
 }
 function makeFreeCityQuarterRuntime(quarter){
  if(!quarter||!Array.isArray(quarter.roads)||!Array.isArray(quarter.nodes)||!quarter.interior)
@@ -1591,6 +1615,7 @@ function makeFreeCityQuarterRuntime(quarter){
  const trafficGraphs=quarter.nodes.map(makeFreeCityIntersectionTrafficGraph);
  const trafficRoutes=trafficGraphs.flatMap(g=>g.routes);
  const trafficConflicts=trafficGraphs.flatMap(g=>g.conflictPairs);
+ const trafficCrosswalkConflicts=trafficGraphs.flatMap(g=>g.crosswalkConflicts);
  addSurface('courtyard-ground','courtyard-ground',[
   [block.left,block.top],[block.right,block.top],[block.right,block.bottom],[block.left,block.bottom]
  ]);
@@ -1632,7 +1657,7 @@ function makeFreeCityQuarterRuntime(quarter){
  const obstacles=buildings.map(b=>({...b,type:'building'}));
  return {bounds:{left:quarter.block.left,top:quarter.block.top,right:quarter.block.right,bottom:quarter.block.bottom},
   roads:quarter.roads,nodes:quarter.nodes,surfaces,markings,crossings,noParkingZones,parkingSlots,
-  buildings,obstacles,pedestrianRoutes,drivablePolygons,trafficGraphs,trafficRoutes,trafficConflicts,publicSpace:interior.publicSpace,source:quarter};
+  buildings,obstacles,pedestrianRoutes,drivablePolygons,trafficGraphs,trafficRoutes,trafficConflicts,trafficCrosswalkConflicts,publicSpace:interior.publicSpace,source:quarter};
 }
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeTrafficQueue=[];

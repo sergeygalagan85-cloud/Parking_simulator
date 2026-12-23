@@ -1560,7 +1560,9 @@ function makeFreeCityIntersectionTrafficGraph(node){
  for(const route of routes)for(const crossing of crosswalks)
   if(freeCityPolylineIntersectsPolygon(route.points,crossing.polygon))
    crosswalkConflicts.push({routeId:route.id,crossingId:crossing.id});
- const conflictDistance=laneWidth*.65;
+ // Два кузова не должны сближаться менее чем на 2,4 м по центрам;
+ // порог шире 3/4 полосы, чтобы учитывать габарит и небольшой боковой запас.
+ const conflictDistance=Math.max(2.4*PPM,laneWidth*.75);
  for(let i=0;i<routes.length;i++)for(let j=i+1;j<routes.length;j++){
   const a=routes[i],b=routes[j];
   const distance=freeCityPolylineDistance(a.points,b.points);

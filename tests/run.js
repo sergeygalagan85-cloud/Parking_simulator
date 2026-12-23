@@ -542,6 +542,17 @@ test('граф перекрёстка создаёт допустимые тра
           'дуга должна начинаться по касательной входящей полосы');
         assert.ok((last[0]-before[0])*outgoing[0]+(last[1]-before[1])*outgoing[1]>0,
           'дуга должна завершаться по касательной выходящей полосы');
+        const connectorIn=[start[0]-route.points[0][0],start[1]-route.points[0][1]];
+        const connectorOut=[route.points[route.points.length-1][0]-last[0],
+          route.points[route.points.length-1][1]-last[1]];
+        assert.ok(Math.abs(connectorIn[0]*incoming[1]-connectorIn[1]*incoming[0])<1e-5,
+          'подвод к дуге должен оставаться на оси входящей полосы');
+        assert.ok(Math.abs(connectorOut[0]*outgoing[1]-connectorOut[1]*outgoing[0])<1e-5,
+          'выход с дуги должен оставаться на оси исходящей полосы');
+        const startRadius=Math.hypot(start[0]-route.turnCenter[0],start[1]-route.turnCenter[1]);
+        const endRadius=Math.hypot(last[0]-route.turnCenter[0],last[1]-route.turnCenter[1]);
+        assert.ok(Math.abs(startRadius-route.turnRadius)<1e-5&&Math.abs(endRadius-route.turnRadius)<1e-5,
+          'касательные точки должны лежать на окружности радиуса поворота');
       }
     }
   }

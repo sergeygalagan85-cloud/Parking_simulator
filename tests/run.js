@@ -467,6 +467,19 @@ test('граф перекрёстка создаёт допустимые тра
   assert.strictEqual(graph.routes.length,16,'четыре подхода по четыре допустимых маршрута');
   assert.ok(graph.conflictPairs.length>0,'не найдены конфликтные пары траекторий');
   assert.ok(graph.crosswalkConflicts.length>0,'не найдены конфликты с пешеходными переходами');
+  const phaseRoutes=graph.phases.flat();
+  assert.strictEqual(phaseRoutes.length,graph.routes.length,'фазы должны покрывать все маршруты');
+  assert.strictEqual(new Set(phaseRoutes).size,graph.routes.length,'маршрут не должен дублироваться между фазами');
+  for(const phase of graph.phases){
+    for(let i=0;i<phase.length;i++)for(let j=i+1;j<phase.length;j++){
+      const pair=[phase[i],phase[j]].sort().join('|');
+      assert.ok(!graph.conflictPairs.some(c=>c.id===pair),'конфликтующие маршруты попали в одну фазу');
+    }
+  }
+  assert.strictEqual(graph.pedestrianPhase.vehicleRouteIds.length,0,
+    'пешеходная фаза должна блокировать все автомобильные маршруты');
+  assert.strictEqual(graph.pedestrianPhase.crossingIds.length,4,
+    'пешеходная фаза должна включать все четыре перехода');
   assert.strictEqual(new Set(graph.conflictPairs.map(p=>p.id)).size,graph.conflictPairs.length,
     'конфликты должны быть уникальными');
   for(const conflict of graph.conflictPairs){
@@ -568,6 +581,9 @@ test('runtime квартала собирает поверхности, парк
   assert.strictEqual(world.trafficGraphs.length,4,'для каждого перекрёстка должен быть создан граф движения');
   assert.strictEqual(world.trafficRoutes.length,64,'четыре перекрёстка должны иметь по 16 допустимых траекторий');
   assert.ok(world.trafficConflicts.length>0,'runtime потерял конфликтные пары движения');
+  assert.strictEqual(world.trafficPhases.length,world.trafficGraphs.reduce((n,g)=>n+g.phases.length,0),
+    'runtime потерял фазы управления перекрёстками');
+  assert.strictEqual(world.pedestrianPhases.length,4,'у каждого перекрёстка должна быть отдельная пешеходная фаза');
   assert.ok(world.trafficCrosswalkConflicts.length>=128,'runtime потерял конфликты с пешеходными переходами');
   assert.strictEqual(new Set(world.trafficRoutes.map(r=>r.id)).size,64,'идентификаторы маршрутов должны быть уникальными');
   assert.strictEqual(world.parkingSlots.length,32,'31 уличное место и один дворовый слот');

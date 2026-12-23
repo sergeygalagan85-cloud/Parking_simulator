@@ -1532,7 +1532,7 @@ function makeFreeCityIntersectionTrafficGraph(node){
  const directionName=v=>Object.keys(exitDirs).find(k=>Math.abs(exitDirs[k][0]-v[0])<1e-8&&Math.abs(exitDirs[k][1]-v[1])<1e-8);
  const center=node.center,armLength=node.geometry.armLength;
  const laneWidth=FREE_CITY_ROAD.laneWidth;
- const turnRadius=Math.max(FREE_PARK_WIDTH,laneWidth*1.7);
+ const turnRadius=Math.max(FREE_PARK_WIDTH,laneWidth*1.7,MIN_TURN_R);
  const routes=[];
  for(const fromApproach of Object.keys(dirs)){
   const inDir=dirs[fromApproach],inRight=[-inDir[1],inDir[0]];
@@ -3294,7 +3294,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

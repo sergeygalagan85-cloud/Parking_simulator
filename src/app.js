@@ -1336,13 +1336,13 @@ function makeFreeCityParkingBay(center,kind='parallel',angle=0){
 }
 // План внутренней территории: здания не перекрывают пешеходное кольцо и две оси проходов.
 function makeFreeCityQuarterInterior(block){
- const inset=96,cx=block.center[0],cy=block.center[1];
+ const inset=48,cx=block.center[0],cy=block.center[1];
  const bx=block.width*.22,by=block.height*.20;
  const buildings=[
-  {id:'northWest',x:cx-bx,y:cy-by,w:360,h:260,kind:'residential'},
-  {id:'northEast',x:cx+bx,y:cy-by,w:360,h:260,kind:'residential'},
-  {id:'southWest',x:cx-bx,y:cy+by,w:360,h:260,kind:'residential'},
-  {id:'southEast',x:cx+bx,y:cy+by,w:360,h:260,kind:'public'}
+  {id:'northWest',x:cx-bx,y:cy-by,w:360,h:220,kind:'residential'},
+  {id:'northEast',x:cx+bx,y:cy-by,w:360,h:220,kind:'residential'},
+  {id:'southWest',x:cx-bx,y:cy+by,w:360,h:220,kind:'residential'},
+  {id:'southEast',x:cx+bx,y:cy+by,w:360,h:220,kind:'public'}
  ];
  const pedestrianLoop=[
   [block.left+inset,block.top+inset],[block.right-inset,block.top+inset],
@@ -1353,7 +1353,23 @@ function makeFreeCityQuarterInterior(block){
   [[block.left+inset,cy],[block.right-inset,cy]]
  ];
  const publicSpace={id:'centralSquare',x:cx,y:cy,w:260,h:210,kind:'square'};
- return {buildings,pedestrianLoop,pedestrianSpines,publicSpace,inset};
+ // Северо-западный двор: перпендикулярное место, отдельный манёвровый карман
+ // и короткий въезд с улицы. Пересечение пешеходного кольца оформлено переходом.
+ const parkingCenter=[cx-713,cy-538];
+ const bay=makeFreeCityParkingBay(parkingCenter,'perpendicular',Math.PI);
+ const accessHalf=FREE_PARK_LENGTH/2,accessTop=block.top;
+ const accessBottom=parkingCenter[1]-FREE_PARK_LENGTH*1.5;
+ const accessPath=[
+  [parkingCenter[0]-accessHalf,accessTop],[parkingCenter[0]+accessHalf,accessTop],
+  [parkingCenter[0]+accessHalf,accessBottom],[parkingCenter[0]-accessHalf,accessBottom]
+ ];
+ const crossingY=block.top+inset;
+ const pedestrianCrossing={id:'northWestDrivewayCrossing',center:[parkingCenter[0],crossingY],
+  width:FREE_PARK_LENGTH,depth:48,kind:'raised-crossing'};
+ const parkingCourts=[{id:'northWestPerpendicular',kind:'perpendicular',bay,
+  maneuverAisle:bay.maneuverAisle,accessPath,pedestrianCrossing,
+  instruction:bay.instruction}];
+ return {buildings,pedestrianLoop,pedestrianSpines,publicSpace,inset,parkingCourts};
 }
 function makeFreeCityQuarterPrototype(origin=[0,0],width=2400,height=2200,armLength=600,cornerRadius=120){
  if(!Array.isArray(origin)||origin.length!==2||!origin.every(Number.isFinite))throw new Error('Начало квартала задано некорректно');

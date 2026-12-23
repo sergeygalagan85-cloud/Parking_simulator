@@ -665,6 +665,14 @@ test('3D adapter строит поверхности и здания из тех
     assert.strictEqual(group.specs[1].roof,true,'крыша не помечена для cutaway-прозрачности');
     assert.ok(group.specs[1].z0>group.specs[0].z0,'крыша должна находиться выше основания');
   }
+  const raised=world.crossings.find(c=>c.kind==='raised-crossing');
+  const raisedGroup=scene.groups.find(g=>g.id==='crossing-stripes-'+raised.id);
+  assert.ok(raisedGroup&&raisedGroup.specs.every(spec=>spec.z0>3),
+    'полосы дворового перехода должны лежать выше приподнятой поверхности');
+  const street=world.crossings.find(c=>c.kind==='street-crossing');
+  const streetGroup=scene.groups.find(g=>g.id==='crossing-stripes-'+street.id);
+  assert.ok(streetGroup&&streetGroup.specs.every(spec=>spec.z0>0),
+    'уличные зебры должны быть приподняты над покрытием');
   assert.strictEqual(scene.source,world,'3D-адаптер должен ссылаться на исходный runtime');
 });
 

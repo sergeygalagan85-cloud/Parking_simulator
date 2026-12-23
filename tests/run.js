@@ -690,6 +690,14 @@ test('runtime квартала собирает поверхности, парк
   const world=game.makeFreeCityQuarterRuntime(quarter);
   assert.strictEqual(world.roads.length,4,'runtime должен содержать четыре прямые улицы');
   assert.strictEqual(world.nodes.length,4,'runtime должен содержать четыре перекрёстка');
+  assert.ok(world.bounds.left<world.blockBounds.left&&world.bounds.top<world.blockBounds.top&&
+    world.bounds.right>world.blockBounds.right&&world.bounds.bottom>world.blockBounds.bottom,
+    'границы runtime должны включать дороги, бордюры и внешние тротуары');
+  for(const surface of world.surfaces)for(const point of surface.polygon){
+    assert.ok(point[0]>=world.bounds.left-1e-6&&point[0]<=world.bounds.right+1e-6&&
+      point[1]>=world.bounds.top-1e-6&&point[1]<=world.bounds.bottom+1e-6,
+      'поверхность выходит за границы мира');
+  }
   assert.strictEqual(world.trafficGraphs.length,4,'для каждого перекрёстка должен быть создан граф движения');
   assert.strictEqual(world.trafficRoutes.length,64,'четыре перекрёстка должны иметь по 16 допустимых траекторий');
   assert.ok(world.trafficConflicts.length>0,'runtime потерял конфликтные пары движения');

@@ -218,6 +218,20 @@ test('учебные парковочные места первого кварт
   game.leaveFreeModeIfNeeded();
 });
 
+test('стыки прямых улиц сохраняют все границы полос, парковки, бордюров и тротуаров', () => {
+  const first=game.makeFreeCityRoadSegment([0,0],[300,0]);
+  const second=game.makeFreeCityRoadSegment([300,0],[700,0]);
+  assert.strictEqual(first.startSection.length,second.startSection.length,'профиль поперечника должен иметь одинаковое число границ');
+  assert.strictEqual(first.endSection.length,second.startSection.length);
+  for(let i=0;i<first.endSection.length;i++){
+    const a=first.endSection[i],b=second.startSection[i];
+    assert.ok(Math.hypot(a[0]-b[0],a[1]-b[1])<=1,'стык границы '+i+' разошёлся более чем на 1 px');
+  }
+  assert.strictEqual(first.sectionOffsets.length,first.startSection.length);
+  assert.ok(first.sectionOffsets.every((v,i,arr)=>i===0||v>arr[i-1]),'границы поперечника должны быть уникальными и упорядоченными');
+  assert.ok(Math.abs(first.startSection[0][1]+FREE_CITY_ROAD.fullWidth/2)<1e-6,'внешняя граница тротуара потеряна');
+  assert.ok(Math.abs(first.startSection[first.startSection.length-1][1]-FREE_CITY_ROAD.fullWidth/2)<1e-6,'внешняя граница второго тротуара потеряна');
+});
 test('четырёхсторонний перекрёсток связывает четыре подхода и освобождает углы от парковки', () => {
   const center=[500,400],node=game.makeFreeCityIntersection(center,700,48,12);
   assert.strictEqual(node.roads.length,4,'должно быть четыре подхода');

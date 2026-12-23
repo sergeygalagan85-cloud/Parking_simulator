@@ -1778,7 +1778,8 @@ function makeFreeCityQuarter3DGroups(world){
  for(const crossing of world.crossings){
   const stripes=makeFreeCityCrossingStripePolygons(crossing.polygon);
   if(stripes.length){
-   addFlatPolygons('crossing-stripes-'+crossing.id,'crossing-stripes',stripes,'#f4f2e9',1.5,1.8);
+   const z0=crossing.kind==='raised-crossing'?3.2:1.5;
+   addFlatPolygons('crossing-stripes-'+crossing.id,'crossing-stripes',stripes,'#f4f2e9',z0,z0+.3);
    crossingStripeCount+=stripes.length;
   }
  }

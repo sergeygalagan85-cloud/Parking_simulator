@@ -424,12 +424,17 @@ test('дворовая перпендикулярная парковка име�
   const crossing=court.pedestrianCrossing;
   assert.ok(crossing.kind==='raised-crossing','въезд должен иметь обозначенный приподнятый переход');
   assert.ok(crossing.width>=5.5*PPM,'переход должен перекрывать всю ширину въезда');
-  assert.ok(court.accessPath.some(p=>Math.abs(p[0]-crossing.center[0])<1e-6),
+  assert.ok(court.accessPath.some(p=>Math.abs(p[1]-crossing.center[1])<1e-6),
     'пешеходный переход не совмещён с въездом');
   const access=court.accessPath;
-  const minY=Math.min(...access.map(p=>p[1])),maxY=Math.max(...access.map(p=>p[1]));
-  const loopY=plan.pedestrianLoop[0][1];
-  assert.ok(minY<loopY&&maxY>loopY,'въезд должен явно пересекать пешеходное кольцо');
+  const minX=Math.min(...access.map(p=>p[0])),maxX=Math.max(...access.map(p=>p[0]));
+  const loopX=plan.pedestrianLoop[0][0];
+  assert.ok(minX<loopX&&maxX>loopX,'въезд должен явно пересекать западное пешеходное кольцо');
+  const west=quarter.roads.find(r=>r.id==='west').geometry;
+  assert.ok(crossing.center[1]>west.start[1]&&crossing.center[1]<west.end[1],
+    'въезд должен выходить на прямой участок западной улицы, а не в перекрёсток');
+  assert.ok(Math.abs(access[0][0]-quarter.block.left)<1e-6,
+    'въезд должен начинаться от внутреннего края тротуара');
   assert.ok(court.instruction.includes('Перпендикулярно'),'нет инструкции для выбранного типа парковки');
 });
 

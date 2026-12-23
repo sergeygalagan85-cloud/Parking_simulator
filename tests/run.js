@@ -610,6 +610,15 @@ test('2D preview рисует runtime квартала без изменения
     beginPath(){},moveTo(x,y){moves.push([x,y]);},lineTo(){},closePath(){},
     fill(){fills++;},stroke(){strokes++;}
   };
+  const fit=game.makeFreeCityQuarterPreviewTransform(world,480,320,12);
+  const fitLeft=fit.x+world.bounds.left*fit.scale,fitRight=fit.x+world.bounds.right*fit.scale;
+  const fitTop=fit.y+world.bounds.top*fit.scale,fitBottom=fit.y+world.bounds.bottom*fit.scale;
+  assert.ok(fitLeft>=12-1e-6&&fitTop>=12-1e-6&&fitRight<=468+1e-6&&fitBottom<=308+1e-6,
+    'fit transform должен помещать весь квартал в viewport с заданным отступом');
+  assert.ok(fit.scale>0&&fit.scale<=Math.min(456/(world.bounds.right-world.bounds.left),
+    296/(world.bounds.bottom-world.bounds.top))+1e-6,'fit transform нарушает aspect ratio');
+  assert.throws(()=>game.makeFreeCityQuarterPreviewTransform(world,100,100,50),/viewport/i,
+    'fit transform должен отклонять невозможные отступы');
   const result=game.drawFreeCityQuarterPreview(ctx,world,{scale:.5,x:10,y:20,showTraffic:true,showVehicleEnvelopes:true});
   assert.strictEqual(result.surfaces,world.surfaces.length);
   assert.strictEqual(result.crossings,17);

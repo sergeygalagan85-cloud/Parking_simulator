@@ -289,6 +289,26 @@ test('четырёхсторонний перекрёсток связывает
   assert.ok(node.crosswalks.every(w=>w.depth===48),'ширина переходов должна быть единой');
   assert.throws(()=>game.makeFreeCityIntersection(center,100,120),/Длина подхода/,'слишком короткий подход должен отклоняться');
 });
+test('каждая сторона четырёх улиц квартала получает параллельные места в парковочной полосе', () => {
+ const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
+ for(const road of quarter.roads){
+  assert.strictEqual(road.parkingBays.length,8,road.id+': ожидается по четыре места с каждой стороны');
+  const g=road.geometry,ux=(g.end[0]-g.start[0])/g.length,uy=(g.end[1]-g.start[1])/g.length;
+  const nx=-uy,ny=ux,half=game.FREE_CITY_ROAD.parkingWidth/2;
+  for(const bay of road.parkingBays){
+   assert.strictEqual(bay.kind,'parallel');
+   assert.ok(bay.instruction.includes('Параллельно'));
+   for(const p of bay.slot){
+    const rel=[p[0]-g.start[0],p[1]-g.start[1]],along=rel[0]*ux+rel[1]*uy,across=rel[0]*nx+rel[1]*ny;
+    assert.ok(along>0&&along<g.length,'место выступает за прямой участок '+bay.id);
+    assert.ok(Math.abs(Math.abs(across)-(game.FREE_CITY_ROAD.carriagewayWidth/2+game.FREE_CITY_ROAD.parkingWidth/2))<=half+1e-5,
+      'место не помещается в парковочной полосе '+bay.id);
+   }
+  }
+ }
+ const short={id:'short',start:[0,0],end:[100,0]};
+ assert.throws(()=>game.makeFreeCityStreetParking(short,2),/слишком короткий/);
+});
 test('учебные парковочные карманы имеют разные габариты, въезд и манёвровую зону', () => {
   const scale=PPM;
   const cases=[

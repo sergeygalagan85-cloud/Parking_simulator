@@ -218,6 +218,31 @@ test('учебные парковочные места первого кварт
   game.leaveFreeModeIfNeeded();
 });
 
+test('четырёхсторонний перекрёсток связывает четыре подхода и освобождает углы от парковки', () => {
+  const center=[500,400],node=game.makeFreeCityIntersection(center,700,48,12);
+  assert.strictEqual(node.roads.length,4,'должно быть четыре подхода');
+  assert.strictEqual(node.corners.length,4,'должно быть четыре скруглённых угла');
+  assert.strictEqual(node.crosswalks.length,4,'на каждом подходе должен быть переход');
+  assert.strictEqual(node.parkingSetbacks.length,4,'на каждом подходе нужна зона запрета парковки');
+  assert.strictEqual(node.carriagewayArms.length,2,'проезжая часть должна состоять из двух соединённых осевых направлений');
+  for(const road of node.roads){
+    assert.strictEqual(road.lanes.length,4,'на каждом подходе должно быть четыре полосы');
+    assert.ok(Math.abs(road.length-700)<1e-6,'подход должен доходить до общей точки узла');
+  }
+  for(const corner of node.corners){
+    assert.strictEqual(corner.arc.length,13,'угол должен быть непрерывно аппроксимирован');
+    for(const p of corner.arc)assert.ok(Math.abs(Math.hypot(p[0]-corner.center[0],p[1]-corner.center[1])-48)<1e-6,'радиус бордюра не должен меняться');
+  }
+  const half=node.carriagewayHalfWidth;
+  const bounds=poly=>({minX:Math.min(...poly.map(p=>p[0])),maxX:Math.max(...poly.map(p=>p[0])),minY:Math.min(...poly.map(p=>p[1])),maxY:Math.max(...poly.map(p=>p[1]))});
+  const zones=Object.fromEntries(node.parkingSetbacks.map(z=>[z.id,bounds(z.polygon)]));
+  assert.ok(zones.north.maxY<center[1]-half,'северная запретная зона не должна заходить в перекрёсток');
+  assert.ok(zones.east.minX>center[0]+half,'восточная запретная зона не должна заходить в перекрёсток');
+  assert.ok(zones.south.minY>center[1]+half,'южная запретная зона не должна заходить в перекрёсток');
+  assert.ok(zones.west.maxX<center[0]-half,'западная запретная зона не должна заходить в перекрёсток');
+  assert.ok(node.crosswalks.every(w=>w.depth===48),'ширина переходов должна быть единой');
+  assert.throws(()=>game.makeFreeCityIntersection(center,100,48),/длина подхода/,'слишком короткий подход должен отклоняться');
+});
 test('скругление угла улицы сохраняет радиус и касательность на всех четырёх поворотах', () => {
   const cases=[
     [[0,0],[1000,0],[1000,1000]],

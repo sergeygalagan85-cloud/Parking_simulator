@@ -229,8 +229,8 @@ test('стыки прямых улиц сохраняют все границы 
   }
   assert.strictEqual(first.sectionOffsets.length,first.startSection.length);
   assert.ok(first.sectionOffsets.every((v,i,arr)=>i===0||v>arr[i-1]),'границы поперечника должны быть уникальными и упорядоченными');
-  assert.ok(Math.abs(first.startSection[0][1]+FREE_CITY_ROAD.fullWidth/2)<1e-6,'внешняя граница тротуара потеряна');
-  assert.ok(Math.abs(first.startSection[first.startSection.length-1][1]-FREE_CITY_ROAD.fullWidth/2)<1e-6,'внешняя граница второго тротуара потеряна');
+  assert.ok(Math.abs(first.startSection[0][1]+game.FREE_CITY_ROAD.fullWidth/2)<1e-6,'внешняя граница тротуара потеряна');
+  assert.ok(Math.abs(first.startSection[first.startSection.length-1][1]-game.FREE_CITY_ROAD.fullWidth/2)<1e-6,'внешняя граница второго тротуара потеряна');
 });
 test('четырёхсторонний перекрёсток связывает четыре подхода и освобождает углы от парковки', () => {
   const center=[500,400],node=game.makeFreeCityIntersection(center,700,48,12);
@@ -255,7 +255,7 @@ test('четырёхсторонний перекрёсток связывает
   assert.ok(zones.south.minY>center[1]+half,'южная запретная зона не должна заходить в перекрёсток');
   assert.ok(zones.west.maxX<center[0]-half,'западная запретная зона не должна заходить в перекрёсток');
   assert.ok(node.crosswalks.every(w=>w.depth===48),'ширина переходов должна быть единой');
-  assert.throws(()=>game.makeFreeCityIntersection(center,100,48),/длина подхода/,'слишком короткий подход должен отклоняться');
+  assert.throws(()=>game.makeFreeCityIntersection(center,100,48),/Длина подхода/,'слишком короткий подход должен отклоняться');
 });
 test('скругление угла улицы сохраняет радиус и касательность на всех четырёх поворотах', () => {
   const cases=[

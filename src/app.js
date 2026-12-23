@@ -1408,11 +1408,13 @@ function makeFreeCityQuarterPrototype(origin=[0,0],width=2400,height=2200,armLen
  // пересекающее створ въезда, удаляется только с этой стороны улицы.
  const westRoad=roads.find(road=>road.id==='west');
  const drivewayY=interior.parkingCourts[0].streetApron[0][1]+FREE_PARK_LENGTH/2;
- const drivewayT=drivewayY-westRoad.geometry.start[1];
+ const westStart=westRoad.geometry.start,westEnd=westRoad.geometry.end;
+ const westUx=(westEnd[0]-westStart[0])/westRoad.geometry.length;
+ const westUy=(westEnd[1]-westStart[1])/westRoad.geometry.length;
+ const drivewayT=(drivewayY-westStart[1])*westUy;
  westRoad.parkingBays=westRoad.parkingBays.filter(bay=>{
   if(bay.side!==-1)return true;
-  const bayT=(bay.center[0]-westRoad.geometry.start[0])*westRoad.geometry.normal[0]+
-   (bay.center[1]-westRoad.geometry.start[1])*westRoad.geometry.normal[1];
+  const bayT=(bay.center[0]-westStart[0])*westUx+(bay.center[1]-westStart[1])*westUy;
   return Math.abs(bayT-drivewayT)>=FREE_PARK_LENGTH;
  });
  return {origin:origin.slice(),width,height,armLength,cornerRadius,nodes,roads,block,joins,interior};

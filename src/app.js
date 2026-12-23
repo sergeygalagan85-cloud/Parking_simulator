@@ -1419,6 +1419,102 @@ function makeFreeCityQuarterPrototype(origin=[0,0],width=2400,height=2200,armLen
  });
  return {origin:origin.slice(),width,height,armLength,cornerRadius,nodes,roads,block,joins,interior};
 }
+function makeFreeCityCrosswalkPolygon(crosswalk){
+ const dx=crosswalk.b[0]-crosswalk.a[0],dy=crosswalk.b[1]-crosswalk.a[1],length=Math.hypot(dx,dy);
+ if(length<1e-6||!(crosswalk.depth>0))throw new Error('Геометрия пешеходного перехода некорректна');
+ const nx=-dy/length,ny=dx/length,half=crosswalk.depth/2;
+ return [
+  [crosswalk.a[0]+nx*half,crosswalk.a[1]+ny*half],
+  [crosswalk.b[0]+nx*half,crosswalk.b[1]+ny*half],
+  [crosswalk.b[0]-nx*half,crosswalk.b[1]-ny*half],
+  [crosswalk.a[0]-nx*half,crosswalk.a[1]-ny*half]
+ ];
+}
+function makeFreeCityCenteredRect(center,width,depth,angle=0){
+ const ux=Math.cos(angle),uy=Math.sin(angle),nx=-uy,ny=ux,hw=width/2,hd=depth/2;
+ return [
+  [center[0]-ux*hw-nx*hd,center[1]-uy*hw-ny*hd],
+  [center[0]+ux*hw-nx*hd,center[1]+uy*hw-ny*hd],
+  [center[0]+ux*hw+nx*hd,center[1]+uy*hw+ny*hd],
+  [center[0]-ux*hw+nx*hd,center[1]-uy*hw+ny*hd]
+ ];
+}
+// Единый runtime-контракт для будущих 2D/3D-рендерера, коллизий и hit-test.
+// Функция не меняет действующий компактный свободный город.
+function makeFreeCityQuarterRuntime(quarter){
+ if(!quarter||!Array.isArray(quarter.roads)||!Array.isArray(quarter.nodes)||!quarter.interior)
+  throw new Error('Модель квартала не полная');
+ const surfaces=[],markings=[],crossings=[],noParkingZones=[],parkingSlots=[],drivablePolygons=[];
+ const addSurface=(id,kind,polygon)=>surfaces.push({id,kind,polygon});
+ for(const road of quarter.roads){
+  const g=road.geometry;
+  addSurface(road.id+'-carriageway','carriageway',g.carriageway);
+  drivablePolygons.push(g.carriageway);
+  g.parkingStrips.forEach((polygon,i)=>{
+   addSurface(road.id+'-parking-strip-'+i,'parking-strip',polygon);
+   drivablePolygons.push(polygon);
+  });
+  g.curbs.forEach((polygon,i)=>addSurface(road.id+'-curb-'+i,'curb',polygon));
+  g.sidewalks.forEach((polygon,i)=>addSurface(road.id+'-sidewalk-'+i,'sidewalk',polygon));
+  g.laneBoundaries.forEach((line,i)=>markings.push({id:road.id+'-lane-'+i,kind:'lane-boundary',points:line}));
+  for(const bay of road.parkingBays){
+   parkingSlots.push({id:bay.id,kind:bay.kind,center:bay.center.slice(),angle:Math.atan2(g.end[1]-g.start[1],g.end[0]-g.start[0]),
+    width:FREE_PARK_LENGTH,depth:FREE_PARK_WIDTH,polygon:bay.slot,entryEdge:bay.entryEdge,instruction:bay.instruction,zone:road.id});
+   markings.push({id:bay.id+'-outline',kind:'parking-outline',points:bay.slot});
+  }
+ }
+ for(const node of quarter.nodes){
+  const g=node.geometry;
+  g.carriagewayArms.forEach((polygon,i)=>addSurface(node.id+'-intersection-arm-'+i,'intersection-carriageway',polygon));
+  for(const profile of g.cornerProfiles){
+   const [roadEdge,parkingEdge,curbEdge,sidewalkEdge]=profile.layers;
+   addSurface(node.id+'-'+profile.id+'-parking-corner','parking-corner',
+    [...roadEdge.points,...parkingEdge.points.slice().reverse()]);
+   addSurface(node.id+'-'+profile.id+'-curb-corner','curb-corner',
+    [...parkingEdge.points,...curbEdge.points.slice().reverse()]);
+   addSurface(node.id+'-'+profile.id+'-sidewalk-corner','sidewalk-corner',
+    [...curbEdge.points,...sidewalkEdge.points.slice().reverse()]);
+  }
+  g.crosswalks.forEach(c=>{
+   const polygon=makeFreeCityCrosswalkPolygon(c);
+   crossings.push({id:node.id+'-'+c.id,kind:'street-crossing',polygon,depth:c.depth});
+   addSurface(node.id+'-'+c.id+'-crossing','crossing',polygon);
+  });
+  noParkingZones.push(...g.parkingSetbacks.map(z=>({id:node.id+'-'+z.id,polygon:z.polygon})));
+ }
+ const interior=quarter.interior;
+ const buildings=interior.buildings.map(b=>({...b,polygon:[
+  [b.x-b.w/2,b.y-b.h/2],[b.x+b.w/2,b.y-b.h/2],
+  [b.x+b.w/2,b.y+b.h/2],[b.x-b.w/2,b.y+b.h/2]
+ ]}));
+ const pedestrianRoutes=[
+  {id:'perimeter',closed:true,points:[...interior.pedestrianLoop,interior.pedestrianLoop[0]]},
+  ...interior.pedestrianSpines.map((points,i)=>({id:'spine-'+i,closed:false,points}))
+ ];
+ const court=interior.parkingCourts[0];
+ for(const [id,kind,polygon] of [
+  ['court-street-apron','driveway-apron',court.streetApron],
+  ['court-access-path','driveway',court.accessPath],
+  ['court-maneuver-aisle','maneuver-aisle',court.maneuverAisle],
+  ['court-parking-slot','parking-slot',court.bay.slot]
+ ]){
+  addSurface(id,kind,polygon);
+ }
+ drivablePolygons.push(court.streetApron,court.accessPath,court.maneuverAisle);
+ const courtCrossingPolygon=makeFreeCityCenteredRect(court.pedestrianCrossing.center,
+  court.pedestrianCrossing.width,court.pedestrianCrossing.depth,court.pedestrianCrossing.angle||Math.PI/2);
+ crossings.push({id:court.pedestrianCrossing.id,kind:court.pedestrianCrossing.kind,
+  polygon:courtCrossingPolygon,depth:court.pedestrianCrossing.depth});
+ addSurface(court.pedestrianCrossing.id,'raised-crossing',courtCrossingPolygon);
+ parkingSlots.push({id:court.id+'-slot',kind:court.kind,center:court.bay.center.slice(),angle:court.bay.angle,
+  width:court.bay.width,depth:court.bay.depth,polygon:court.bay.slot,entryEdge:court.bay.entryEdge,
+  maneuverAisle:court.maneuverAisle,instruction:court.instruction,zone:'courtyard'});
+ markings.push({id:court.id+'-slot-outline',kind:'parking-outline',points:court.bay.slot});
+ noParkingZones.push(...quarter.nodes.flatMap(n=>n.geometry.parkingSetbacks.map(z=>({id:n.id+'-'+z.id,polygon:z.polygon}))));
+ return {bounds:{left:quarter.block.left,top:quarter.block.top,right:quarter.block.right,bottom:quarter.block.bottom},
+  roads:quarter.roads,nodes:quarter.nodes,surfaces,markings,crossings,noParkingZones,parkingSlots,
+  buildings,pedestrianRoutes,drivablePolygons,publicSpace:interior.publicSpace,source:quarter};
+}
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeTrafficQueue=[];
 let freeParkingResultShown=false;

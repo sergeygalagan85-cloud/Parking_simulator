@@ -3281,7 +3281,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

@@ -248,6 +248,38 @@ test('четырёхсторонний перекрёсток связывает
     assert.strictEqual(corner.arc.length,13,'угол должен быть непрерывно аппроксимирован');
     for(const p of corner.arc)assert.ok(Math.abs(Math.hypot(p[0]-corner.center[0],p[1]-corner.center[1])-48)<1e-6,'радиус бордюра не должен меняться');
   }
+  assert.strictEqual(node.cornerProfiles.length,4,'нужны четыре комплекта угловых профилей');
+  const offsets=[0,game.FREE_CITY_ROAD.parkingWidth,
+    game.FREE_CITY_ROAD.parkingWidth+game.FREE_CITY_ROAD.curbWidth,
+    game.FREE_CITY_ROAD.parkingWidth+game.FREE_CITY_ROAD.curbWidth+game.FREE_CITY_ROAD.sidewalkWidth];
+  const halfTotal=game.FREE_CITY_ROAD.fullWidth/2;
+  const endpointChecks=[
+    (p,d)=>Math.abs(p[1]-(center[1]-node.carriagewayHalfWidth-d))<1e-6,
+    (p,d)=>Math.abs(p[0]-(center[0]+node.carriagewayHalfWidth+d))<1e-6
+  ];
+  for(let i=0;i<node.cornerProfiles.length;i++){
+    const profile=node.cornerProfiles[i];
+    assert.strictEqual(profile.layers.length,4,profile.id+': не хватает слоёв угла');
+    for(let j=0;j<profile.layers.length;j++){
+      const layer=profile.layers[j],d=offsets[j];
+      assert.strictEqual(layer.points.length,node.corners[i].arc.length,profile.id+': число точек дуги изменилось');
+      for(const p of layer.points)
+        assert.ok(Math.abs(Math.hypot(p[0]-layer.center[0],p[1]-layer.center[1])-48)<1e-6,
+          profile.id+': радиус углового слоя должен сохраняться');
+      const [startCheck,endCheck]=[
+        i===0?endpointChecks[0]:i===1?(p=>Math.abs(p[0]-(center[0]-node.carriagewayHalfWidth-d))<1e-6):
+        i===2?(p=>Math.abs(p[1]-(center[1]+node.carriagewayHalfWidth+d))<1e-6):
+        (p=>Math.abs(p[0]-(center[0]+node.carriagewayHalfWidth+d))<1e-6),
+        i===0?endpointChecks[1]:i===1?(p=>Math.abs(p[1]-(center[1]-node.carriagewayHalfWidth-d))<1e-6):
+        i===2?(p=>Math.abs(p[0]-(center[0]-node.carriagewayHalfWidth-d))<1e-6):
+        (p=>Math.abs(p[1]-(center[1]+node.carriagewayHalfWidth+d))<1e-6)
+      ];
+      assert.ok(startCheck(layer.start,d),profile.id+': начало угловой кромки не стыкуется с прямым подходом');
+      assert.ok(endCheck(layer.end,d),profile.id+': конец угловой кромки не стыкуется с прямым подходом');
+    }
+  }
+  assert.ok(Math.abs(offsets[3]-(halfTotal-node.carriagewayHalfWidth))<1e-6,
+    'внешняя угловая кромка должна доходить до края тротуара');
   const half=node.carriagewayHalfWidth;
   const bounds=poly=>({minX:Math.min(...poly.map(p=>p[0])),maxX:Math.max(...poly.map(p=>p[0])),minY:Math.min(...poly.map(p=>p[1])),maxY:Math.max(...poly.map(p=>p[1]))});
   const zones=Object.fromEntries(node.parkingSetbacks.map(z=>[z.id,bounds(z.polygon)]));

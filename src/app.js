@@ -1188,11 +1188,12 @@ function makeFreeCityIntersection(center,armLength=600,curbRadius=48,samples=12)
   {id:'west',from:[x-armLength,y],to:[x,y]}
  ];
  const roads=approaches.map(p=>({id:p.id,...makeFreeCityRoadSegment(p.from,p.to)}));
+ const reach=curbRadius*2;
  const corners=[
-  makeFreeCityCorner([x+half+curbRadius,y-half],[x+half,y-half],[x+half,y-half-curbRadius],curbRadius,samples),
-  makeFreeCityCorner([x-half,y-half-curbRadius],[x-half,y-half],[x-half-curbRadius,y-half],curbRadius,samples),
-  makeFreeCityCorner([x-half-curbRadius,y+half],[x-half,y+half],[x-half,y+half+curbRadius],curbRadius,samples),
-  makeFreeCityCorner([x+half,y+half+curbRadius],[x+half,y+half],[x+half+curbRadius,y+half],curbRadius,samples)
+  makeFreeCityCorner([x+half+reach,y-half],[x+half,y-half],[x+half,y-half-reach],curbRadius,samples),
+  makeFreeCityCorner([x-half,y-half-reach],[x-half,y-half],[x-half-reach,y-half],curbRadius,samples),
+  makeFreeCityCorner([x-half-reach,y+half],[x-half,y+half],[x-half,y+half+reach],curbRadius,samples),
+  makeFreeCityCorner([x+half,y+half+reach],[x+half,y+half],[x+half+reach,y+half],curbRadius,samples)
  ];
  const crosswalkOffset=half+24;
  const crosswalkHalfWidth=24;

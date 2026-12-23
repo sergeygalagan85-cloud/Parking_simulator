@@ -1278,7 +1278,7 @@ function makeFreeCityRoadSegment(a,b){
   startSection:[],
   endSection:[]
  };
- const sectionOffsets=[...new Set(result.sectionOffsets)].sort((x,y)=>x-y);
+ const sectionOffsets=[...new Set(result.sectionOffsets.map(offset=>Math.round(offset*1e9)/1e9))].sort((x,y)=>x-y);
  result.sectionOffsets=sectionOffsets;
  result.startSection=sectionOffsets.map(offset=>point(a,offset));
  result.endSection=sectionOffsets.map(offset=>point(b,offset));

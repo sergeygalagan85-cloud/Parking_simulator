@@ -1236,7 +1236,7 @@ function makeFreeCityRoadSegment(a,b){
  }
  const laneBoundaries=[];
  for(let i=0;i<=laneCount;i++)laneBoundaries.push(line(-halfCarriageway+i*FREE_CITY_ROAD.laneWidth));
- return {
+ const result={
   start:a.slice(),end:b.slice(),length,normal:[nx,ny],
   carriageway:band(-halfCarriageway,halfCarriageway),
   parkingStrips:[band(-halfCarriageway-parking,-halfCarriageway),band(halfCarriageway,halfCarriageway+parking)],

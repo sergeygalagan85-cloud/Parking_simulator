@@ -391,6 +391,17 @@ test('внутренняя планировка квартала сохраня�
   for(const [x,y] of plan.pedestrianLoop)
     assert.ok(x>quarter.block.left&&x<quarter.block.right&&y>quarter.block.top&&y<quarter.block.bottom,
       'пешеходное кольцо выходит за внутреннюю границу квартала');
+  const cx=quarter.block.center[0],cy=quarter.block.center[1],clearance=24;
+  for(const b of buildings){
+    assert.ok(Math.abs(b.x-cx)-b.w/2>=clearance,b.id+': нет безопасного зазора до продольной пешеходной оси');
+    assert.ok(Math.abs(b.y-cy)-b.h/2>=clearance,b.id+': нет безопасного зазора до поперечной пешеходной оси');
+    const loopGap=Math.min(Math.abs(b.x-plan.pedestrianLoop[0][0])-b.w/2,Math.abs(b.x-plan.pedestrianLoop[1][0])-b.w/2,
+      Math.abs(b.y-plan.pedestrianLoop[0][1])-b.h/2,Math.abs(b.y-plan.pedestrianLoop[2][1])-b.h/2);
+    assert.ok(loopGap>=clearance,b.id+': корпус слишком близко к пешеходному кольцу');
+    const squareGapX=Math.abs(b.x-plan.publicSpace.x)-(b.w+plan.publicSpace.w)/2;
+    const squareGapY=Math.abs(b.y-plan.publicSpace.y)-(b.h+plan.publicSpace.h)/2;
+    assert.ok(Math.max(squareGapX,squareGapY)>=clearance,b.id+': нет прохода между корпусом и площадью');
+  }
 });
 
 test('четыре подхода перекрёстка сохраняют полный поперечный профиль и совпадают попарно', () => {

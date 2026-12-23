@@ -234,7 +234,6 @@ test('стыки прямых улиц сохраняют все границы 
 });
 test('четырёхсторонний перекрёсток связывает четыре подхода и освобождает углы от парковки', () => {
   const center=[500,400],node=game.makeFreeCityIntersection(center,700,48,12);
-  const area=poly=>Math.abs(poly.reduce((sum,p,i)=>{const q=poly[(i+1)%poly.length];return sum+p[0]*q[1]-q[0]*p[1];},0))/2;
   assert.strictEqual(node.roads.length,4,'должно быть четыре подхода');
   assert.strictEqual(node.corners.length,4,'должно быть четыре скруглённых угла');
   assert.strictEqual(node.crosswalks.length,4,'на каждом подходе должен быть переход');
@@ -291,6 +290,7 @@ test('четырёхсторонний перекрёсток связывает
   assert.throws(()=>game.makeFreeCityIntersection(center,100,48),/Длина подхода/,'слишком короткий подход должен отклоняться');
 });
 test('четыре подхода перекрёстка сохраняют полный поперечный профиль и совпадают попарно', () => {
+  const area=poly=>Math.abs(poly.reduce((sum,p,i)=>{const q=poly[(i+1)%poly.length];return sum+p[0]*q[1]-q[0]*p[1];},0))/2;
   const center=[500,400],node=game.makeFreeCityIntersection(center,700,48,12);
   const roads=Object.fromEntries(node.roads.map(r=>[r.id,r]));
   for(const id of ['north','east','south','west']){

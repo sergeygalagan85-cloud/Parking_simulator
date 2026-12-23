@@ -466,7 +466,9 @@ test('runtime квартала собирает поверхности, парк
   assert.strictEqual(world.roads.length,4,'runtime должен содержать четыре прямые улицы');
   assert.strictEqual(world.nodes.length,4,'runtime должен содержать четыре перекрёстка');
   assert.strictEqual(world.parkingSlots.length,32,'31 уличное место и один дворовый слот');
-  assert.strictEqual(world.crossings.length,5,'четыре уличных перехода и один дворовый');
+  assert.strictEqual(world.crossings.length,17,'по четыре перехода у каждого из четырёх перекрёстков и один дворовый');
+  assert.strictEqual(world.crossings.filter(c=>c.kind==='street-crossing').length,16,'переходы всех подходов четырёх перекрёстков должны сохраниться');
+  assert.strictEqual(world.crossings.filter(c=>c.kind==='raised-crossing').length,1,'должен сохраниться дворовый приподнятый переход');
   assert.strictEqual(world.noParkingZones.length,16,'четыре запретные зоны на каждом перекрёстке');
   assert.strictEqual(world.pedestrianRoutes.length,3,'кольцо и две внутренние пешеходные оси');
   assert.strictEqual(world.buildings.length,4,'все корпуса должны попасть в runtime');

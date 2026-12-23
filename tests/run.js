@@ -233,7 +233,7 @@ test('стыки прямых улиц сохраняют все границы 
   assert.ok(Math.abs(first.startSection[first.startSection.length-1][1]-game.FREE_CITY_ROAD.fullWidth/2)<1e-6,'внешняя граница второго тротуара потеряна');
 });
 test('четырёхсторонний перекрёсток связывает четыре подхода и освобождает углы от парковки', () => {
-  const center=[500,400],node=game.makeFreeCityIntersection(center,700,48,12);
+  const center=[500,400],node=game.makeFreeCityIntersection(center,700,48,12);\n  const area=poly=>Math.abs(poly.reduce((sum,p,i)=>{const q=poly[(i+1)%poly.length];return sum+p[0]*q[1]-q[0]*p[1];},0))/2;
   assert.strictEqual(node.roads.length,4,'должно быть четыре подхода');
   assert.strictEqual(node.corners.length,4,'должно быть четыре скруглённых угла');
   assert.strictEqual(node.crosswalks.length,4,'на каждом подходе должен быть переход');
@@ -270,7 +270,7 @@ test('четыре подхода перекрёстка сохраняют по
     assert.strictEqual(road.startSection.length,road.endSection.length,id+': поперечники должны иметь одинаковый профиль');
     for(const band of [...road.parkingStrips,...road.curbs,...road.sidewalks]){
       assert.strictEqual(band.length,4,id+': полоса должна быть замкнутым четырёхугольником');
-      assert.ok(Math.abs(polygonArea(band))>0,id+': полоса не должна быть вырожденной');
+      assert.ok(area(band)>0,id+': полоса не должна быть вырожденной');
     }
     for(let i=1;i<road.laneBoundaries.length;i++){
       const a=road.laneBoundaries[i-1],b=road.laneBoundaries[i];

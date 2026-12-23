@@ -257,6 +257,38 @@ test('четырёхсторонний перекрёсток связывает
   assert.ok(node.crosswalks.every(w=>w.depth===48),'ширина переходов должна быть единой');
   assert.throws(()=>game.makeFreeCityIntersection(center,100,48),/Длина подхода/,'слишком короткий подход должен отклоняться');
 });
+test('четыре подхода перекрёстка сохраняют полный поперечный профиль и совпадают попарно', () => {
+  const center=[500,400],node=game.makeFreeCityIntersection(center,700,48,12);
+  const roads=Object.fromEntries(node.roads.map(r=>[r.id,r]));
+  for(const id of ['north','east','south','west']){
+    const road=roads[id];
+    assert.strictEqual(road.lanes.length,4,id+': должно быть четыре полосы');
+    assert.strictEqual(road.laneBoundaries.length,5,id+': должно быть пять границ полос');
+    assert.strictEqual(road.parkingStrips.length,2,id+': нужны две парковочные полосы');
+    assert.strictEqual(road.curbs.length,2,id+': нужны два бордюра');
+    assert.strictEqual(road.sidewalks.length,2,id+': нужны два тротуара');
+    assert.strictEqual(road.startSection.length,road.endSection.length,id+': поперечники должны иметь одинаковый профиль');
+    for(const band of [...road.parkingStrips,...road.curbs,...road.sidewalks]){
+      assert.strictEqual(band.length,4,id+': полоса должна быть замкнутым четырёхугольником');
+      assert.ok(Math.abs(polygonArea(band))>0,id+': полоса не должна быть вырожденной');
+    }
+    for(let i=1;i<road.laneBoundaries.length;i++){
+      const a=road.laneBoundaries[i-1],b=road.laneBoundaries[i];
+      const width=Math.hypot(a[0][0]-b[0][0],a[0][1]-b[0][1]);
+      assert.ok(Math.abs(width-game.FREE_CITY_ROAD.laneWidth)<1e-6,id+': ширина полосы изменилась');
+    }
+  }
+  const pairs=[['north','south'],['east','west']];
+  for(const [aId,bId] of pairs){
+    const a=roads[aId].endSection,b=roads[bId].endSection;
+    assert.strictEqual(a.length,b.length,'противоположные подходы должны иметь одинаковый поперечник');
+    for(let i=0;i<a.length;i++){
+      const p=a[i],q=b[b.length-1-i];
+      assert.ok(Math.hypot(p[0]-q[0],p[1]-q[1])<1e-6,
+        aId+' и '+bId+': профиль перекрёстка расходится на границе '+i);
+    }
+  }
+});
 test('скругление угла улицы сохраняет радиус и касательность на всех четырёх поворотах', () => {
   const cases=[
     [[0,0],[1000,0],[1000,1000]],

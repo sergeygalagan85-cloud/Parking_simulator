@@ -460,11 +460,60 @@ test('дворовая перпендикулярная парковка име�
   assert.ok(court.instruction.includes('Перпендикулярно'),'нет инструкции для выбранного типа парковки');
 });
 
+test('граф перекрёстка создаёт допустимые траектории по правостороннему движению', () => {
+  const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
+  const node=quarter.nodes[0];
+  const graph=game.makeFreeCityIntersectionTrafficGraph(node);
+  assert.strictEqual(graph.routes.length,16,'четыре подхода по четыре допустимых маршрута');
+  const expected={
+    north:{right:'west',left:'east',straight:'south'},
+    east:{right:'north',left:'south',straight:'west'},
+    south:{right:'east',left:'west',straight:'north'},
+    west:{right:'south',left:'north',straight:'east'}
+  };
+  for(const approach of Object.keys(expected)){
+    const routes=graph.routes.filter(r=>r.fromApproach===approach);
+    assert.strictEqual(routes.length,4,'у каждого подхода должно быть четыре маршрута');
+    assert.deepStrictEqual(routes.filter(r=>r.lane==='inner').map(r=>r.movement).sort(),['left','straight']);
+    assert.deepStrictEqual(routes.filter(r=>r.lane==='outer').map(r=>r.movement).sort(),['right','straight']);
+    for(const route of routes){
+      assert.strictEqual(route.toApproach,expected[approach][route.movement],
+        'траектория должна выходить на правильную улицу');
+      assert.ok(route.points.length>=2,'у маршрута должны быть точки');
+      assert.ok(route.points.every(p=>p.every(Number.isFinite)),'маршрут содержит нечисловую координату');
+      if(route.movement==='straight'){
+        assert.strictEqual(route.turnRadius,0,'прямой маршрут не должен иметь радиус поворота');
+        assert.strictEqual(route.arcPoints.length,0,'прямой маршрут не должен содержать дугу');
+      }else{
+        assert.strictEqual(route.arcPoints.length,9,'дуга должна иметь девять контрольных точек');
+        assert.ok(route.turnRadius>=5.5*PPM,'радиус меньше безопасного проектного минимума');
+        for(const p of route.arcPoints){
+          const radius=Math.hypot(p[0]-route.turnCenter[0],p[1]-route.turnCenter[1]);
+          assert.ok(Math.abs(radius-route.turnRadius)<1e-5,'дуга не сохраняет постоянный радиус');
+        }
+        const first=route.arcPoints[1],start=route.arcPoints[0];
+        const last=route.arcPoints[8],before=route.arcPoints[7];
+        const incoming=route.fromApproach==='north'?[0,1]:route.fromApproach==='south'?[0,-1]:
+          route.fromApproach==='east'?[-1,0]:[1,0];
+        const outgoing=route.toApproach==='north'?[0,-1]:route.toApproach==='south'?[0,1]:
+          route.toApproach==='east'?[1,0]:[-1,0];
+        assert.ok((first[0]-start[0])*incoming[0]+(first[1]-start[1])*incoming[1]>0,
+          'дуга должна начинаться по касательной входящей полосы');
+        assert.ok((last[0]-before[0])*outgoing[0]+(last[1]-before[1])*outgoing[1]>0,
+          'дуга должна завершаться по касательной выходящей полосы');
+      }
+    }
+  }
+});
+
 test('runtime квартала собирает поверхности, парковки и маршруты из единой геометрии', () => {
   const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
   const world=game.makeFreeCityQuarterRuntime(quarter);
   assert.strictEqual(world.roads.length,4,'runtime должен содержать четыре прямые улицы');
   assert.strictEqual(world.nodes.length,4,'runtime должен содержать четыре перекрёстка');
+  assert.strictEqual(world.trafficGraphs.length,4,'для каждого перекрёстка должен быть создан граф движения');
+  assert.strictEqual(world.trafficRoutes.length,64,'четыре перекрёстка должны иметь по 16 допустимых траекторий');
+  assert.strictEqual(new Set(world.trafficRoutes.map(r=>r.id)).size,64,'идентификаторы маршрутов должны быть уникальными');
   assert.strictEqual(world.parkingSlots.length,32,'31 уличное место и один дворовый слот');
   assert.strictEqual(world.crossings.length,17,'по четыре перехода у каждого из четырёх перекрёстков и один дворовый');
   assert.strictEqual(world.crossings.filter(c=>c.kind==='street-crossing').length,16,'переходы всех подходов четырёх перекрёстков должны сохраниться');

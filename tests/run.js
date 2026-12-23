@@ -582,11 +582,12 @@ test('2D preview рисует runtime квартала без изменения
     beginPath(){},moveTo(x,y){moves.push([x,y]);},lineTo(){},closePath(){},
     fill(){fills++;},stroke(){strokes++;}
   };
-  const result=game.drawFreeCityQuarterPreview(ctx,world,{scale:.5,x:10,y:20});
+  const result=game.drawFreeCityQuarterPreview(ctx,world,{scale:.5,x:10,y:20,showTraffic:true,showVehicleEnvelopes:true});
   assert.strictEqual(result.surfaces,world.surfaces.length);
   assert.strictEqual(result.crossings,17);
   assert.strictEqual(result.buildings,4);
   assert.strictEqual(result.parkingSlots,32);
+  assert.strictEqual(result.trafficRoutes,64,'debug preview должен показывать все траектории движения');
   assert.ok(fills>=world.surfaces.length+world.buildings.length,
     'не все поверхности и здания отрисованы');
   assert.ok(strokes>=world.markings.length+world.pedestrianRoutes.length+world.parkingSlots.length,

@@ -1755,6 +1755,33 @@ function makeFreeCityQuarter3DGroups(world){
    specs:[{x,y,ang:0,base:points.map(p=>[p[0]-x,p[1]-y]),top:null,
     z0:0,z1:height,color:surfaceColors[surface.kind]||'#aaa',surfaceId:surface.id}]});
  }
+ const addFlatPolygons=(id,kind,polygons,color,z0=1,z1=1.4)=>{
+  if(!polygons.length)return;
+  const all=polygons.flat(),x=all.reduce((n,p)=>n+p[0],0)/all.length,
+   y=all.reduce((n,p)=>n+p[1],0)/all.length;
+  const specs=polygons.map(points=>({x,y,ang:0,base:points.map(p=>[p[0]-x,p[1]-y]),
+   top:null,z0,z1,color,kind}));
+  groups.push({id,x,y,ang:0,kind,specs});
+ };
+ for(const marking of world.markings){
+  const width=marking.kind==='parking-outline'?2:1.6;
+  addFlatPolygons('marking-'+marking.id,'marking',
+   makeFreeCityLineSegmentPolygons(marking.points,width,marking.kind==='parking-outline'),
+   '#f1eee2',1,1.35);
+ }
+ for(const route of world.pedestrianRoutes){
+  addFlatPolygons('pedestrian-route-'+route.id,'pedestrian-route',
+   makeFreeCityLineSegmentPolygons(route.points,2.4,route.closed),
+   '#e7d6a5',1.2,1.6);
+ }
+ let crossingStripeCount=0;
+ for(const crossing of world.crossings){
+  const stripes=makeFreeCityCrossingStripePolygons(crossing.polygon);
+  if(stripes.length){
+   addFlatPolygons('crossing-stripes-'+crossing.id,'crossing-stripes',stripes,'#f4f2e9',1.5,1.8);
+   crossingStripeCount+=stripes.length;
+  }
+ }
  for(const building of world.buildings){
   const height=building.kind==='public'?108:132;
   const body={x:building.x,y:building.y,ang:0,base:rectLocal(building.w/2,building.h/2),
@@ -1765,7 +1792,8 @@ function makeFreeCityQuarter3DGroups(world){
    kind:'building',specs:[body,roof]});
  }
  return {groups,surfaceCount:world.surfaces.length,buildingCount:world.buildings.length,
-  bounds:world.bounds,source:world};
+  markingCount:world.markings.length,pedestrianRouteCount:world.pedestrianRoutes.length,
+  crossingStripeCount,bounds:world.bounds,source:world};
 }
 function makeFreeCityQuarterRuntime(quarter){
  if(!quarter||!Array.isArray(quarter.roads)||!Array.isArray(quarter.nodes)||!quarter.interior)

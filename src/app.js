@@ -1540,7 +1540,7 @@ function makeFreeCityIntersectionTrafficGraph(node){
     let points=[start,end],arcPoints=[],turnCenter=null;
     if(movement!=='straight'){
      // Для правого поворота центр окружности лежит справа от обеих
-     // касательных полос; для левого — слева от входа и справа от выхода.
+     // касательных полос; для левого — слева от обеих полос.
      if(movement==='right'){
       turnCenter=[
        center[0]+inRight[0]*(offset+turnRadius)+outRight[0]*(outOffset+turnRadius),

@@ -507,7 +507,10 @@ test('граф перекрёстка создаёт допустимые тра
     for(const route of routes){
       assert.strictEqual(route.toApproach,expected[approach][route.movement],
         'траектория должна выходить на правильную улицу');
-      const routeCrossings=graph.crosswalkConflicts.filter(c=>c.routeId===route.id).map(c=>c.crossingId);
+      const routeCrossingRecords=graph.crosswalkConflicts.filter(c=>c.routeId===route.id);
+      const routeCrossings=routeCrossingRecords.map(c=>c.crossingId);
+      assert.ok(routeCrossingRecords.every(c=>c.clearance<=route.vehicleEnvelope.radius+1e-6),
+        'пешеходный конфликт должен учитывать ширину кузова, а не только центральную линию');
       assert.ok(routeCrossings.includes(node.id+'-'+approach),
         'маршрут не учитывает пешеходный переход на входе');
       assert.ok(routeCrossings.includes(node.id+'-'+route.toApproach),

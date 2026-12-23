@@ -573,6 +573,34 @@ test('2D preview рисует runtime квартала без изменения
     'renderer должен отклонять некорректный canvas-контекст');
 });
 
+test('3D adapter строит поверхности и здания из тех же полигонов runtime', () => {
+  const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
+  const world=game.makeFreeCityQuarterRuntime(quarter);
+  const scene=game.makeFreeCityQuarter3DGroups(world);
+  assert.strictEqual(scene.surfaceCount,world.surfaces.length);
+  assert.strictEqual(scene.buildingCount,world.buildings.length);
+  assert.strictEqual(scene.groups.length,world.surfaces.length+world.buildings.length);
+  for(const surface of world.surfaces){
+    const group=scene.groups.find(g=>g.id==='surface-'+surface.id);
+    assert.ok(group,'3D-группа поверхности не создана: '+surface.id);
+    const spec=group.specs[0];
+    assert.strictEqual(spec.base.length,surface.polygon.length,'3D-полигон потерял вершины');
+    for(let i=0;i<surface.polygon.length;i++){
+      assert.ok(Math.abs(group.x+spec.base[i][0]-surface.polygon[i][0])<1e-6&&
+        Math.abs(group.y+spec.base[i][1]-surface.polygon[i][1])<1e-6,
+        '3D-адаптер изменил координаты поверхности '+surface.id);
+    }
+  }
+  for(const building of world.buildings){
+    const group=scene.groups.find(g=>g.id==='building-'+building.id);
+    assert.ok(group,'3D-группа здания не создана');
+    assert.strictEqual(group.specs.length,2,'здание должно иметь стены и отдельную крышу');
+    assert.strictEqual(group.specs[1].roof,true,'крыша не помечена для cutaway-прозрачности');
+    assert.ok(group.specs[1].z0>group.specs[0].z0,'крыша должна находиться выше основания');
+  }
+  assert.strictEqual(scene.source,world,'3D-адаптер должен ссылаться на исходный runtime');
+});
+
 test('runtime квартала собирает поверхности, парковки и маршруты из единой геометрии', () => {
   const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
   const world=game.makeFreeCityQuarterRuntime(quarter);

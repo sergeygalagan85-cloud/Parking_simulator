@@ -1534,7 +1534,8 @@ function makeFreeCityIntersectionTrafficGraph(node){
   const a=routes[i],b=routes[j];
   const distance=freeCityPolylineDistance(a.points,b.points);
   if(distance<conflictDistance){
-   conflictPairs.push({id:a.id+'|'+b.id,routeA:a.id,routeB:b.id,distance,
+   const pair=[a.id,b.id].sort();
+   conflictPairs.push({id:pair.join('|'),routeA:pair[0],routeB:pair[1],distance,
     reason:distance<1e-6?'crossing':'clearance'});
   }
  }

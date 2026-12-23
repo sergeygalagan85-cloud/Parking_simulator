@@ -1670,6 +1670,19 @@ function drawFreeCityQuarterPreview(ctx,world,transform={}){
   line(marking.points,marking.kind==='parking-outline'?'#f4f0dc':'#e8e4d8',
    marking.kind==='parking-outline'?2:1,marking.kind==='parking-outline');
  for(const route of world.pedestrianRoutes)line(route.points,'#e7d6a5',1.5,false);
+ let trafficRouteCount=0;
+ if(transform.showTraffic){
+  for(const route of world.trafficRoutes||[]){
+   const color=route.movement==='left'?'#f0a34a':route.movement==='right'?'#6dc8e8':'#f4f2e9';
+   line(route.points,color,2,false);trafficRouteCount++;
+  }
+ }
+ if(transform.showVehicleEnvelopes){
+  for(const route of world.trafficRoutes||[]){
+   for(const segment of route.vehicleEnvelope.segments)
+    polygon(segment.polygon,'rgba(235,185,90,0.12)','#e7b65a',.6);
+  }
+ }
  for(const building of world.buildings){
   polygon(building.polygon,building.kind==='public'?'#a99d8d':'#b7aa98','#655f56',1.5);
  }
@@ -1677,7 +1690,8 @@ function drawFreeCityQuarterPreview(ctx,world,transform={}){
   line(slot.polygon,slot.status==='free'?'#d8e6a8':slot.status==='player'?'#55d88a':'#e5c46b',2,true);
  return {surfaces:world.surfaces.length,markings:world.markings.length,
   crossings:world.crossings.length,buildings:world.buildings.length,
-  parkingSlots:world.parkingSlots.length,pedestrianRoutes:world.pedestrianRoutes.length};
+  parkingSlots:world.parkingSlots.length,pedestrianRoutes:world.pedestrianRoutes.length,
+  trafficRoutes:trafficRouteCount};
 }
 // Преобразование тех же канонических полигонов в группы существующего 3D-рендерера.
 function makeFreeCityQuarter3DGroups(world){

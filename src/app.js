@@ -1175,11 +1175,12 @@ function makeFreeCityCorner(a,b,c,radius,samples=12){
 }
 // Геометрическая модель четырёхстороннего узла. Парковка заканчивается
 // до переходов; центральная проезжая часть и четыре закруглённых бордюра общие.
-function makeFreeCityIntersection(center,armLength=600,curbRadius=48,samples=12){
+function makeFreeCityIntersection(center,armLength=600,curbRadius=120,samples=12){
  if(!Array.isArray(center)||center.length!==2||!center.every(Number.isFinite))throw new Error('Центр перекрёстка задан некорректно');
  if(!(armLength>FREE_CITY_ROAD.fullWidth)||!Number.isFinite(armLength))throw new Error('Длина подхода должна быть больше ширины улицы');
  const half=FREE_CITY_ROAD.carriagewayWidth/2;
- if(!(curbRadius>0)||curbRadius>=half)throw new Error('Радиус бордюра должен быть меньше половины проезжей части');
+ const maxProfileOffset=FREE_CITY_ROAD.parkingWidth+FREE_CITY_ROAD.curbWidth+FREE_CITY_ROAD.sidewalkWidth;
+ if(!(curbRadius>maxProfileOffset)||curbRadius>=half)throw new Error('Радиус угла должен превышать суммарный отступ профиля и быть меньше половины проезжей части');
  const [x,y]=center;
  const approaches=[
   {id:'north',from:[x,y-armLength],to:[x,y]},
@@ -1215,9 +1216,10 @@ function makeFreeCityIntersection(center,armLength=600,curbRadius=48,samples=12)
   [[x-half,y-armLength],[x+half,y-armLength],[x+half,y+armLength],[x-half,y+armLength]],
   [[x-armLength,y-half],[x+armLength,y-half],[x+armLength,y+half],[x-armLength,y+half]]
  ];
- // Параллельные угловые кромки продолжают каждый поперечный слой улицы:
- // проезжая часть → парковка → бордюр → внешний край тротуара.
- // Сдвигаем дугу и её центр по диагонали угла, сохраняя радиус и касательность.
+ // Концентрические угловые кромки продолжают поперечный профиль улицы.
+ // Каждая следующая кромка смещается по нормали к дуге; радиус уменьшается
+ // на ширину парковки, бордюра и тротуара. Это сохраняет постоянную ширину
+ // полосы на всём повороте и касание прямых участков.
  const profileOffsets=[
   {id:'carriageway',offset:0},
   {id:'parkingOuter',offset:FREE_CITY_ROAD.parkingWidth},
@@ -1225,12 +1227,14 @@ function makeFreeCityIntersection(center,armLength=600,curbRadius=48,samples=12)
   {id:'sidewalkOuter',offset:FREE_CITY_ROAD.parkingWidth+FREE_CITY_ROAD.curbWidth+FREE_CITY_ROAD.sidewalkWidth}
  ];
  const cornerProfiles=corners.map((corner,index)=>{
-  const sx=Math.sign(corner.vertex[0]-x),sy=Math.sign(corner.vertex[1]-y);
   const layers=profileOffsets.map(profile=>{
-   const dx=sx*profile.offset,dy=sy*profile.offset;
-   return {...profile,center:[corner.center[0]+dx,corner.center[1]+dy],
-    start:[corner.start[0]+dx,corner.start[1]+dy],end:[corner.end[0]+dx,corner.end[1]+dy],
-    points:corner.arc.map(p=>[p[0]+dx,p[1]+dy]),radius:corner.radius};
+   const radius=corner.radius-profile.offset;
+   const scale=radius/corner.radius;
+   const points=corner.arc.map(p=>[
+    corner.center[0]+(p[0]-corner.center[0])*scale,
+    corner.center[1]+(p[1]-corner.center[1])*scale
+   ]);
+   return {...profile,center:corner.center.slice(),start:points[0],end:points[points.length-1],points,radius};
   });
   return {id:['northEast','northWest','southWest','southEast'][index],layers};
  });

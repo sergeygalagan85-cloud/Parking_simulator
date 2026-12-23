@@ -1195,6 +1195,9 @@ function buildFreeCity(){
 function freeWrap(v,n){return ((v%n)+n)%n;}
 function freeDelta(v,n){return ((v+n/2)%n+n)%n-n/2;}
 function nearestFreeCopy(v,camV,n){return v+Math.round((camV-v)/n)*n;}
+function freeBuildingCutawayAlpha(x,y){
+ return Math.hypot(freeDelta(state.x-x,FREE_W),freeDelta(state.y-y,FREE_H))<190?0.18:1;
+}
 function freeObstacleCopies(x,y){
  return freeCity.obstacles.map(o=>({...o,x:nearestFreeCopy(o.x,x,FREE_W),y:nearestFreeCopy(o.y,y,FREE_H)}));
 }
@@ -1276,8 +1279,8 @@ function drawFreeCityProps2D(){
    const x=o.x,y=o.y,w=o.w,h=o.h;
    // В 2D крыша — верхняя проекция здания. При приближении игрока
    // делаем её полупрозрачной, как крышу в 3D cutaway-режиме.
-   const near=Math.hypot(freeDelta(state.x-x,FREE_W),freeDelta(state.y-y,FREE_H))<190;
-   ctx.save();if(near)ctx.globalAlpha*=.18;
+   const cutawayAlpha=freeBuildingCutawayAlpha(x,y);
+   ctx.save();if(cutawayAlpha<1)ctx.globalAlpha*=cutawayAlpha;
    gPoly(rect(x+5,y+7,w+8,h+8),'rgba(0,0,0,.24)');
    gPoly(rect(x,y,w,h),night?'#6c747c':o.color||'#a7a29a');
    gPoly(rect(x,y,w-12,h-12),night?'#424b55':'#69757c');
@@ -2076,7 +2079,7 @@ if (nightMode) drawHeadlights3D();
 const rt = runtime[levelIdx];
 const playerX=freeMode?nearestFreeCopy(state.x,cam.x,FREE_W):state.x,playerY=freeMode?nearestFreeCopy(state.y,cam.y,FREE_H):state.y;
 const groups=[];
-if(rt){if(freeMode){for(const g0 of rt.groups){for(const tile of freeTileOffsets()){const x=g0.x+tile.x,y=g0.y+tile.y;if(!is3DInView(x,y,45,220))continue;const ox=tile.x,oy=tile.y;groups.push({...g0,x,y,specs:g0.specs.map(sp=>{const sx=sp.x+ox,sy=sp.y+oy;const near=Math.hypot(freeDelta(playerX-sx,FREE_W),freeDelta(playerY-sy,FREE_H))<190;return {...sp,x:sx,y:sy,...(sp.roof&&near?{alpha:.18}:{})};})});}}}else{groups.push(...rt.groups);for(const p of rt.props)groups.push(p);}}
+if(rt){if(freeMode){for(const g0 of rt.groups){for(const tile of freeTileOffsets()){const x=g0.x+tile.x,y=g0.y+tile.y;if(!is3DInView(x,y,45,220))continue;const ox=tile.x,oy=tile.y;groups.push({...g0,x,y,specs:g0.specs.map(sp=>{const sx=sp.x+ox,sy=sp.y+oy;const cutawayAlpha=freeBuildingCutawayAlpha(sx,sy);return {...sp,x:sx,y:sy,...(sp.roof&&cutawayAlpha<1?{alpha:cutawayAlpha}:{})};})});}}}else{groups.push(...rt.groups);for(const p of rt.props)groups.push(p);}}
 const sigOf = (steer) => (Math.abs(steer) > 0.15 ? Math.sign(steer) : 0);
 for(const t of traffic){if(freeMode){for(const tile of freeTileOffsets()){const x=t.x+tile.x,y=t.y+tile.y;if(is3DInView(x,y,20,90))groups.push(makeCarGroup(x,y,t.angle,t.color,t.steer,!!t.braking,sigOf(t.steer)));}}else groups.push(makeCarGroup(t.x,t.y,t.angle,t.color,t.steer,!!t.braking,sigOf(t.steer)));}
 for(const [pid,p] of Object.entries(online.players))if(pid!==online.id&&p){const x=freeMode?nearestFreeCopy(p.x,cam.x,FREE_W):p.x,y=freeMode?nearestFreeCopy(p.y,cam.y,FREE_H):p.y;groups.push(makeCarGroup(x,y,p.angle,p.color||'#e879f9',0,false,0));}
@@ -2521,7 +2524,7 @@ traffic: () => traffic,
 get levelIdx() { return levelIdx; },
 get freeMode() { return freeMode; },
 loadLevel, loadFreeMode, leaveFreeModeIfNeeded, stepPhysics, updateCamera, render, cam, cycleView, resumeFreeParking, moveCar,
-get viewW() { return viewW; }, get viewH() { return viewH; }, get viewMode() { return viewMode; }, pointInScreenPolygon
+get viewW() { return viewW; }, get viewH() { return viewH; }, get viewMode() { return viewMode; }, pointInScreenPolygon, freeBuildingCutawayAlpha
 };
 }
 })();

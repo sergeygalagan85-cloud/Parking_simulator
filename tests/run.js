@@ -218,6 +218,28 @@ test('учебные парковочные места первого кварт
   game.leaveFreeModeIfNeeded();
 });
 
+test('скругление угла улицы сохраняет радиус и касательность на всех четырёх поворотах', () => {
+  const cases=[
+    [[0,0],[1000,0],[1000,1000]],
+    [[1000,0],[0,0],[0,1000]],
+    [[0,1000],[0,0],[1000,0]],
+    [[1000,1000],[0,1000],[0,0]]
+  ];
+  const radius=48, distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  for(const [a,b,c] of cases){
+    const corner=game.makeFreeCityCorner(a,b,c,radius,16);
+    assert.strictEqual(corner.arc.length,17,'дуга должна содержать 17 точек');
+    assert.ok(Math.abs(distance(corner.center,corner.start)-radius)<1e-6,'начало дуги не на заданном радиусе');
+    assert.ok(Math.abs(distance(corner.center,corner.end)-radius)<1e-6,'конец дуги не на заданном радиусе');
+    assert.ok(distance(corner.arc[0],corner.start)<1e-6,'дуга должна начинаться в касательной точке');
+    assert.ok(distance(corner.arc[corner.arc.length-1],corner.end)<1e-6,'дуга должна заканчиваться в касательной точке');
+    assert.ok(Math.abs(distance(a,b)-corner.tangentDistance)>0,'входной сегмент должен иметь длину');
+    assert.ok(corner.tangentDistance<distance(a,b)&&corner.tangentDistance<distance(b,c),'касательные точки должны помещаться на обоих сегментах');
+    for(const p of corner.arc)assert.ok(Math.abs(distance(corner.center,p)-radius)<1e-6,'радиус дуги должен быть постоянным');
+  }
+  assert.throws(()=>game.makeFreeCityCorner([0,0],[1,0],[2,0],48),/не требует/,'прямой угол не должен скругляться');
+  assert.throws(()=>game.makeFreeCityCorner([0,0],[10,0],[10,10],48),/не помещается/,'слишком большой радиус должен отклоняться');
+});
 test('параметрический сегмент улицы сохраняет поперечник на горизонтальном, вертикальном и диагональном участках', () => {
   const cases=[[[0,0],[1000,0]],[[20,30],[20,1030]],[[-50,70],[650,570]]];
   const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);

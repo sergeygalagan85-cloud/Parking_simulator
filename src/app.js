@@ -1565,6 +1565,71 @@ function makeFreeCityIntersectionTrafficGraph(node){
  }
  return {nodeId:node.id,routes,conflictPairs,crosswalkConflicts,conflictDistance};
 }
+// Изолированный 2D-preview квартала: не меняет активную карту и использует
+// исключительно канонические полигоны runtime.
+function drawFreeCityQuarterPreview(ctx,world,transform={}){
+ if(!ctx||!world||!Array.isArray(world.surfaces))throw new Error('Для preview нужны canvas-контекст и runtime квартала');
+ const scale=Number.isFinite(transform.scale)&&transform.scale>0?transform.scale:1;
+ const offsetX=Number.isFinite(transform.x)?transform.x:0;
+ const offsetY=Number.isFinite(transform.y)?transform.y:0;
+ const project=p=>[offsetX+p[0]*scale,offsetY+p[1]*scale];
+ const colors={
+  carriageway:'#55585b','intersection-carriageway':'#55585b',
+  'parking-strip':'#686b6e',curb:'#c7c5bd',sidewalk:'#c9c4b8',
+  'parking-corner':'#686b6e','curb-corner':'#c7c5bd','sidewalk-corner':'#c9c4b8',
+  crossing:'#56595c','raised-crossing':'#b9b5aa',
+  'courtyard-ground':'#829c75','public-space':'#b7aa91',
+  'driveway-apron':'#777a7b',driveway:'#777a7b','maneuver-aisle':'#777a7b',
+  'parking-slot':'#829c75'
+ };
+ const polygon=(points,fill,stroke='#454545',lineWidth=1)=>{
+  if(!Array.isArray(points)||points.length<3)return;
+  ctx.beginPath();
+  const first=project(points[0]);ctx.moveTo(first[0],first[1]);
+  for(let i=1;i<points.length;i++){const p=project(points[i]);ctx.lineTo(p[0],p[1]);}
+  ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lineWidth*scale;ctx.stroke();}
+ };
+ const line=(points,color,width=1,closed=false)=>{
+  if(!Array.isArray(points)||points.length<2)return;
+  ctx.beginPath();const first=project(points[0]);ctx.moveTo(first[0],first[1]);
+  for(let i=1;i<points.length;i++){const p=project(points[i]);ctx.lineTo(p[0],p[1]);}
+  if(closed)ctx.closePath();
+  ctx.strokeStyle=color;ctx.lineWidth=width*scale;ctx.stroke();
+ };
+ for(const surface of world.surfaces)polygon(surface.polygon,colors[surface.kind]||'#aaa');
+ // Переходы рисуются как отдельная база с поперечными полосами, ориентированными
+ // по ширине перехода; ориентация берётся из его четырёхугольника.
+ for(const crossing of world.crossings){
+  const p=crossing.polygon,u=[p[1][0]-p[0][0],p[1][1]-p[0][1]],
+   v=[p[3][0]-p[0][0],p[3][1]-p[0][1]];
+  const width=Math.hypot(u[0],u[1]),depth=Math.hypot(v[0],v[1]);
+  if(width<1||depth<1)continue;
+  const ux=u[0]/width,uy=u[1]/width,vx=v[0]/depth,vy=v[1]/depth;
+  const stripeWidth=Math.min(14,width/8),step=stripeWidth*2;
+  const count=Math.floor((width-stripeWidth)/step)+1;
+  for(let i=0;i<count;i++){
+   const start=(width-(count-1)*step-stripeWidth)/2+i*step;
+   const a=[p[0][0]+ux*start,p[0][1]+uy*start];
+   const b=[a[0]+ux*stripeWidth,a[1]+uy*stripeWidth];
+   const c=[b[0]+vx*depth,b[1]+vy*depth];
+   const d=[a[0]+vx*depth,a[1]+vy*depth];
+   polygon([a,b,c,d],'#f4f2e9',null);
+  }
+ }
+ for(const marking of world.markings)
+  line(marking.points,marking.kind==='parking-outline'?'#f4f0dc':'#e8e4d8',
+   marking.kind==='parking-outline'?2:1,marking.kind==='parking-outline');
+ for(const route of world.pedestrianRoutes)line(route.points,'#e7d6a5',1.5,false);
+ for(const building of world.buildings){
+  polygon(building.polygon,building.kind==='public'?'#a99d8d':'#b7aa98','#655f56',1.5);
+ }
+ for(const slot of world.parkingSlots)
+  line(slot.polygon,slot.status==='free'?'#d8e6a8':slot.status==='player'?'#55d88a':'#e5c46b',2,true);
+ return {surfaces:world.surfaces.length,markings:world.markings.length,
+  crossings:world.crossings.length,buildings:world.buildings.length,
+  parkingSlots:world.parkingSlots.length,pedestrianRoutes:world.pedestrianRoutes.length};
+}
 function makeFreeCityQuarterRuntime(quarter){
  if(!quarter||!Array.isArray(quarter.roads)||!Array.isArray(quarter.nodes)||!quarter.interior)
   throw new Error('Модель квартала не полная');
@@ -3048,7 +3113,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, drawFreeCityQuarterPreview, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

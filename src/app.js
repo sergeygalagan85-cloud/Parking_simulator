@@ -1888,7 +1888,11 @@ function makeFreeCityQuarterRuntime(quarter){
   playerInside:false,pendingBot:false,pendingBotAt:0,lastScore:null,ownerId:null,ownerName:null});
  markings.push({id:court.id+'-slot-outline',kind:'parking-outline',points:court.bay.slot});
  const obstacles=buildings.map(b=>({...b,type:'building'}));
- return {bounds:{left:quarter.block.left,top:quarter.block.top,right:quarter.block.right,bottom:quarter.block.bottom},
+ const boundsPoints=[...surfaces.flatMap(surface=>surface.polygon),...buildings.flatMap(building=>building.polygon)];
+ const bounds={left:Math.min(...boundsPoints.map(p=>p[0])),top:Math.min(...boundsPoints.map(p=>p[1])),
+  right:Math.max(...boundsPoints.map(p=>p[0])),bottom:Math.max(...boundsPoints.map(p=>p[1]))};
+ return {bounds,blockBounds:{left:quarter.block.left,top:quarter.block.top,
+  right:quarter.block.right,bottom:quarter.block.bottom},
   roads:quarter.roads,nodes:quarter.nodes,surfaces,markings,crossings,noParkingZones,parkingSlots,
   buildings,obstacles,pedestrianRoutes,drivablePolygons,trafficGraphs,trafficRoutes,trafficConflicts,trafficCrosswalkConflicts,trafficPhases,pedestrianPhases,publicSpace:interior.publicSpace,source:quarter};
 }

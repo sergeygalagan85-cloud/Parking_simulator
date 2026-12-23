@@ -218,6 +218,26 @@ test('учебные парковочные места первого кварт
   game.leaveFreeModeIfNeeded();
 });
 
+test('параметрический сегмент улицы сохраняет поперечник на горизонтальном, вертикальном и диагональном участках', () => {
+  const cases=[[[0,0],[1000,0]],[[20,30],[20,1030]],[[-50,70],[650,570]]];
+  const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const close=(actual,expected,label)=>assert.ok(Math.abs(actual-expected)<1e-6,label+': '+actual+' != '+expected);
+  for(const [a,b] of cases){
+    const road=game.makeFreeCityRoadSegment(a,b);
+    assert.strictEqual(road.lanes.length,4,'должно быть четыре полосы движения');
+    assert.strictEqual(road.laneBoundaries.length,5,'должно быть пять границ полос');
+    assert.strictEqual(road.parkingStrips.length,2,'парковочные полосы должны быть с обеих сторон');
+    assert.strictEqual(road.sidewalks.length,2,'тротуары должны быть с обеих сторон');
+    close(distance(road.carriageway[0],road.carriageway[3]),13*game.PPM,'ширина проезжей части');
+    close(distance(road.parkingStrips[0][0],road.parkingStrips[0][3]),2.5*game.PPM,'ширина парковки');
+    close(distance(road.sidewalks[0][0],road.sidewalks[0][3]),2*game.PPM,'ширина тротуара');
+    close(distance(road.outerEdges[0][0],road.outerEdges[1][0]),22.3*game.PPM,'полный поперечник');
+    close(distance(road.lanes[0].points[0],road.lanes[1].points[0]),3.25*game.PPM,'шаг соседних полос');
+    close(distance(road.start,road.end),road.length,'длина сегмента');
+  }
+  assert.throws(()=>game.makeFreeCityRoadSegment([1,1],[1,1]),/больше нуля/,'нулевой сегмент должен быть отклонён');
+});
+
 test('геометрия новой улицы квартала предусматривает две полосы в каждом направлении и парковку у бордюра', () => {
   game.loadFreeMode();
   const road = game.FREE_CITY_ROAD;

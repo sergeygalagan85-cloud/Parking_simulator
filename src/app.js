@@ -1215,7 +1215,26 @@ function makeFreeCityIntersection(center,armLength=600,curbRadius=48,samples=12)
   [[x-half,y-armLength],[x+half,y-armLength],[x+half,y+armLength],[x-half,y+armLength]],
   [[x-armLength,y-half],[x+armLength,y-half],[x+armLength,y+half],[x-armLength,y+half]]
  ];
- return {center:[x,y],armLength,carriagewayHalfWidth:half,roads,corners,crosswalks,parkingSetbacks,carriagewayArms};
+ // Параллельные угловые кромки продолжают каждый поперечный слой улицы:
+ // проезжая часть → парковка → бордюр → внешний край тротуара.
+ // Сдвигаем дугу и её центр по диагонали угла, сохраняя радиус и касательность.
+ const profileOffsets=[
+  {id:'carriageway',offset:0},
+  {id:'parkingOuter',offset:FREE_CITY_ROAD.parkingWidth},
+  {id:'curbOuter',offset:FREE_CITY_ROAD.parkingWidth+FREE_CITY_ROAD.curbWidth},
+  {id:'sidewalkOuter',offset:FREE_CITY_ROAD.parkingWidth+FREE_CITY_ROAD.curbWidth+FREE_CITY_ROAD.sidewalkWidth}
+ ];
+ const cornerProfiles=corners.map((corner,index)=>{
+  const sx=Math.sign(corner.vertex[0]-x),sy=Math.sign(corner.vertex[1]-y);
+  const layers=profileOffsets.map(profile=>{
+   const dx=sx*profile.offset,dy=sy*profile.offset;
+   return {...profile,center:[corner.center[0]+dx,corner.center[1]+dy],
+    start:[corner.start[0]+dx,corner.start[1]+dy],end:[corner.end[0]+dx,corner.end[1]+dy],
+    points:corner.arc.map(p=>[p[0]+dx,p[1]+dy]),radius:corner.radius};
+  });
+  return {id:['northEast','northWest','southWest','southEast'][index],layers};
+ });
+ return {center:[x,y],armLength,carriagewayHalfWidth:half,roads,corners,cornerProfiles,crosswalks,parkingSetbacks,carriagewayArms};
 
 }
 function makeFreeCityRoadSegment(a,b){

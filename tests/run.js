@@ -526,6 +526,21 @@ test('граф перекрёстка создаёт допустимые тра
       assert.ok(Math.abs(endOffset-route.outgoingOffset)<1e-6,'выход не лежит на оси нужной полосы');
       assert.ok(route.points.length>=2,'у маршрута должны быть точки');
       assert.ok(route.points.every(p=>p.every(Number.isFinite)),'маршрут содержит нечисловую координату');
+      assert.ok(route.vehicleEnvelope,'для маршрута должна быть рассчитана огибающая автомобиля');
+      assert.ok(Math.abs(route.vehicleEnvelope.width-2.4*PPM)<1e-6,
+        'огибающая должна включать ширину кузова и боковой запас');
+      assert.strictEqual(route.vehicleEnvelope.joints.length,route.points.length,
+        'каждая точка маршрута должна иметь закруглённую зону огибающей');
+      assert.ok(route.vehicleEnvelope.segments.length>=1,'огибающая не содержит сегментов');
+      for(const segment of route.vehicleEnvelope.segments){
+        assert.strictEqual(segment.polygon.length,4,'огибающая сегмента должна быть четырёхугольником');
+        assert.ok(segment.polygon.every(p=>p.every(Number.isFinite)),'огибающая содержит нечисловую координату');
+      }
+      for(let i=0;i<route.points.length;i++){
+        const joint=route.vehicleEnvelope.joints[i];
+        assert.strictEqual(joint.center,route.points[i],'стык огибающей должен ссылаться на точку маршрута');
+        assert.ok(Math.abs(joint.radius-1.2*PPM)<1e-6,'неверный радиус огибающей кузова');
+      }
       if(route.movement==='straight'){
         assert.strictEqual(route.turnRadius,0,'прямой маршрут не должен иметь радиус поворота');
         assert.strictEqual(route.arcPoints.length,0,'прямой маршрут не должен содержать дугу');

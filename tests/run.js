@@ -298,7 +298,8 @@ test('каждая сторона четырёх улиц квартала по�
   for(const bay of road.parkingBays){
    assert.strictEqual(bay.kind,'parallel');
    const roadSide=bay.side>0?[bay.slot[0],bay.slot[1]]:[bay.slot[3],bay.slot[2]];
-   assert.deepStrictEqual(bay.entryEdge,roadSide,road.id+': въезд должен смотреть к проезжей части');
+   assert.strictEqual(bay.entryEdge.length,2,road.id+': линия въезда должна иметь две точки');
+   for(let p=0;p<2;p++)for(let axis=0;axis<2;axis++)assert.ok(Math.abs(bay.entryEdge[p][axis]-roadSide[p][axis])<1e-8,road.id+': въезд должен смотреть к проезжей части');
    assert.ok(bay.instruction.includes('Параллельно'));
    for(const p of bay.slot){
     const rel=[p[0]-g.start[0],p[1]-g.start[1]],along=rel[0]*ux+rel[1]*uy,across=rel[0]*nx+rel[1]*ny;

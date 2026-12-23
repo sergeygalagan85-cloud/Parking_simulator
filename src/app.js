@@ -1648,6 +1648,43 @@ function drawFreeCityQuarterPreview(ctx,world,transform={}){
   crossings:world.crossings.length,buildings:world.buildings.length,
   parkingSlots:world.parkingSlots.length,pedestrianRoutes:world.pedestrianRoutes.length};
 }
+// Преобразование тех же канонических полигонов в группы существующего 3D-рендерера.
+function makeFreeCityQuarter3DGroups(world){
+ if(!world||!Array.isArray(world.surfaces)||!Array.isArray(world.buildings))
+  throw new Error('Для 3D-групп нужен полный runtime квартала');
+ const surfaceColors={
+  carriageway:'#55585b','intersection-carriageway':'#55585b',
+  'parking-strip':'#686b6e',curb:'#8e9698',sidewalk:'#c9c4b8',
+  'parking-corner':'#686b6e','curb-corner':'#8e9698','sidewalk-corner':'#c9c4b8',
+  crossing:'#56595c','raised-crossing':'#b9b5aa',
+  'courtyard-ground':'#829c75','public-space':'#b7aa91',
+  'driveway-apron':'#777a7b',driveway:'#777a7b','maneuver-aisle':'#777a7b',
+  'parking-slot':'#829c75'
+ };
+ const groups=[];
+ for(const surface of world.surfaces){
+  const points=surface.polygon;
+  if(!Array.isArray(points)||points.length<3)throw new Error('Поверхность без полигона не может попасть в 3D');
+  const x=points.reduce((n,p)=>n+p[0],0)/points.length;
+  const y=points.reduce((n,p)=>n+p[1],0)/points.length;
+  const height=surface.kind==='curb'||surface.kind==='curb-corner'?4:
+   surface.kind==='raised-crossing'?3:0;
+  groups.push({id:'surface-'+surface.id,x,y,ang:0,kind:surface.kind,
+   specs:[{x,y,ang:0,base:points.map(p=>[p[0]-x,p[1]-y]),top:null,
+    z0:0,z1:height,color:surfaceColors[surface.kind]||'#aaa',surfaceId:surface.id}]});
+ }
+ for(const building of world.buildings){
+  const height=building.kind==='public'?108:132;
+  const body={x:building.x,y:building.y,ang:0,base:rectLocal(building.w/2,building.h/2),
+   top:null,z0:0,z1:height,color:building.kind==='public'?'#a99d8d':'#b7aa98',buildingId:building.id};
+  const roof={x:building.x,y:building.y,ang:0,base:rectLocal(building.w/2-8,building.h/2-8),
+   top:null,z0:height,z1:height+6,color:'#655f56',roof:true,buildingId:building.id};
+  groups.push({id:'building-'+building.id,x:building.x,y:building.y,ang:0,
+   kind:'building',specs:[body,roof]});
+ }
+ return {groups,surfaceCount:world.surfaces.length,buildingCount:world.buildings.length,
+  bounds:world.bounds,source:world};
+}
 function makeFreeCityQuarterRuntime(quarter){
  if(!quarter||!Array.isArray(quarter.roads)||!Array.isArray(quarter.nodes)||!quarter.interior)
   throw new Error('Модель квартала не полная');
@@ -3133,7 +3170,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, drawFreeCityQuarterPreview, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

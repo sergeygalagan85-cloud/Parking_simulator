@@ -1241,6 +1241,26 @@ function makeFreeCityIntersection(center,armLength=600,curbRadius=120,samples=12
  return {center:[x,y],armLength,carriagewayHalfWidth:half,roads,corners,cornerProfiles,crosswalks,parkingSetbacks,carriagewayArms};
 
 }
+// Разметка параллельных мест внутри двух уличных парковочных полос.
+function makeFreeCityStreetParking(road,slotsPerSide=4){
+ if(!road||!Array.isArray(road.start)||!Array.isArray(road.end)||!Number.isInteger(slotsPerSide)||slotsPerSide<1)throw new Error('Параметры уличной парковки заданы некорректно');
+ const dx=road.end[0]-road.start[0],dy=road.end[1]-road.start[1],length=Math.hypot(dx,dy);
+ if(length<=FREE_PARK_LENGTH+FREE_CITY_ROAD.laneWidth*2)throw new Error('Участок слишком короткий для парковочных мест');
+ const ux=dx/length,uy=dy/length,nx=-uy,ny=ux;
+ const offset=FREE_CITY_ROAD.carriagewayWidth/2+FREE_CITY_ROAD.parkingWidth/2;
+ const margin=FREE_PARK_LENGTH/2+FREE_CITY_ROAD.laneWidth;
+ const bays=[];
+ for(const side of [-1,1]){
+  for(let i=0;i<slotsPerSide;i++){
+   const t=margin+(length-2*margin)*(i+.5)/slotsPerSide;
+   const center=[road.start[0]+ux*t+nx*side*offset,road.start[1]+uy*t+ny*side*offset];
+   const bay=makeFreeCityParkingBay(center,'parallel',Math.atan2(dy,dx));
+   bays.push({id:road.id+'-'+(side<0?'right':'left')+'-'+(i+1),side,center,slot:bay.slot,entryEdge:bay.entryEdge,
+    kind:'parallel',instruction:bay.instruction});
+  }
+ }
+ return bays;
+}
 function makeFreeCityRoadSegment(a,b){
  const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
  if(length<1e-6)throw new Error('Длина уличного сегмента должна быть больше нуля');
@@ -1358,7 +1378,8 @@ function makeFreeCityQuarterPrototype(origin=[0,0],width=2400,height=2200,armLen
   joins.push({road:road.id,node:road.fromNode,approach:road.fromApproach,segmentEnd:'start',segmentSection:road.geometry.startSection,nodeSection:from.startSection});
   joins.push({road:road.id,node:road.toNode,approach:road.toApproach,segmentEnd:'end',segmentSection:road.geometry.endSection,nodeSection:to.startSection});
  }
- return {origin:origin.slice(),width,height,armLength,cornerRadius,nodes,roads,block,joins,interior:makeFreeCityQuarterInterior(block)};
+ for(const road of roads)road.parkingBays=makeFreeCityStreetParking(road.geometry,4);
+  return {origin:origin.slice(),width,height,armLength,cornerRadius,nodes,roads,block,joins,interior:makeFreeCityQuarterInterior(block)};
 }
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeTrafficQueue=[];
@@ -2749,7 +2770,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityParkingBay, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

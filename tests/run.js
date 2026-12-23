@@ -634,7 +634,19 @@ test('3D adapter строит поверхности и здания из тех
   const scene=game.makeFreeCityQuarter3DGroups(world);
   assert.strictEqual(scene.surfaceCount,world.surfaces.length);
   assert.strictEqual(scene.buildingCount,world.buildings.length);
-  assert.strictEqual(scene.groups.length,world.surfaces.length+world.buildings.length);
+  assert.strictEqual(scene.groups.length,world.surfaces.length+world.buildings.length+
+    world.markings.length+world.pedestrianRoutes.length+world.crossings.length,
+    '3D-сцена должна включать поверхности, здания, разметку, пешеходные оси и зебры');
+  assert.strictEqual(scene.markingCount,world.markings.length);
+  assert.strictEqual(scene.pedestrianRouteCount,world.pedestrianRoutes.length);
+  assert.ok(scene.crossingStripeCount>0,'в 3D не созданы белые полосы переходов');
+  assert.strictEqual(scene.groups.filter(g=>g.id.startsWith('marking-')).length,world.markings.length);
+  assert.strictEqual(scene.groups.filter(g=>g.id.startsWith('pedestrian-route-')).length,world.pedestrianRoutes.length);
+  assert.strictEqual(scene.groups.filter(g=>g.id.startsWith('crossing-stripes-')).length,world.crossings.length);
+  for(const group of scene.groups.filter(g=>g.kind==='marking'||g.kind==='pedestrian-route'||g.kind==='crossing-stripes')){
+    assert.ok(group.specs.length>0,'3D-разметка не содержит геометрии');
+    assert.ok(group.specs.every(spec=>spec.base.length===4),'3D-линия должна быть полигоном');
+  }
   for(const surface of world.surfaces){
     const group=scene.groups.find(g=>g.id==='surface-'+surface.id);
     assert.ok(group,'3D-группа поверхности не создана: '+surface.id);

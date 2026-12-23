@@ -478,6 +478,13 @@ test('runtime квартала собирает поверхности, парк
   assert.ok(courtSlot,'дворовый слот потерян при преобразовании');
   assert.strictEqual(courtSlot.polygon,court.bay.slot,'runtime должен использовать исходный полигон слота без пересчёта');
   assert.strictEqual(courtSlot.maneuverAisle,court.maneuverAisle,'манёвровая зона должна быть общей для модели и runtime');
+  assert.strictEqual(courtSlot.w,court.bay.width,'игровая ширина слота должна совпадать с моделью');
+  assert.strictEqual(courtSlot.h,court.bay.depth,'игровая глубина слота должна совпадать с моделью');
+  assert.strictEqual(courtSlot.status,'free','новый слот должен начинаться свободным');
+  assert.strictEqual(courtSlot.occupied,false,'новый слот не должен считаться занятым');
+  assert.strictEqual(world.obstacles.length,world.buildings.length,'корпуса должны быть доступны системе препятствий');
+  assert.ok(quarter.nodes.every(n=>world.drivablePolygons.some(p=>p===n.geometry.carriagewayArms[0])),
+    'проезжая часть перекрёстков должна входить в разрешённую автомобильную область');
   assert.ok(world.drivablePolygons.includes(court.streetApron),'апрон не включён в автомобильную область');
   assert.ok(world.drivablePolygons.includes(court.accessPath),'въездной коридор не включён в автомобильную область');
   assert.ok(world.drivablePolygons.includes(court.maneuverAisle),'манёвровая зона не включена в автомобильную область');

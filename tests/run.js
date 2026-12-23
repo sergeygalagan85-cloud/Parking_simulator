@@ -314,6 +314,38 @@ test('прототип одного квартала соединяет четы
   assert.throws(()=>game.makeFreeCityQuarterPrototype([0,0],1000,1000,600,120),/Размер квартала/,
     'нельзя создавать квартал без места для прямых соединений');
 });
+
+test('внутренняя планировка квартала сохраняет здания вне пешеходных осей и площади', () => {
+  const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
+  const plan=quarter.interior;
+  assert.strictEqual(plan.buildings.length,4,'ожидаются четыре корпуса по периметру двора');
+  assert.strictEqual(plan.pedestrianLoop.length,4,'пешеходное кольцо должно замыкаться четырьмя сторонами');
+  assert.strictEqual(plan.pedestrianSpines.length,2,'нужны продольная и поперечная пешеходные оси');
+  const rect=b=>[[b.x-b.w/2,b.y-b.h/2],[b.x+b.w/2,b.y-b.h/2],[b.x+b.w/2,b.y+b.h/2],[b.x-b.w/2,b.y+b.h/2]];
+  const buildings=plan.buildings;
+  for(let i=0;i<buildings.length;i++){
+    const b=buildings[i],p=rect(b);
+    assert.ok(p.every(([x,y])=>x>quarter.block.left&&x<quarter.block.right&&y>quarter.block.top&&y<quarter.block.bottom),
+      b.id+': корпус выходит за границы квартала');
+    assert.strictEqual(polygonsOverlap(p,rect(plan.publicSpace)),false,b.id+': корпус перекрывает центральную площадь');
+    for(let j=i+1;j<buildings.length;j++)
+      assert.strictEqual(polygonsOverlap(p,rect(buildings[j])),false,b.id+' пересекается с '+buildings[j].id);
+  }
+  for(const spine of plan.pedestrianSpines){
+    for(const b of buildings){
+      const p=rect(b),a=spine[0],z=spine[1];
+      if(Math.abs(a[1]-z[1])<1e-6){
+        assert.ok(a[1]<=p[1][1]||a[1]>=p[2][1],b.id+': горизонтальный проход пересекает корпус');
+      }else{
+        assert.ok(a[0]<=p[0][0]||a[0]>=p[1][0],b.id+': вертикальный проход пересекает корпус');
+      }
+    }
+  }
+  for(const [x,y] of plan.pedestrianLoop)
+    assert.ok(x>quarter.block.left&&x<quarter.block.right&&y>quarter.block.top&&y<quarter.block.bottom,
+      'пешеходное кольцо выходит за внутреннюю границу квартала');
+});
+
 test('четыре подхода перекрёстка сохраняют полный поперечный профиль и совпадают попарно', () => {
   const area=poly=>Math.abs(poly.reduce((sum,p,i)=>{const q=poly[(i+1)%poly.length];return sum+p[0]*q[1]-q[0]*p[1];},0))/2;
   const center=[500,400],node=game.makeFreeCityIntersection(center,700,120,12);

@@ -423,7 +423,7 @@ test('дворовая перпендикулярная парковка име�
   }
   const crossing=court.pedestrianCrossing;
   assert.ok(crossing.kind==='raised-crossing','въезд должен иметь обозначенный приподнятый переход');
-  assert.ok(crossing.width>=game.FREE_PARK_LENGTH,'переход должен перекрывать всю ширину въезда');
+  assert.ok(crossing.width>=5.5*PPM,'переход должен перекрывать всю ширину въезда');
   assert.ok(court.accessPath.some(p=>Math.abs(p[0]-crossing.center[0])<1e-6),
     'пешеходный переход не совмещён с въездом');
   const access=court.accessPath;

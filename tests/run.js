@@ -471,6 +471,8 @@ test('runtime квартала собирает поверхности, парк
   assert.strictEqual(world.pedestrianRoutes.length,3,'кольцо и две внутренние пешеходные оси');
   assert.strictEqual(world.buildings.length,4,'все корпуса должны попасть в runtime');
   assert.ok(world.surfaces.length>70,'не сформированы поверхности улиц и углов');
+  assert.ok(world.surfaces.some(s=>s.id==='courtyard-ground'),'не создано основание двора');
+  assert.ok(world.surfaces.some(s=>s.id==='central-square'),'центральная общественная площадь потеряна');
   assert.ok(world.markings.length>=50,'не сформированы границы полос и парковочные контуры');
   assert.ok(world.drivablePolygons.length>=15,'не собраны проезжие поверхности и подъездные коридоры');
   const court=quarter.interior.parkingCourts[0];

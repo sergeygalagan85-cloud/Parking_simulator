@@ -203,6 +203,21 @@ test('детализированные модели машин отрисовы�
     'визуальные детали не должны менять физические габариты');
 });
 
+test('учебные парковочные места первого квартала имеют разные сценарии и не перекрывают друг друга', () => {
+  game.loadFreeMode();
+  const first = game.freeCity.parkingSlots.filter(s => s.zone === 0);
+  assert.strictEqual(first.length, 3, 'в первом квартале должны быть три учебных места');
+  assert.ok(first.some(s => s.kind === 'parallel'), 'нет параллельной парковки');
+  assert.ok(first.some(s => s.kind === 'perpendicular'), 'нет перпендикулярной парковки');
+  assert.ok(first.every(s => typeof s.instruction === 'string' && s.instruction.length > 35),
+    'для каждого места нужна отдельная понятная инструкция');
+  for (let i = 0; i < first.length; i++) for (let j = i + 1; j < first.length; j++) {
+    assert.strictEqual(polygonsOverlap(rectCornersOf(first[i]), rectCornersOf(first[j])), false,
+      'учебные парковочные места пересекаются: ' + i + ' и ' + j);
+  }
+  game.leaveFreeModeIfNeeded();
+});
+
 test('геометрия новой улицы квартала предусматривает две полосы в каждом направлении и парковку у бордюра', () => {
   game.loadFreeMode();
   const road = game.FREE_CITY_ROAD;

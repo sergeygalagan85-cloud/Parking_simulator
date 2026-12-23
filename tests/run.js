@@ -204,6 +204,7 @@ test('детализированные модели машин отрисовы�
 });
 
 test('геометрия новой улицы квартала предусматривает две полосы в каждом направлении и парковку у бордюра', () => {
+  game.loadFreeMode();
   const road = game.FREE_CITY_ROAD;
   assert.strictEqual(road.lanesPerDirection, 2, 'в каждом направлении должно быть две полосы');
   assert.strictEqual(road.laneWidth, 3.25 * PPM, 'ширина полосы должна быть 3,25 м');
@@ -213,6 +214,7 @@ test('геометрия новой улицы квартала предусма
   assert.ok(road.fullWidth >= 22 * PPM, 'полный поперечник улицы не учитывает парковку/тротуары');
   assert.strictEqual(game.freeCity.parkingSlots[0].w, 5.5 * PPM, 'длина стандартного места должна быть 5,5 м');
   assert.strictEqual(game.freeCity.parkingSlots[0].h, road.parkingWidth, 'ширина места должна совпадать с парковочным карманом');
+  game.leaveFreeModeIfNeeded();
 });
 
 test('городские стрелки разметки совпадают с направлением обеих полос', () => {

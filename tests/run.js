@@ -673,6 +673,15 @@ test('3D adapter строит поверхности и здания из тех
   const streetGroup=scene.groups.find(g=>g.id==='crossing-stripes-'+street.id);
   assert.ok(streetGroup&&streetGroup.specs.every(spec=>spec.z0>0),
     'уличные зебры должны быть приподняты над покрытием');
+  const sharedStripes=game.makeFreeCityCrossingStripePolygons(street.polygon);
+  assert.strictEqual(streetGroup.specs.length,sharedStripes.length,
+    '2D и 3D должны создавать одинаковое количество полос зебры');
+  for(let i=0;i<sharedStripes.length;i++)for(let j=0;j<4;j++){
+    const point=streetGroup.specs[i].base[j];
+    assert.ok(Math.abs(streetGroup.x+point[0]-sharedStripes[i][j][0])<1e-6&&
+      Math.abs(streetGroup.y+point[1]-sharedStripes[i][j][1])<1e-6,
+      '3D-адаптер изменил общую геометрию полосы перехода');
+  }
   assert.strictEqual(scene.source,world,'3D-адаптер должен ссылаться на исходный runtime');
 });
 

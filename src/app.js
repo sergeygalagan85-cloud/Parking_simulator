@@ -1194,7 +1194,7 @@ function makeFreeCityIntersection(center,armLength=600,curbRadius=48,samples=12)
   makeFreeCityCorner([x-half-curbRadius,y+half],[x-half,y+half],[x-half,y+half+curbRadius],curbRadius,samples),
   makeFreeCityCorner([x+half,y+half+curbRadius],[x+half,y+half],[x+half+curbRadius,y+half],curbRadius,samples)
  ];
- const crosswalkOffset=half+FREE_CITY_ROAD.parkingWidth+FREE_CITY_ROAD.curbWidth+24;
+ const crosswalkOffset=half+24;
  const crosswalkHalfWidth=24;
  const crosswalks=[
   {id:'north',a:[x-half,y-crosswalkOffset],b:[x+half,y-crosswalkOffset],depth:crosswalkHalfWidth*2},
@@ -1202,23 +1202,20 @@ function makeFreeCityIntersection(center,armLength=600,curbRadius=48,samples=12)
   {id:'south',a:[x-half,y+crosswalkOffset],b:[x+half,y+crosswalkOffset],depth:crosswalkHalfWidth*2},
   {id:'west',a:[x-crosswalkOffset,y-half],b:[x-crosswalkOffset,y+half],depth:crosswalkHalfWidth*2}
  ];
- const parkingSetbacks=approaches.map(p=>({
-  id:p.id,
-  polygon:p.id==='north'||p.id==='south'
-   ?[[x-FREE_CITY_ROAD.parkingWidth/2,y+(p.id==='north'?-crosswalkOffset-48:crosswalkOffset+48)],
-     [x+FREE_CITY_ROAD.parkingWidth/2,y+(p.id==='north'?-crosswalkOffset-48:crosswalkOffset+48)],
-     [x+FREE_CITY_ROAD.parkingWidth/2,y+(p.id==='north'?-half-12:half+12)],
-     [x-FREE_CITY_ROAD.parkingWidth/2,y+(p.id==='north'?-half-12:half+12)]]
-   :[[x+(p.id==='west'?-crosswalkOffset-48:crosswalkOffset+48),y-FREE_CITY_ROAD.parkingWidth/2],
-     [x+(p.id==='west'?-crosswalkOffset-48:crosswalkOffset+48),y+FREE_CITY_ROAD.parkingWidth/2],
-     [x+(p.id==='west'?-half-12:half+12),y+FREE_CITY_ROAD.parkingWidth/2],
-     [x+(p.id==='west'?-half-12:half+12),y-FREE_CITY_ROAD.parkingWidth/2]]
- }));
- return {
-  center:[x,y],armLength,carriagewayHalfWidth:half,roads,corners,crosswalks,parkingSetbacks,
-  centralCarriageway:[ [x-half,y-armLength],[x+half,y-armLength],[x+half,y+armLength],[x-half,y+armLength],
-   [x+armLength,y-half],[x-armLength,y-half] ]
- };
+ const setbackDepth=crosswalkOffset+crosswalkHalfWidth;
+ const roadHalfWidth=FREE_CITY_ROAD.fullWidth/2;
+ const parkingSetbacks=[
+  {id:'north',polygon:[[x-roadHalfWidth,y-setbackDepth],[x+roadHalfWidth,y-setbackDepth],[x+roadHalfWidth,y+half+12],[x-roadHalfWidth,y+half+12]]},
+  {id:'east',polygon:[[x+half+12,y-roadHalfWidth],[x+setbackDepth,y-roadHalfWidth],[x+setbackDepth,y+roadHalfWidth],[x+half+12,y+roadHalfWidth]]},
+  {id:'south',polygon:[[x-roadHalfWidth,y+half+12],[x+roadHalfWidth,y+half+12],[x+roadHalfWidth,y+setbackDepth],[x-roadHalfWidth,y+setbackDepth]]},
+  {id:'west',polygon:[[x-setbackDepth,y-roadHalfWidth],[x-half-12,y-roadHalfWidth],[x-half-12,y+roadHalfWidth],[x-setbackDepth,y+roadHalfWidth]]}
+ ];
+ const carriagewayArms=[
+  [[x-half,y-armLength],[x+half,y-armLength],[x+half,y+armLength],[x-half,y+armLength]],
+  [[x-armLength,y-half],[x+armLength,y-half],[x+armLength,y+half],[x-armLength,y+half]]
+ ];
+ return {center:[x,y],armLength,carriagewayHalfWidth:half,roads,corners,crosswalks,parkingSetbacks,carriagewayArms};
+
 }
 function makeFreeCityRoadSegment(a,b){
  const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);

@@ -1368,8 +1368,13 @@ function makeFreeCityQuarterInterior(block){
  const crossingX=block.left+inset;
  const pedestrianCrossing={id:'westDrivewayCrossing',center:[crossingX,driveY],
   width:FREE_PARK_LENGTH,depth:48,kind:'raised-crossing'};
+ const streetEdge=block.left-(FREE_CITY_ROAD.parkingWidth+FREE_CITY_ROAD.curbWidth+FREE_CITY_ROAD.sidewalkWidth);
+ const streetApron=[
+  [streetEdge,driveY-accessHalf],[block.left,driveY-accessHalf],
+  [block.left,driveY+accessHalf],[streetEdge,driveY+accessHalf]
+ ];
  const parkingCourts=[{id:'northWestPerpendicular',kind:'perpendicular',bay,
-  maneuverAisle:bay.maneuverAisle,accessPath,pedestrianCrossing,
+  maneuverAisle:bay.maneuverAisle,accessPath,streetApron,pedestrianCrossing,
   instruction:bay.instruction}];
  return {buildings,pedestrianLoop,pedestrianSpines,publicSpace,inset,parkingCourts};
 }
@@ -1398,7 +1403,19 @@ function makeFreeCityQuarterPrototype(origin=[0,0],width=2400,height=2200,armLen
   joins.push({road:road.id,node:road.toNode,approach:road.toApproach,segmentEnd:'end',segmentSection:road.geometry.endSection,nodeSection:to.startSection});
  }
  for(const road of roads)road.parkingBays=makeFreeCityStreetParking(road.geometry,4);
-  return {origin:origin.slice(),width,height,armLength,cornerRadius,nodes,roads,block,joins,interior:makeFreeCityQuarterInterior(block)};
+ const interior=makeFreeCityQuarterInterior(block);
+ // Освобождаем полосу у западного тротуара под въезд: обычное место,
+ // пересекающее створ въезда, удаляется только с этой стороны улицы.
+ const westRoad=roads.find(road=>road.id==='west');
+ const drivewayY=interior.parkingCourts[0].streetApron[0][1]+FREE_PARK_LENGTH/2;
+ const drivewayT=drivewayY-westRoad.geometry.start[1];
+ westRoad.parkingBays=westRoad.parkingBays.filter(bay=>{
+  if(bay.side!==-1)return true;
+  const bayT=(bay.center[0]-westRoad.geometry.start[0])*westRoad.geometry.normal[0]+
+   (bay.center[1]-westRoad.geometry.start[1])*westRoad.geometry.normal[1];
+  return Math.abs(bayT-drivewayT)>=FREE_PARK_LENGTH;
+ });
+ return {origin:origin.slice(),width,height,armLength,cornerRadius,nodes,roads,block,joins,interior};
 }
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeTrafficQueue=[];

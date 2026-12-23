@@ -48,6 +48,13 @@ test('в сборке 7 обычных уровней и CAMPAIGN_COUNT совп
   assert.strictEqual(LEVELS.length, 7);
 });
 
+test('прозрачность зданий одинакова по порогу и значению в 2D и 3D', () => {
+  game.loadFreeMode();
+  assert.strictEqual(game.freeBuildingCutawayAlpha(game.state.x,game.state.y),0.18,'рядом с игроком крыша должна быть прозрачной');
+  assert.strictEqual(game.freeBuildingCutawayAlpha(game.state.x+260,game.state.y+260),1,'далеко от игрока здание должно быть непрозрачным');
+  game.leaveFreeModeIfNeeded();
+});
+
 test('экранный hit-test корректно определяет точку внутри проекции парковочного места', () => {
   const polygon=[[10,10],[110,10],[110,60],[10,60]];
   assert.strictEqual(game.pointInScreenPolygon(50,30,polygon),true,'точка внутри полигона не распознана');

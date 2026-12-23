@@ -1145,6 +1145,34 @@ const FREE_PARK_WIDTH=FREE_CITY_ROAD.parkingWidth;
 // Единый параметрический поперечник прямого участка улицы.
 // Нормаль задаёт стороны относительно направления от a к b:
 // отрицательная сторона — правая по ходу движения.
+// Скругление угла ломаной: касательные точки и дуга постоянного радиуса.
+function makeFreeCityCorner(a,b,c,radius,samples=12){
+ if(!(radius>0)||!Number.isFinite(radius))throw new Error('Радиус скругления должен быть положительным');
+ if(!Number.isInteger(samples)||samples<2)throw new Error('Для дуги нужно минимум два отрезка');
+ const len=(p,q)=>Math.hypot(q[0]-p[0],q[1]-p[1]);
+ const ab=len(a,b),bc=len(b,c);
+ if(ab<1e-6||bc<1e-6)throw new Error('Стороны угла должны иметь ненулевую длину');
+ const u=[(a[0]-b[0])/ab,(a[1]-b[1])/ab];
+ const v=[(c[0]-b[0])/bc,(c[1]-b[1])/bc];
+ const dot=Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1]));
+ const angle=Math.acos(dot),cross=u[0]*v[1]-u[1]*v[0];
+ if(angle<1e-4||Math.PI-angle<1e-4)throw new Error('Прямой или развёрнутый угол не требует такого скругления');
+ const tangent=radius/Math.tan(angle/2);
+ if(tangent>=ab||tangent>=bc)throw new Error('Радиус скругления не помещается на прилегающих сегментах');
+ const bisector=[u[0]+v[0],u[1]+v[1]],bl=Math.hypot(bisector[0],bisector[1]);
+ const centerDistance=radius/Math.sin(angle/2);
+ const center=[b[0]+bisector[0]/bl*centerDistance,b[1]+bisector[1]/bl*centerDistance];
+ const start=[b[0]+u[0]*tangent,b[1]+u[1]*tangent];
+ const end=[b[0]+v[0]*tangent,b[1]+v[1]*tangent];
+ const startAngle=Math.atan2(start[1]-center[1],start[0]-center[0]);
+ const sweep=-Math.sign(cross)*(Math.PI-angle);
+ const arc=[];
+ for(let i=0;i<=samples;i++){
+  const theta=startAngle+sweep*i/samples;
+  arc.push([center[0]+radius*Math.cos(theta),center[1]+radius*Math.sin(theta)]);
+ }
+ return {vertex:b.slice(),radius,angle,turn:sweep>0?'left':'right',tangentDistance:tangent,center,start,end,arc};
+}
 function makeFreeCityRoadSegment(a,b){
  const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
  if(length<1e-6)throw new Error('Длина уличного сегмента должна быть больше нуля');
@@ -2562,7 +2590,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

@@ -48,6 +48,12 @@ test('в сборке 7 обычных уровней и CAMPAIGN_COUNT совп
   assert.strictEqual(LEVELS.length, 7);
 });
 
+test('экранный hit-test корректно определяет точку внутри проекции парковочного места', () => {
+  const polygon=[[10,10],[110,10],[110,60],[10,60]];
+  assert.strictEqual(game.pointInScreenPolygon(50,30,polygon),true,'точка внутри полигона не распознана');
+  assert.strictEqual(game.pointInScreenPolygon(150,30,polygon),false,'точка вне полигона ошибочно распознана');
+});
+
 test('свободный режим добавляет уровень и убирается обратно', () => {
   game.loadFreeMode();
   assert.strictEqual(LEVELS.length, 8);

@@ -404,6 +404,35 @@ test('внутренняя планировка квартала сохраня�
   }
 });
 
+ 
+test('дворовая перпендикулярная парковка имеет свободный манёвр и отдельный въезд через переход', () => {
+  const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
+  const plan=quarter.interior, court=plan.parkingCourts[0];
+  assert.ok(court,'должен быть создан первый учебный парковочный карман');
+  assert.strictEqual(court.kind,'perpendicular');
+  assert.strictEqual(court.bay.kind,'perpendicular');
+  assert.strictEqual(court.bay.width,60);
+  assert.strictEqual(court.bay.depth,132);
+  const rect=b=>[[b.x-b.w/2,b.y-b.h/2],[b.x+b.w/2,b.y-b.h/2],[b.x+b.w/2,b.y+b.h/2],[b.x-b.w/2,b.y+b.h/2]];
+  const obstacles=plan.buildings.map(rect).concat([rect(plan.publicSpace)]);
+  for(const name of ['slot','maneuverAisle','accessPath']){
+    const polygon=name==='slot'?court.bay.slot:court[name];
+    assert.strictEqual(polygon.length,4,name+': ожидается четырёхугольник');
+    for(const obstacle of obstacles)
+      assert.strictEqual(polygonsOverlap(polygon,obstacle),false,name+': пересечение с корпусом/площадью');
+  }
+  const crossing=court.pedestrianCrossing;
+  assert.ok(crossing.kind==='raised-crossing','въезд должен иметь обозначенный приподнятый переход');
+  assert.ok(crossing.width>=game.FREE_PARK_LENGTH,'переход должен перекрывать всю ширину въезда');
+  assert.ok(court.accessPath.some(p=>Math.abs(p[0]-crossing.center[0])<1e-6),
+    'пешеходный переход не совмещён с въездом');
+  const aisle= court.maneuverAisle;
+  const minY=Math.min(...aisle.map(p=>p[1])),maxY=Math.max(...aisle.map(p=>p[1]));
+  const loopY=plan.pedestrianLoop[0][1];
+  assert.ok(minY<loopY&&maxY>loopY,'въезд должен явно пересекать пешеходное кольцо');
+  assert.ok(court.instruction.includes('Перпендикулярно'),'нет инструкции для выбранного типа парковки');
+});
+
 test('четыре подхода перекрёстка сохраняют полный поперечный профиль и совпадают попарно', () => {
   const area=poly=>Math.abs(poly.reduce((sum,p,i)=>{const q=poly[(i+1)%poly.length];return sum+p[0]*q[1]-q[0]*p[1];},0))/2;
   const center=[500,400],node=game.makeFreeCityIntersection(center,700,120,12);

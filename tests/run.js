@@ -426,8 +426,8 @@ test('дворовая перпендикулярная парковка име�
   assert.ok(crossing.width>=game.FREE_PARK_LENGTH,'переход должен перекрывать всю ширину въезда');
   assert.ok(court.accessPath.some(p=>Math.abs(p[0]-crossing.center[0])<1e-6),
     'пешеходный переход не совмещён с въездом');
-  const aisle= court.maneuverAisle;
-  const minY=Math.min(...aisle.map(p=>p[1])),maxY=Math.max(...aisle.map(p=>p[1]));
+  const access=court.accessPath;
+  const minY=Math.min(...access.map(p=>p[1])),maxY=Math.max(...access.map(p=>p[1]));
   const loopY=plan.pedestrianLoop[0][1];
   assert.ok(minY<loopY&&maxY>loopY,'въезд должен явно пересекать пешеходное кольцо');
   assert.ok(court.instruction.includes('Перпендикулярно'),'нет инструкции для выбранного типа парковки');

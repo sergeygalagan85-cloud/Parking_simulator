@@ -1666,6 +1666,15 @@ function makeFreeCityCrossingStripePolygons(polygon){
 }
 // Изолированный 2D-preview квартала: не меняет активную карту и использует
 // исключительно канонические полигоны runtime.
+function makeFreeCityQuarterPreviewTransform(world,width,height,padding=20){
+ if(!world||!world.bounds||!(width>0)||!(height>0)||padding<0||padding*2>=Math.min(width,height))
+  throw new Error('Для масштабирования preview нужны границы мира и размер viewport');
+ const bounds=world.bounds,bw=bounds.right-bounds.left,bh=bounds.bottom-bounds.top;
+ if(!(bw>0)||!(bh>0))throw new Error('Размеры квартала должны быть положительными');
+ const scale=Math.min((width-padding*2)/bw,(height-padding*2)/bh);
+ return {scale,x:(width-bw*scale)/2-bounds.left*scale,
+  y:(height-bh*scale)/2-bounds.top*scale,width,height,padding};
+}
 function drawFreeCityQuarterPreview(ctx,world,transform={}){
  if(!ctx||!world||!Array.isArray(world.surfaces))throw new Error('Для preview нужны canvas-контекст и runtime квартала');
  const scale=Number.isFinite(transform.scale)&&transform.scale>0?transform.scale:1;
@@ -3285,7 +3294,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

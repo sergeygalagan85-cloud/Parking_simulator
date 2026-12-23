@@ -1243,8 +1243,27 @@ function makeFreeCityRoadSegment(a,b){
   curbs:[band(-halfCarriageway-parking-curb,-halfCarriageway-parking),band(halfCarriageway+parking,halfCarriageway+parking+curb)],
   sidewalks:[band(-halfTotal,-halfTotal+sidewalk),band(halfTotal-sidewalk,halfTotal)],
   lanes,laneBoundaries,
-  outerEdges:[line(-halfTotal),line(halfTotal)]
+  outerEdges:[line(-halfTotal),line(halfTotal)],
+  // Контрольные поперечники нужны для точного стыка соседних сегментов.
+  // Порядок точек сохраняется слева направо относительно направления a → b.
+  sectionOffsets:[
+   -halfTotal,
+   -halfTotal+sidewalk,
+   -halfCarriageway-parking-curb,
+   -halfCarriageway-parking,
+   ...laneBoundaries.map((_,i)=>-halfCarriageway+i*FREE_CITY_ROAD.laneWidth),
+   halfCarriageway+parking,
+   halfCarriageway+parking+curb,
+   halfTotal
+  ],
+  startSection:[],
+  endSection:[]
  };
+ const sectionOffsets=[...new Set(result.sectionOffsets)].sort((x,y)=>x-y);
+ result.sectionOffsets=sectionOffsets;
+ result.startSection=sectionOffsets.map(offset=>point(a,offset));
+ result.endSection=sectionOffsets.map(offset=>point(b,offset));
+ return result;
 }
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeTrafficQueue=[];

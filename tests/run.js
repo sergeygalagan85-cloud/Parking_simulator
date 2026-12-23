@@ -291,7 +291,7 @@ test('четырёхсторонний перекрёсток связывает
 });
 test('четыре подхода перекрёстка сохраняют полный поперечный профиль и совпадают попарно', () => {
   const area=poly=>Math.abs(poly.reduce((sum,p,i)=>{const q=poly[(i+1)%poly.length];return sum+p[0]*q[1]-q[0]*p[1];},0))/2;
-  const center=[500,400],node=game.makeFreeCityIntersection(center,700,48,12);
+  const center=[500,400],node=game.makeFreeCityIntersection(center,700,120,12);
   const roads=Object.fromEntries(node.roads.map(r=>[r.id,r]));
   for(const id of ['north','east','south','west']){
     const road=roads[id];

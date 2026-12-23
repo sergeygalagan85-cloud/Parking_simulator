@@ -2517,7 +2517,7 @@ traffic: () => traffic,
 get levelIdx() { return levelIdx; },
 get freeMode() { return freeMode; },
 loadLevel, loadFreeMode, leaveFreeModeIfNeeded, stepPhysics, updateCamera, render, cam, cycleView, resumeFreeParking, moveCar,
-get viewW() { return viewW; }, get viewH() { return viewH; }, get viewMode() { return viewMode; }
+get viewW() { return viewW; }, get viewH() { return viewH; }, get viewMode() { return viewMode; }, pointInScreenPolygon
 };
 }
 })();

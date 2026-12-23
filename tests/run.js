@@ -488,8 +488,8 @@ test('граф перекрёстка создаёт допустимые тра
   for(const approach of Object.keys(expected)){
     const routes=graph.routes.filter(r=>r.fromApproach===approach);
     assert.strictEqual(routes.length,4,'у каждого подхода должно быть четыре маршрута');
-    assert.deepStrictEqual(routes.filter(r=>r.lane==='inner').map(r=>r.movement).sort(),['left','straight']);
-    assert.deepStrictEqual(routes.filter(r=>r.lane==='outer').map(r=>r.movement).sort(),['right','straight']);
+    assert.strictEqual(routes.filter(r=>r.lane==='inner').map(r=>r.movement).sort().join(','),'left,straight');
+    assert.strictEqual(routes.filter(r=>r.lane==='outer').map(r=>r.movement).sort().join(','),'right,straight');
     for(const route of routes){
       assert.strictEqual(route.toApproach,expected[approach][route.movement],
         'траектория должна выходить на правильную улицу');

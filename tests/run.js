@@ -289,6 +289,31 @@ test('четырёхсторонний перекрёсток связывает
   assert.ok(node.crosswalks.every(w=>w.depth===48),'ширина переходов должна быть единой');
   assert.throws(()=>game.makeFreeCityIntersection(center,100,120),/Длина подхода/,'слишком короткий подход должен отклоняться');
 });
+test('прототип одного квартала соединяет четыре перекрёстка непрерывными улицами', () => {
+  const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
+  assert.strictEqual(quarter.nodes.length,4,'у квартала должны быть четыре угловых узла');
+  assert.strictEqual(quarter.roads.length,4,'у квартала должны быть четыре соединяющих улицы');
+  assert.strictEqual(quarter.joins.length,8,'каждый прямой участок должен соединяться с двумя узлами');
+  assert.ok(quarter.block.width>1800&&quarter.block.height>1600,'внутренняя площадь квартала неожиданно мала');
+  const key=p=>p.map(v=>Math.round(v*1e6)/1e6).join(',');
+  for(const join of quarter.joins){
+    assert.strictEqual(join.segmentSection.length,join.nodeSection.length,'разное число точек поперечника: '+join.road+'/'+join.node);
+    const segment=join.segmentSection.map(key).sort().join('|');
+    const node=join.nodeSection.map(key).sort().join('|');
+    assert.strictEqual(segment,node,'стык улицы с перекрёстком имеет разрыв или смещение: '+join.road+'/'+join.node);
+  }
+  for(const road of quarter.roads){
+    assert.strictEqual(road.geometry.lanes.length,4,road.id+': требуется две полосы в каждом направлении');
+    assert.strictEqual(road.geometry.parkingStrips.length,2,road.id+': парковочные полосы должны быть с обеих сторон');
+    assert.ok(road.geometry.length>=1000,road.id+': прямой участок слишком короткий для квартала');
+  }
+  for(const node of quarter.nodes){
+    assert.strictEqual(node.geometry.roads.length,4,node.id+': перекрёсток должен иметь четыре подхода');
+    assert.strictEqual(node.geometry.cornerProfiles.length,4,node.id+': не хватает профилей скругления');
+  }
+  assert.throws(()=>game.makeFreeCityQuarterPrototype([0,0],1000,1000,600,120),/Размер квартала/,
+    'нельзя создавать квартал без места для прямых соединений');
+});
 test('четыре подхода перекрёстка сохраняют полный поперечный профиль и совпадают попарно', () => {
   const area=poly=>Math.abs(poly.reduce((sum,p,i)=>{const q=poly[(i+1)%poly.length];return sum+p[0]*q[1]-q[0]*p[1];},0))/2;
   const center=[500,400],node=game.makeFreeCityIntersection(center,700,120,12);

@@ -1205,7 +1205,7 @@ function makeFreeCityIntersection(center,armLength=600,curbRadius=48,samples=12)
  const setbackDepth=crosswalkOffset+crosswalkHalfWidth;
  const roadHalfWidth=FREE_CITY_ROAD.fullWidth/2;
  const parkingSetbacks=[
-  {id:'north',polygon:[[x-roadHalfWidth,y-setbackDepth],[x+roadHalfWidth,y-setbackDepth],[x+roadHalfWidth,y+half+12],[x-roadHalfWidth,y+half+12]]},
+  {id:'north',polygon:[[x-roadHalfWidth,y-setbackDepth],[x+roadHalfWidth,y-setbackDepth],[x+roadHalfWidth,y-half-12],[x-roadHalfWidth,y-half-12]]},
   {id:'east',polygon:[[x+half+12,y-roadHalfWidth],[x+setbackDepth,y-roadHalfWidth],[x+setbackDepth,y+roadHalfWidth],[x+half+12,y+roadHalfWidth]]},
   {id:'south',polygon:[[x-roadHalfWidth,y+half+12],[x+roadHalfWidth,y+half+12],[x+roadHalfWidth,y+setbackDepth],[x-roadHalfWidth,y+setbackDepth]]},
   {id:'west',polygon:[[x-setbackDepth,y-roadHalfWidth],[x-half-12,y-roadHalfWidth],[x-half-12,y+roadHalfWidth],[x-setbackDepth,y+roadHalfWidth]]}

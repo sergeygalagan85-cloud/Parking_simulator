@@ -1562,8 +1562,8 @@ function makeFreeCityIntersectionTrafficGraph(node){
      }else{
       // Левый поворот: центр находится слева от обеих касательных полос.
       turnCenter=[
-       center[0]+inRight[0]*(offset-turnRadius)-outRight[0]*(outOffset+turnRadius),
-       center[1]+inRight[1]*(offset-turnRadius)-outRight[1]*(outOffset+turnRadius)
+       center[0]+inRight[0]*(offset-turnRadius)+outRight[0]*(outOffset-turnRadius),
+       center[1]+inRight[1]*(offset-turnRadius)+outRight[1]*(outOffset-turnRadius)
       ];
      }
      const arcStart=movement==='right'?

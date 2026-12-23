@@ -1288,6 +1288,34 @@ function makeFreeCityRoadSegment(a,b){
  result.endSection=sectionOffsets.map(offset=>point(b,offset));
  return result;
 }
+// Изолированная геометрия одного квартала: четыре перекрёстка и четыре
+// соединяющих их прямых улицы. Пока не подключена к игровому рендеру.
+function makeFreeCityQuarterPrototype(origin=[0,0],width=2400,height=2200,armLength=600,cornerRadius=120){
+ if(!Array.isArray(origin)||origin.length!==2||!origin.every(Number.isFinite))throw new Error('Начало квартала задано некорректно');
+ if(!(width>2*armLength)||!(height>2*armLength))throw new Error('Размер квартала должен оставлять прямые участки между перекрёстками');
+ const [x,y]=origin;
+ const centers={northWest:[x,y],northEast:[x+width,y],southEast:[x+width,y+height],southWest:[x,y+height]};
+ const nodes=Object.entries(centers).map(([id,center])=>({id,center,geometry:makeFreeCityIntersection(center,armLength,cornerRadius,16)}));
+ const nodeById=Object.fromEntries(nodes.map(n=>[n.id,n]));
+ const roads=[
+  {id:'north',fromNode:'northWest',fromApproach:'east',toNode:'northEast',toApproach:'west',geometry:makeFreeCityRoadSegment([x+armLength,y],[x+width-armLength,y])},
+  {id:'east',fromNode:'northEast',fromApproach:'south',toNode:'southEast',toApproach:'north',geometry:makeFreeCityRoadSegment([x+width,y+armLength],[x+width,y+height-armLength])},
+  {id:'south',fromNode:'southWest',fromApproach:'east',toNode:'southEast',toApproach:'west',geometry:makeFreeCityRoadSegment([x+armLength,y+height],[x+width-armLength,y+height])},
+  {id:'west',fromNode:'northWest',fromApproach:'south',toNode:'southWest',toApproach:'north',geometry:makeFreeCityRoadSegment([x,y+armLength],[x,y+height-armLength])}
+ ];
+ const halfTotal=FREE_CITY_ROAD.fullWidth/2;
+ const block={left:x+halfTotal,top:y+halfTotal,right:x+width-halfTotal,bottom:y+height-halfTotal};
+ block.width=block.right-block.left;block.height=block.bottom-block.top;
+ block.center=[(block.left+block.right)/2,(block.top+block.bottom)/2];
+ const joins=[];
+ for(const road of roads){
+  const from=nodeById[road.fromNode].geometry.roads.find(r=>r.id===road.fromApproach);
+  const to=nodeById[road.toNode].geometry.roads.find(r=>r.id===road.toApproach);
+  joins.push({road:road.id,node:road.fromNode,approach:road.fromApproach,segmentEnd:'start',segmentSection:road.geometry.startSection,nodeSection:from.startSection});
+  joins.push({road:road.id,node:road.toNode,approach:road.toApproach,segmentEnd:'end',segmentSection:road.geometry.endSection,nodeSection:to.startSection});
+ }
+ return {origin:origin.slice(),width,height,armLength,cornerRadius,nodes,roads,block,joins};
+}
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeTrafficQueue=[];
 let freeParkingResultShown=false;

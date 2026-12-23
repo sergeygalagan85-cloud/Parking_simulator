@@ -297,6 +297,8 @@ test('каждая сторона четырёх улиц квартала по�
   const nx=-uy,ny=ux,half=game.FREE_CITY_ROAD.parkingWidth/2;
   for(const bay of road.parkingBays){
    assert.strictEqual(bay.kind,'parallel');
+   const roadSide=bay.side>0?[bay.slot[0],bay.slot[1]]:[bay.slot[3],bay.slot[2]];
+   assert.deepStrictEqual(bay.entryEdge,roadSide,road.id+': въезд должен смотреть к проезжей части');
    assert.ok(bay.instruction.includes('Параллельно'));
    for(const p of bay.slot){
     const rel=[p[0]-g.start[0],p[1]-g.start[1]],along=rel[0]*ux+rel[1]*uy,across=rel[0]*nx+rel[1]*ny;

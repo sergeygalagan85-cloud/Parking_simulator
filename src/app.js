@@ -1489,6 +1489,19 @@ function freeCityPolylineDistance(a,b){
  }
  return best;
 }
+function freeCityPolylineDistanceToPolygon(points,polygon){
+ if(freeCityPolylineIntersectsPolygon(points,polygon))return 0;
+ let best=Infinity;
+ for(let i=0;i<points.length-1;i++){
+  const a=points[i],b=points[i+1];
+  for(let j=0;j<polygon.length;j++){
+   const c=polygon[j],d=polygon[(j+1)%polygon.length];
+   best=Math.min(best,freeCitySegmentDistance(a,b,c,d));
+   if(best===0)return 0;
+  }
+ }
+ return best;
+}
 // Огибающая автомобиля вдоль ломаной: прямоугольники сегментов и
 // круглые стыки закрывают внешние клинья на коротких дуговых отрезках.
 function makeFreeCityPolylineEnvelope(points,width){
@@ -1582,9 +1595,12 @@ function makeFreeCityIntersectionTrafficGraph(node){
  const crosswalkConflicts=[];
  const crosswalks=node.geometry.crosswalks.map(c=>({id:node.id+'-'+c.id,
   polygon:makeFreeCityCrosswalkPolygon(c)}));
- for(const route of routes)for(const crossing of crosswalks)
-  if(freeCityPolylineIntersectsPolygon(route.points,crossing.polygon))
-   crosswalkConflicts.push({routeId:route.id,crossingId:crossing.id});
+ for(const route of routes)for(const crossing of crosswalks){
+  const clearance=freeCityPolylineDistanceToPolygon(route.points,crossing.polygon);
+  if(clearance<=route.vehicleEnvelope.radius)
+   crosswalkConflicts.push({routeId:route.id,crossingId:crossing.id,clearance,
+    reason:clearance<1e-6?'centerline-crossing':'vehicle-envelope'});
+ }
  // Два кузова не должны сближаться менее чем на 2,4 м по центрам;
  // порог шире 3/4 полосы, чтобы учитывать габарит и небольшой боковой запас.
  const conflictDistance=Math.max(2.4*PPM,laneWidth*.75);

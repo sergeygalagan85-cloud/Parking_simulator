@@ -435,6 +435,13 @@ test('дворовая перпендикулярная парковка име�
     'въезд должен выходить на прямой участок западной улицы, а не в перекрёсток');
   assert.ok(Math.abs(access[0][0]-quarter.block.left)<1e-6,
     'въезд должен начинаться от внутреннего края тротуара');
+  const aisle=court.maneuverAisle;
+  const aisleMinX=Math.min(...aisle.map(p=>p[0]));
+  const aisleMinY=Math.min(...aisle.map(p=>p[1])),aisleMaxY=Math.max(...aisle.map(p=>p[1]));
+  assert.ok(Math.abs(maxX-aisleMinX)<1e-6,'коридор должен стыковаться с боковой гранью манёвровой зоны');
+  assert.ok(Math.abs(Math.min(...access.map(p=>p[1]))-aisleMinY)<1e-6&&
+    Math.abs(Math.max(...access.map(p=>p[1]))-aisleMaxY)<1e-6,
+    'ширина подъезда должна совпадать с шириной манёвровой зоны');
   assert.ok(court.instruction.includes('Перпендикулярно'),'нет инструкции для выбранного типа парковки');
 });
 

@@ -1489,6 +1489,15 @@ function makeFreeCityQuarterRuntime(quarter){
   noParkingZones.push(...g.parkingSetbacks.map(z=>({id:node.id+'-'+z.id,polygon:z.polygon})));
  }
  const interior=quarter.interior;
+ const block=quarter.block;
+ addSurface('courtyard-ground','courtyard-ground',[
+  [block.left,block.top],[block.right,block.top],[block.right,block.bottom],[block.left,block.bottom]
+ ]);
+ const square=interior.publicSpace;
+ addSurface('central-square','public-space',[
+  [square.x-square.w/2,square.y-square.h/2],[square.x+square.w/2,square.y-square.h/2],
+  [square.x+square.w/2,square.y+square.h/2],[square.x-square.w/2,square.y+square.h/2]
+ ]);
  const buildings=interior.buildings.map(b=>({...b,polygon:[
   [b.x-b.w/2,b.y-b.h/2],[b.x+b.w/2,b.y-b.h/2],
   [b.x+b.w/2,b.y+b.h/2],[b.x-b.w/2,b.y+b.h/2]

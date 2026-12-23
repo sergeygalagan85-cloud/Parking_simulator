@@ -1518,16 +1518,23 @@ function makeFreeCityIntersectionTrafficGraph(node){
      center[1]+outDir[1]*armLength+outRight[1]*outOffset];
     let points=[start,end],arcPoints=[],turnCenter=null;
     if(movement!=='straight'){
-     const side=movement==='right'?1:-1;
-     const centerOffset=offset+turnRadius*side;
-     turnCenter=[center[0]+(inRight[0]+outRight[0])*centerOffset,
-      center[1]+(inRight[1]+outRight[1])*centerOffset];
+     // Для правого поворота центр окружности лежит справа от обеих
+     // касательных полос; для левого — слева от входа и справа от выхода.
+     if(movement==='right'){
+      turnCenter=[
+       center[0]+inRight[0]*(offset+turnRadius)+outRight[0]*(outOffset+turnRadius),
+       center[1]+inRight[1]*(offset+turnRadius)+outRight[1]*(outOffset+turnRadius)
+      ];
+     }else{
+      turnCenter=[
+       center[0]+inRight[0]*(offset-turnRadius)+outRight[0]*(outOffset+turnRadius),
+       center[1]+inRight[1]*(offset-turnRadius)+outRight[1]*(outOffset+turnRadius)
+      ];
+     }
      const arcStart=movement==='right'?
       [turnCenter[0]-inRight[0]*turnRadius,turnCenter[1]-inRight[1]*turnRadius]:
       [turnCenter[0]+inRight[0]*turnRadius,turnCenter[1]+inRight[1]*turnRadius];
-     const arcEnd=movement==='right'?
-      [turnCenter[0]-outRight[0]*turnRadius,turnCenter[1]-outRight[1]*turnRadius]:
-      [turnCenter[0]+outRight[0]*turnRadius,turnCenter[1]+outRight[1]*turnRadius];
+     const arcEnd=[turnCenter[0]-outRight[0]*turnRadius,turnCenter[1]-outRight[1]*turnRadius];
      const startAngle=Math.atan2(arcStart[1]-turnCenter[1],arcStart[0]-turnCenter[0]);
      const sweep=movement==='right'?Math.PI/2:-Math.PI/2;
      arcPoints=Array.from({length:9},(_,i)=>{

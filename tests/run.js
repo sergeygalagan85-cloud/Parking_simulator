@@ -534,6 +534,32 @@ test('граф перекрёстка создаёт допустимые тра
   }
 });
 
+test('2D preview рисует runtime квартала без изменения действующей карты', () => {
+  const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
+  const world=game.makeFreeCityQuarterRuntime(quarter);
+  let fills=0,strokes=0;
+  const moves=[];
+  const ctx={
+    beginPath(){},moveTo(x,y){moves.push([x,y]);},lineTo(){},closePath(){},
+    fill(){fills++;},stroke(){strokes++;}
+  };
+  const result=game.drawFreeCityQuarterPreview(ctx,world,{scale:.5,x:10,y:20});
+  assert.strictEqual(result.surfaces,world.surfaces.length);
+  assert.strictEqual(result.crossings,17);
+  assert.strictEqual(result.buildings,4);
+  assert.strictEqual(result.parkingSlots,32);
+  assert.ok(fills>=world.surfaces.length+world.buildings.length,
+    'не все поверхности и здания отрисованы');
+  assert.ok(strokes>=world.markings.length+world.pedestrianRoutes.length+world.parkingSlots.length,
+    'не вся разметка, пешеходные оси и парковочные контуры отрисованы');
+  const first=world.surfaces[0].polygon[0];
+  assert.ok(Math.abs(moves[0][0]-(10+first[0]*.5))<1e-6&&
+    Math.abs(moves[0][1]-(20+first[1]*.5))<1e-6,
+    'preview не применяет масштаб и смещение камеры');
+  assert.throws(()=>game.drawFreeCityQuarterPreview(null,world),/preview/i,
+    'renderer должен отклонять некорректный canvas-контекст');
+});
+
 test('runtime квартала собирает поверхности, парковки и маршруты из единой геометрии', () => {
   const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
   const world=game.makeFreeCityQuarterRuntime(quarter);

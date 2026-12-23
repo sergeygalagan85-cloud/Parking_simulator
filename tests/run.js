@@ -460,6 +460,36 @@ test('дворовая перпендикулярная парковка име�
   assert.ok(court.instruction.includes('Перпендикулярно'),'нет инструкции для выбранного типа парковки');
 });
 
+test('runtime квартала собирает поверхности, парковки и маршруты из единой геометрии', () => {
+  const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
+  const world=game.makeFreeCityQuarterRuntime(quarter);
+  assert.strictEqual(world.roads.length,4,'runtime должен содержать четыре прямые улицы');
+  assert.strictEqual(world.nodes.length,4,'runtime должен содержать четыре перекрёстка');
+  assert.strictEqual(world.parkingSlots.length,32,'31 уличное место и один дворовый слот');
+  assert.strictEqual(world.crossings.length,5,'четыре уличных перехода и один дворовый');
+  assert.strictEqual(world.noParkingZones.length,16,'четыре запретные зоны на каждом перекрёстке');
+  assert.strictEqual(world.pedestrianRoutes.length,3,'кольцо и две внутренние пешеходные оси');
+  assert.strictEqual(world.buildings.length,4,'все корпуса должны попасть в runtime');
+  assert.ok(world.surfaces.length>70,'не сформированы поверхности улиц и углов');
+  assert.ok(world.markings.length>=50,'не сформированы границы полос и парковочные контуры');
+  assert.ok(world.drivablePolygons.length>=15,'не собраны проезжие поверхности и подъездные коридоры');
+  const court=quarter.interior.parkingCourts[0];
+  const courtSlot=world.parkingSlots.find(p=>p.zone==='courtyard');
+  assert.ok(courtSlot,'дворовый слот потерян при преобразовании');
+  assert.strictEqual(courtSlot.polygon,court.bay.slot,'runtime должен использовать исходный полигон слота без пересчёта');
+  assert.strictEqual(courtSlot.maneuverAisle,court.maneuverAisle,'манёвровая зона должна быть общей для модели и runtime');
+  assert.ok(world.drivablePolygons.includes(court.streetApron),'апрон не включён в автомобильную область');
+  assert.ok(world.drivablePolygons.includes(court.accessPath),'въездной коридор не включён в автомобильную область');
+  assert.ok(world.drivablePolygons.includes(court.maneuverAisle),'манёвровая зона не включена в автомобильную область');
+  const crossing=world.crossings.find(c=>c.id===court.pedestrianCrossing.id);
+  assert.ok(crossing,'дворовый переход не преобразован');
+  assert.strictEqual(crossing.polygon.length,4,'дворовый переход должен быть четырёхугольником');
+  assert.ok(world.surfaces.every(s=>Array.isArray(s.polygon)&&s.polygon.length>=4),
+    'поверхность без корректного полигона попала в runtime');
+  assert.strictEqual(new Set(world.surfaces.map(s=>s.id)).size,world.surfaces.length,
+    'идентификаторы поверхностей должны быть уникальными');
+});
+
 test('четыре подхода перекрёстка сохраняют полный поперечный профиль и совпадают попарно', () => {
   const area=poly=>Math.abs(poly.reduce((sum,p,i)=>{const q=poly[(i+1)%poly.length];return sum+p[0]*q[1]-q[0]*p[1];},0))/2;
   const center=[500,400],node=game.makeFreeCityIntersection(center,700,120,12);

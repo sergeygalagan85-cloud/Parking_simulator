@@ -445,6 +445,9 @@ test('дворовая перпендикулярная парковка име�
   assert.ok(Math.abs(Math.max(...apron.map(p=>p[0]))-quarter.block.left)<1e-6,
     'уличный въезд должен стыковаться с внутренним въездным коридором');
   const westRoad=quarter.roads.find(r=>r.id==='west');
+  const carriagewayEdge=Math.max(...westRoad.geometry.carriageway.map(p=>p[0]));
+  assert.ok(Math.abs(Math.min(...apron.map(p=>p[0]))-carriagewayEdge)<1e-6,
+    'апрон должен начинаться точно от края проезжей части без разрыва');
   for(const bay of westRoad.parkingBays)
     assert.strictEqual(polygonsOverlap(bay.slot,apron),false,'уличное парковочное место перекрывает въезд');
   const aisle=court.maneuverAisle;

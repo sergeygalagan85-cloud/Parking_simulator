@@ -289,6 +289,30 @@ test('четырёхсторонний перекрёсток связывает
   assert.ok(node.crosswalks.every(w=>w.depth===48),'ширина переходов должна быть единой');
   assert.throws(()=>game.makeFreeCityIntersection(center,100,120),/Длина подхода/,'слишком короткий подход должен отклоняться');
 });
+test('учебные парковочные карманы имеют разные габариты, въезд и манёвровую зону', () => {
+  const scale=PPM;
+  const cases=[
+    ['parallel',0,5.5,2.5],
+    ['perpendicular',0,2.5,5.5],
+    ['angled',Math.PI/3,5.5,2.5]
+  ];
+  for(const [kind,angle,width,depth] of cases){
+    const bay=game.makeFreeCityParkingBay([100,200],kind,angle);
+    assert.strictEqual(bay.kind,kind);
+    assert.strictEqual(bay.width,width*scale,kind+': неверная ширина места');
+    assert.strictEqual(bay.depth,depth*scale,kind+': неверная глубина места');
+    assert.strictEqual(bay.slot.length,4,kind+': место должно быть четырёхугольником');
+    assert.strictEqual(bay.entryEdge.length,2,kind+': не определена сторона въезда');
+    assert.strictEqual(bay.maneuverAisle.length,4,kind+': не определена зона манёвра');
+    assert.ok(bay.instruction.length>30,kind+': отсутствует подсказка игроку');
+    const area=poly=>Math.abs(poly.reduce((sum,p,i)=>sum+p[0]*poly[(i+1)%poly.length][1]-poly[(i+1)%poly.length][0]*p[1],0))/2;
+    assert.ok(Math.abs(area(bay.slot)-width*depth*scale*scale)<1e-5,kind+': площадь места искажена поворотом');
+    assert.ok(Math.abs(area(bay.maneuverAisle)-5.5*5.5*scale*scale)<1e-5,kind+': площадь манёвровой зоны неверна');
+    assert.ok(bay.maneuverAisle.every(p=>p.every(Number.isFinite)),kind+': координаты манёвровой зоны некорректны');
+  }
+  assert.throws(()=>game.makeFreeCityParkingBay([0,0],'unknown',0),/Неизвестный тип/);
+  assert.throws(()=>game.makeFreeCityParkingBay([0,0],'parallel',NaN),/Угол парковки/);
+});
 test('прототип одного квартала соединяет четыре перекрёстка непрерывными улицами', () => {
   const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
   assert.strictEqual(quarter.nodes.length,4,'у квартала должны быть четыре угловых узла');

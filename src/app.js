@@ -1448,7 +1448,8 @@ function makeFreeCityCenteredRect(center,width,depth,angle=0){
 function makeFreeCityIntersectionTrafficGraph(node){
  if(!node||!node.geometry||!Array.isArray(node.center))throw new Error('Для графа движения нужен корректный перекрёсток');
  const dirs={north:[0,1],east:[-1,0],south:[0,-1],west:[1,0]};
- const directionName=v=>Object.keys(dirs).find(k=>Math.abs(dirs[k][0]-v[0])<1e-8&&Math.abs(dirs[k][1]-v[1])<1e-8);
+ const exitDirs={north:[0,-1],east:[1,0],south:[0,1],west:[-1,0]};
+ const directionName=v=>Object.keys(exitDirs).find(k=>Math.abs(exitDirs[k][0]-v[0])<1e-8&&Math.abs(exitDirs[k][1]-v[1])<1e-8);
  const center=node.center,armLength=node.geometry.armLength;
  const laneWidth=FREE_CITY_ROAD.laneWidth;
  const turnRadius=Math.max(FREE_PARK_WIDTH,laneWidth*1.7);

@@ -1458,14 +1458,18 @@ function makeFreeCityQuarterRuntime(quarter){
   g.sidewalks.forEach((polygon,i)=>addSurface(road.id+'-sidewalk-'+i,'sidewalk',polygon));
   g.laneBoundaries.forEach((line,i)=>markings.push({id:road.id+'-lane-'+i,kind:'lane-boundary',points:line}));
   for(const bay of road.parkingBays){
-   parkingSlots.push({id:bay.id,kind:bay.kind,center:bay.center.slice(),angle:Math.atan2(g.end[1]-g.start[1],g.end[0]-g.start[0]),
-    width:FREE_PARK_LENGTH,depth:FREE_PARK_WIDTH,polygon:bay.slot,entryEdge:bay.entryEdge,instruction:bay.instruction,zone:road.id});
+   const angle=Math.atan2(g.end[1]-g.start[1],g.end[0]-g.start[0]);
+   parkingSlots.push({id:bay.id,kind:bay.kind,center:bay.center.slice(),x:bay.center[0],y:bay.center[1],angle,
+    width:FREE_PARK_LENGTH,depth:FREE_PARK_WIDTH,w:FREE_PARK_LENGTH,h:FREE_PARK_WIDTH,
+    polygon:bay.slot,entryEdge:bay.entryEdge,instruction:bay.instruction,zone:road.id,
+    status:'free',occupied:false,bot:null,playerInside:false,pendingBot:false,pendingBotAt:0,
+    lastScore:null,ownerId:null,ownerName:null});
    markings.push({id:bay.id+'-outline',kind:'parking-outline',points:bay.slot});
   }
  }
  for(const node of quarter.nodes){
   const g=node.geometry;
-  g.carriagewayArms.forEach((polygon,i)=>addSurface(node.id+'-intersection-arm-'+i,'intersection-carriageway',polygon));
+  g.carriagewayArms.forEach((polygon,i)=>{addSurface(node.id+'-intersection-arm-'+i,'intersection-carriageway',polygon);drivablePolygons.push(polygon);});
   for(const profile of g.cornerProfiles){
    const [roadEdge,parkingEdge,curbEdge,sidewalkEdge]=profile.layers;
    addSurface(node.id+'-'+profile.id+'-parking-corner','parking-corner',
@@ -1506,13 +1510,17 @@ function makeFreeCityQuarterRuntime(quarter){
  crossings.push({id:court.pedestrianCrossing.id,kind:court.pedestrianCrossing.kind,
   polygon:courtCrossingPolygon,depth:court.pedestrianCrossing.depth});
  addSurface(court.pedestrianCrossing.id,'raised-crossing',courtCrossingPolygon);
- parkingSlots.push({id:court.id+'-slot',kind:court.kind,center:court.bay.center.slice(),angle:court.bay.angle,
-  width:court.bay.width,depth:court.bay.depth,polygon:court.bay.slot,entryEdge:court.bay.entryEdge,
-  maneuverAisle:court.maneuverAisle,instruction:court.instruction,zone:'courtyard'});
+ parkingSlots.push({id:court.id+'-slot',kind:court.kind,center:court.bay.center.slice(),
+  x:court.bay.center[0],y:court.bay.center[1],angle:court.bay.angle,
+  width:court.bay.width,depth:court.bay.depth,w:court.bay.width,h:court.bay.depth,
+  polygon:court.bay.slot,entryEdge:court.bay.entryEdge,maneuverAisle:court.maneuverAisle,
+  instruction:court.instruction,zone:'courtyard',status:'free',occupied:false,bot:null,
+  playerInside:false,pendingBot:false,pendingBotAt:0,lastScore:null,ownerId:null,ownerName:null});
  markings.push({id:court.id+'-slot-outline',kind:'parking-outline',points:court.bay.slot});
+ const obstacles=buildings.map(b=>({...b,type:'building'}));
  return {bounds:{left:quarter.block.left,top:quarter.block.top,right:quarter.block.right,bottom:quarter.block.bottom},
   roads:quarter.roads,nodes:quarter.nodes,surfaces,markings,crossings,noParkingZones,parkingSlots,
-  buildings,pedestrianRoutes,drivablePolygons,publicSpace:interior.publicSpace,source:quarter};
+  buildings,obstacles,pedestrianRoutes,drivablePolygons,publicSpace:interior.publicSpace,source:quarter};
 }
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeTrafficQueue=[];

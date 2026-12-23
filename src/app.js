@@ -1633,6 +1633,37 @@ function makeFreeCityIntersectionTrafficGraph(node){
  const pedestrianPhase={crossingIds:crosswalks.map(c=>c.id),vehicleRouteIds:[]};
  return {nodeId:node.id,routes,conflictPairs,crosswalkConflicts,conflictDistance,phases,pedestrianPhase};
 }
+function makeFreeCityLineSegmentPolygons(points,width,closed=false){
+ if(!Array.isArray(points)||points.length<2||!(width>0))return [];
+ const segments=points.length-(closed?0:1),polygons=[];
+ for(let i=0;i<segments;i++){
+  const a=points[i],b=points[(i+1)%points.length],dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+  if(length<1e-6)continue;
+  const nx=-dy/length*width/2,ny=dx/length*width/2;
+  polygons.push([[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],
+   [b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]]);
+ }
+ return polygons;
+}
+function makeFreeCityCrossingStripePolygons(polygon){
+ if(!Array.isArray(polygon)||polygon.length!==4)return [];
+ const p=polygon,u=[p[1][0]-p[0][0],p[1][1]-p[0][1]],
+  v=[p[3][0]-p[0][0],p[3][1]-p[0][1]];
+ const width=Math.hypot(u[0],u[1]),depth=Math.hypot(v[0],v[1]);
+ if(width<1||depth<1)return [];
+ const ux=u[0]/width,uy=u[1]/width,vx=v[0]/depth,vy=v[1]/depth;
+ const stripeWidth=Math.min(14,width/8),step=stripeWidth*2;
+ const count=Math.floor((width-stripeWidth)/step)+1,out=[];
+ for(let i=0;i<count;i++){
+  const start=(width-(count-1)*step-stripeWidth)/2+i*step;
+  const a=[p[0][0]+ux*start,p[0][1]+uy*start];
+  const b=[a[0]+ux*stripeWidth,a[1]+uy*stripeWidth];
+  const c=[b[0]+vx*depth,b[1]+vy*depth];
+  const d=[a[0]+vx*depth,a[1]+vy*depth];
+  out.push([a,b,c,d]);
+ }
+ return out;
+}
 // Изолированный 2D-preview квартала: не меняет активную карту и использует
 // исключительно канонические полигоны runtime.
 function drawFreeCityQuarterPreview(ctx,world,transform={}){
@@ -1669,21 +1700,8 @@ function drawFreeCityQuarterPreview(ctx,world,transform={}){
  // Переходы рисуются как отдельная база с поперечными полосами, ориентированными
  // по ширине перехода; ориентация берётся из его четырёхугольника.
  for(const crossing of world.crossings){
-  const p=crossing.polygon,u=[p[1][0]-p[0][0],p[1][1]-p[0][1]],
-   v=[p[3][0]-p[0][0],p[3][1]-p[0][1]];
-  const width=Math.hypot(u[0],u[1]),depth=Math.hypot(v[0],v[1]);
-  if(width<1||depth<1)continue;
-  const ux=u[0]/width,uy=u[1]/width,vx=v[0]/depth,vy=v[1]/depth;
-  const stripeWidth=Math.min(14,width/8),step=stripeWidth*2;
-  const count=Math.floor((width-stripeWidth)/step)+1;
-  for(let i=0;i<count;i++){
-   const start=(width-(count-1)*step-stripeWidth)/2+i*step;
-   const a=[p[0][0]+ux*start,p[0][1]+uy*start];
-   const b=[a[0]+ux*stripeWidth,a[1]+uy*stripeWidth];
-   const c=[b[0]+vx*depth,b[1]+vy*depth];
-   const d=[a[0]+vx*depth,a[1]+vy*depth];
-   polygon([a,b,c,d],'#f4f2e9',null);
-  }
+  for(const stripe of makeFreeCityCrossingStripePolygons(crossing.polygon))
+   polygon(stripe,'#f4f2e9',null);
  }
  for(const marking of world.markings)
   line(marking.points,marking.kind==='parking-outline'?'#f4f0dc':'#e8e4d8',

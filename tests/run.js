@@ -576,6 +576,31 @@ test('граф перекрёстка создаёт допустимые тра
   }
 });
 
+test('все четыре перекрёстка квартала сохраняют касательные дуги для каждого направления', () => {
+  const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
+  const vectors={north:[0,1],east:[-1,0],south:[0,-1],west:[1,0]};
+  const exits={north:[0,-1],east:[1,0],south:[0,1],west:[-1,0]};
+  for(const node of quarter.nodes){
+    const graph=game.makeFreeCityIntersectionTrafficGraph(node);
+    assert.strictEqual(graph.routes.length,16,'каждый перекрёсток должен иметь 16 маршрутов');
+    for(const route of graph.routes.filter(r=>r.movement!=='straight')){
+      const incoming=vectors[route.fromApproach],outgoing=exits[route.toApproach];
+      const arcStart=route.arcPoints[0],arcEnd=route.arcPoints[route.arcPoints.length-1];
+      const startConnector=[arcStart[0]-route.points[0][0],arcStart[1]-route.points[0][1]];
+      const endConnector=[route.points[route.points.length-1][0]-arcEnd[0],
+        route.points[route.points.length-1][1]-arcEnd[1]];
+      assert.ok(Math.abs(startConnector[0]*incoming[1]-startConnector[1]*incoming[0])<1e-5,
+        node.id+': входной подвод не лежит на оси полосы');
+      assert.ok(Math.abs(endConnector[0]*outgoing[1]-endConnector[1]*outgoing[0])<1e-5,
+        node.id+': выходной отвод не лежит на оси полосы');
+      for(const p of [arcStart,arcEnd]){
+        assert.ok(Math.abs(Math.hypot(p[0]-route.turnCenter[0],p[1]-route.turnCenter[1])-route.turnRadius)<1e-5,
+          node.id+': касательная точка ушла с окружности');
+      }
+    }
+  }
+});
+
 test('2D preview рисует runtime квартала без изменения действующей карты', () => {
   const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
   const world=game.makeFreeCityQuarterRuntime(quarter);

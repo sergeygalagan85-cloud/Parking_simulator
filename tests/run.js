@@ -465,6 +465,20 @@ test('граф перекрёстка создаёт допустимые тра
   const node=quarter.nodes[0];
   const graph=game.makeFreeCityIntersectionTrafficGraph(node);
   assert.strictEqual(graph.routes.length,16,'четыре подхода по четыре допустимых маршрута');
+  assert.ok(graph.conflictPairs.length>0,'не найдены конфликтные пары траекторий');
+  assert.strictEqual(new Set(graph.conflictPairs.map(p=>p.id)).size,graph.conflictPairs.length,
+    'конфликты должны быть уникальными');
+  for(const conflict of graph.conflictPairs){
+    assert.ok(graph.routes.some(r=>r.id===conflict.routeA),'первый маршрут конфликта не существует');
+    assert.ok(graph.routes.some(r=>r.id===conflict.routeB),'второй маршрут конфликта не существует');
+    assert.ok(conflict.distance<graph.conflictDistance,'конфликт превышает заданный порог');
+  }
+  for(const approach of ['north','east','south','west'])for(const lane of ['inner','outer']){
+    const sameLane=graph.routes.filter(r=>r.fromApproach===approach&&r.lane===lane);
+    const pairId=[sameLane[0].id,sameLane[1].id].sort().join('|');
+    assert.ok(graph.conflictPairs.some(p=>p.id===pairId),
+      'две траектории из одной входящей полосы должны конфликтовать');
+  }
   const expected={
     north:{right:'west',left:'east',straight:'south'},
     east:{right:'north',left:'south',straight:'west'},
@@ -521,6 +535,7 @@ test('runtime квартала собирает поверхности, парк
   assert.strictEqual(world.nodes.length,4,'runtime должен содержать четыре перекрёстка');
   assert.strictEqual(world.trafficGraphs.length,4,'для каждого перекрёстка должен быть создан граф движения');
   assert.strictEqual(world.trafficRoutes.length,64,'четыре перекрёстка должны иметь по 16 допустимых траекторий');
+  assert.ok(world.trafficConflicts.length>0,'runtime потерял конфликтные пары движения');
   assert.strictEqual(new Set(world.trafficRoutes.map(r=>r.id)).size,64,'идентификаторы маршрутов должны быть уникальными');
   assert.strictEqual(world.parkingSlots.length,32,'31 уличное место и один дворовый слот');
   assert.strictEqual(world.crossings.length,17,'по четыре перехода у каждого из четырёх перекрёстков и один дворовый');

@@ -1489,6 +1489,27 @@ function freeCityPolylineDistance(a,b){
  }
  return best;
 }
+// Огибающая автомобиля вдоль ломаной: прямоугольники сегментов и
+// круглые стыки закрывают внешние клинья на коротких дуговых отрезках.
+function makeFreeCityPolylineEnvelope(points,width){
+ if(!Array.isArray(points)||points.length<2||!(width>0))throw new Error('Для огибающей нужны точки маршрута и положительная ширина');
+ const radius=width/2,segments=[],joints=[];
+ for(let i=0;i<points.length-1;i++){
+  const a=points[i],b=points[i+1],dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
+  if(length<1e-6)continue;
+  const nx=-dy/length*radius,ny=dx/length*radius;
+  segments.push({a,b,polygon:[[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],
+   [b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]]});
+ }
+ for(const p of points){
+  const circle=Array.from({length:12},(_,i)=>{
+   const angle=Math.PI*2*i/12;
+   return [p[0]+Math.cos(angle)*radius,p[1]+Math.sin(angle)*radius];
+  });
+  joints.push({center:p,radius,polygon:circle});
+ }
+ return {width,radius,segments,joints};
+}
 // Граф поворотов одного перекрёстка. Все координаты рассчитаны по правостороннему
 // движению и центрам полос; траектории общие для будущего трафика и игрока.
 function makeFreeCityIntersectionTrafficGraph(node){
@@ -1546,10 +1567,11 @@ function makeFreeCityIntersectionTrafficGraph(node){
       throw new Error('Дуга поворота не совпадает с выходной полосой');
      points=[start,...arcPoints,end];
     }
+    const vehicleEnvelope=makeFreeCityPolylineEnvelope(points,2.4*PPM);
     routes.push({id:node.id+'-'+fromApproach+'-'+lane+'-'+movement,nodeId:node.id,
      fromApproach,toApproach:outApproach,movement,lane,laneIndex,
      incomingOffset:offset,outgoingOffset:outOffset,laneWidth,turnRadius:movement==='straight'?0:turnRadius,
-     turnCenter,arcPoints,points,width:laneWidth});
+     turnCenter,arcPoints,points,width:laneWidth,vehicleEnvelope});
    }
   }
  }

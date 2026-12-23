@@ -1255,7 +1255,8 @@ function makeFreeCityStreetParking(road,slotsPerSide=4){
    const t=margin+(length-2*margin)*(i+.5)/slotsPerSide;
    const center=[road.start[0]+ux*t+nx*side*offset,road.start[1]+uy*t+ny*side*offset];
    const bay=makeFreeCityParkingBay(center,'parallel',Math.atan2(dy,dx));
-   bays.push({id:road.id+'-'+(side<0?'right':'left')+'-'+(i+1),side,center,slot:bay.slot,entryEdge:bay.entryEdge,
+   const roadFacingEdge=side>0?[bay.slot[0],bay.slot[1]]:[bay.slot[3],bay.slot[2]];
+   bays.push({id:road.id+'-'+(side<0?'right':'left')+'-'+(i+1),side,center,slot:bay.slot,entryEdge:roadFacingEdge,
     kind:'parallel',instruction:bay.instruction});
   }
  }

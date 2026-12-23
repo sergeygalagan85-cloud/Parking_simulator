@@ -532,6 +532,8 @@ test('граф перекрёстка создаёт допустимые тра
       assert.ok(route.vehicleEnvelope,'для маршрута должна быть рассчитана огибающая автомобиля');
       assert.ok(Math.abs(route.vehicleEnvelope.width-2.4*PPM)<1e-6,
         'огибающая должна включать ширину кузова и боковой запас');
+      assert.ok(route.vehicleEnvelope.width>=game.CAR.width+.5*PPM,
+        'огибающая должна быть шире кузова минимум на 0,5 м для бокового запаса');
       assert.strictEqual(route.vehicleEnvelope.joints.length,route.points.length,
         'каждая точка маршрута должна иметь закруглённую зону огибающей');
       assert.ok(route.vehicleEnvelope.segments.length>=1,'огибающая не содержит сегментов');
@@ -549,7 +551,7 @@ test('граф перекрёстка создаёт допустимые тра
         assert.strictEqual(route.arcPoints.length,0,'прямой маршрут не должен содержать дугу');
       }else{
         assert.strictEqual(route.arcPoints.length,9,'дуга должна иметь девять контрольных точек');
-        assert.ok(route.turnRadius>=5.5*PPM,'радиус меньше безопасного проектного минимума');
+        assert.ok(route.turnRadius>=game.MIN_TURN_R,'радиус поворота меньше минимума, заложенного в физику автомобиля');
         for(const p of route.arcPoints){
           const radius=Math.hypot(p[0]-route.turnCenter[0],p[1]-route.turnCenter[1]);
           assert.ok(Math.abs(radius-route.turnRadius)<1e-5,'дуга не сохраняет постоянный радиус');

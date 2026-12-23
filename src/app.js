@@ -1290,6 +1290,29 @@ function makeFreeCityRoadSegment(a,b){
 }
 // Изолированная геометрия одного квартала: четыре перекрёстка и четыре
 // соединяющих их прямых улицы. Пока не подключена к игровому рендеру.
+// Геометрия отдельного учебного парковочного кармана и пространства для манёвра.
+function makeFreeCityParkingBay(center,kind='parallel',angle=0){
+ if(!Array.isArray(center)||center.length!==2||!center.every(Number.isFinite))throw new Error('Центр парковки задан некорректно');
+ if(!Number.isFinite(angle))throw new Error('Угол парковки задан некорректно');
+ const dims={
+  parallel:{width:FREE_PARK_LENGTH,depth:FREE_PARK_WIDTH,instruction:'Параллельно бордюру: включи правый поворотник, остановись рядом с местом, сдай назад с поворотом к бордюру и выровняй автомобиль между линиями.'},
+  perpendicular:{width:FREE_PARK_WIDTH,depth:FREE_PARK_LENGTH,instruction:'Перпендикулярно: проедь немного дальше места, включи правый поворотник, поверни в карман и выровняй автомобиль по боковым линиям.'},
+  angled:{width:FREE_PARK_LENGTH,depth:FREE_PARK_WIDTH,instruction:'Под углом: снизь скорость, включи правый поворотник, плавно заедь передним ходом по диагонали и выровняй автомобиль внутри разметки.'}
+ };
+ const spec=dims[kind];
+ if(!spec)throw new Error('Неизвестный тип парковки');
+ const [cx,cy]=center,c=Math.cos(angle),s=Math.sin(angle);
+ const transform=([x,y])=>[cx+x*c-y*s,cy+x*s+y*c];
+ const w=spec.width/2,h=spec.depth/2,aisleHalf=FREE_PARK_LENGTH/2,aisleDepth=FREE_PARK_LENGTH;
+ const slot=[transform([-w,-h]),transform([w,-h]),transform([w,h]),transform([-w,h])];
+ const maneuverAisle=[
+  transform([-aisleHalf,h]),transform([aisleHalf,h]),
+  transform([aisleHalf,h+aisleDepth]),transform([-aisleHalf,h+aisleDepth])
+ ];
+ return {kind,center:center.slice(),angle,width:spec.width,depth:spec.depth,slot,
+  entryEdge:[slot[3],slot[2]],maneuverAisle,
+  instruction:spec.instruction,aisleWidth:FREE_PARK_LENGTH,aisleDepth};
+}
 // План внутренней территории: здания не перекрывают пешеходное кольцо и две оси проходов.
 function makeFreeCityQuarterInterior(block){
  const inset=96,cx=block.center[0],cy=block.center[1];
@@ -2726,7 +2749,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityParkingBay, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

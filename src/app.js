@@ -1256,7 +1256,7 @@ function makeFreeCityStreetParking(road,slotsPerSide=4){
    const center=[road.start[0]+ux*t+nx*side*offset,road.start[1]+uy*t+ny*side*offset];
    const bay=makeFreeCityParkingBay(center,'parallel',Math.atan2(dy,dx));
    const roadFacingEdge=side>0?[bay.slot[0],bay.slot[1]]:[bay.slot[3],bay.slot[2]];
-   bays.push({id:road.id+'-'+(side<0?'right':'left')+'-'+(i+1),side,center,slot:bay.slot,entryEdge:roadFacingEdge,
+   bays.push({id:road.id+'-'+(side>0?'right':'left')+'-'+(i+1),side,center,slot:bay.slot,entryEdge:roadFacingEdge,
     kind:'parallel',instruction:bay.instruction});
   }
  }
@@ -1274,9 +1274,11 @@ function makeFreeCityRoadSegment(a,b){
  const band=(from,to)=>[point(a,from),point(b,from),point(b,to),point(a,to)];
  const lanes=[];
  const laneCount=FREE_CITY_ROAD.lanesPerDirection*2;
+ // В экранных координатах Y растёт вниз: нормаль (-dy, dx) направлена
+ // на визуально правую сторону движения. Положительные offset — правая полоса.
  for(let i=0;i<laneCount;i++){
   const offset=-halfCarriageway+(i+.5)*FREE_CITY_ROAD.laneWidth;
-  lanes.push({offset,direction:offset<0?'forward':'reverse',points:line(offset)});
+  lanes.push({offset,direction:offset>0?'forward':'reverse',points:line(offset)});
  }
  const laneBoundaries=[];
  for(let i=0;i<=laneCount;i++)laneBoundaries.push(line(-halfCarriageway+i*FREE_CITY_ROAD.laneWidth));

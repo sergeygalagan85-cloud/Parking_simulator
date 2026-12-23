@@ -880,13 +880,31 @@ if (pinchDist > 0 && d > 0) { zoomMul = clamp(zoomMul * (d / pinchDist), ZOOM_MI
 });
 const endPointer = (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinchDist = 0; };
 canvas.addEventListener('pointerup', endPointer);
+function pointInScreenPolygon(px,py,poly){
+ let inside=false;
+ for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+  const a=poly[i],b=poly[j];
+  if((a[1]>py)!==(b[1]>py)&&px<(b[0]-a[0])*(py-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+ }
+ return inside;
+}
 canvas.addEventListener('click',(e)=>{
- if(!freeMode||VIEW_MODES[viewMode]!=='top')return;
- const r=canvas.getBoundingClientRect();
- const wx=(e.clientX-r.left-viewW/2-shakeX)/cam.scale+cam.x;
- const wy=(e.clientY-r.top-viewH/2-shakeY)/cam.scale+cam.y;
- const x=nearestFreeCopy(wx,state.x,FREE_W),y=nearestFreeCopy(wy,state.y,FREE_H);
- const slot=freeCity.parkingSlots.find(s=>{const dx=freeDelta(x-s.x,FREE_W),dy=freeDelta(y-s.y,FREE_H),c=Math.cos(s.angle||0),sn=Math.sin(s.angle||0),lx=dx*c+dy*sn,ly=-dx*sn+dy*c;return Math.abs(lx)<=s.w/2+10&&Math.abs(ly)<=s.h/2+10;});
+ if(!freeMode)return;
+ const r=canvas.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
+ let slot=null;
+ if(VIEW_MODES[viewMode]==='top'){
+  const wx=(sx-viewW/2-shakeX)/cam.scale+cam.x;
+  const wy=(sy-viewH/2-shakeY)/cam.scale+cam.y;
+  const x=nearestFreeCopy(wx,state.x,FREE_W),y=nearestFreeCopy(wy,state.y,FREE_H);
+  slot=freeCity.parkingSlots.find(s=>{const dx=freeDelta(x-s.x,FREE_W),dy=freeDelta(y-s.y,FREE_H),c=Math.cos(s.angle||0),sn=Math.sin(s.angle||0),lx=dx*c+dy*sn,ly=-dx*sn+dy*c;return Math.abs(lx)<=s.w/2+10&&Math.abs(ly)<=s.h/2+10;});
+ }else{
+  for(const s of freeCity.parkingSlots){
+   const ox=nearestFreeCopy(s.x,cam.x,FREE_W)-s.x,oy=nearestFreeCopy(s.y,cam.y,FREE_H)-s.y;
+   const corners=getRectCorners(s.x+ox,s.y+oy,s.w,s.h,s.angle||0);
+   const projected=projectPoly(corners.map(p=>toCam([p.x,p.y,2])));
+   if(projected&&pointInScreenPolygon(sx,sy,projected)){slot=s;break;}
+  }
+ }
  if(slot){
   const title=slot.kind==='perpendicular'?'Перпендикулярная парковка':slot.kind==='angled'?'Косая парковка':'Параллельная парковка';
   setStatus('accent',title+' · '+(slot.instruction||'Заезжай медленно, ориентируясь по линиям места.'));
@@ -1256,6 +1274,10 @@ function drawFreeCityProps2D(){
  for(const o of freeCity.obstacles){
   if(o.type==='building'){
    const x=o.x,y=o.y,w=o.w,h=o.h;
+   // В 2D крыша — верхняя проекция здания. При приближении игрока
+   // делаем её полупрозрачной, как крышу в 3D cutaway-режиме.
+   const near=Math.hypot(freeDelta(state.x-x,FREE_W),freeDelta(state.y-y,FREE_H))<190;
+   ctx.save();if(near)ctx.globalAlpha*=.18;
    gPoly(rect(x+5,y+7,w+8,h+8),'rgba(0,0,0,.24)');
    gPoly(rect(x,y,w,h),night?'#6c747c':o.color||'#a7a29a');
    gPoly(rect(x,y,w-12,h-12),night?'#424b55':'#69757c');
@@ -1268,6 +1290,7 @@ function drawFreeCityProps2D(){
     gPoly(rect(wx,y+h/2-15,12,8),night?'#6d94a6':'#a8cbd8');
    }
    gPoly(rect(x,y+h/2-7,10,5),night?'#8a6b4c':'#594638');
+   ctx.restore();
   }else if(o.type==='tree'){
    gPoly(circle(o.x+3,o.y+5,18),'rgba(0,0,0,.22)');
    gPoly(circle(o.x,o.y,16),night?'#285637':'#356f3d');

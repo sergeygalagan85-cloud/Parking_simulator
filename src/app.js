@@ -1353,18 +1353,20 @@ function makeFreeCityQuarterInterior(block){
   [[block.left+inset,cy],[block.right-inset,cy]]
  ];
  const publicSpace={id:'centralSquare',x:cx,y:cy,w:260,h:210,kind:'square'};
- // Северо-западный двор: перпендикулярное место, отдельный манёвровый карман
- // и короткий въезд с улицы. Пересечение пешеходного кольца оформлено переходом.
- const parkingCenter=[cx-713,cy-538];
- const bay=makeFreeCityParkingBay(parkingCenter,'perpendicular',Math.PI);
- const accessHalf=FREE_PARK_LENGTH/2,accessTop=block.top;
- const accessBottom=parkingCenter[1]-FREE_PARK_LENGTH*1.5;
+ // Северо-западный двор: въезд с западной прямой улицы, не из зоны перекрёстка.
+ // Карман развёрнут к боковому подъезду; въезд пересекает пешеходное кольцо
+ // в одной явно обозначенной точке и входит в манёвровую площадку сбоку.
+ const parkingCenter=[cx-713,cy-420];
+ const bay=makeFreeCityParkingBay(parkingCenter,'perpendicular',0);
+ const accessHalf=FREE_PARK_LENGTH/2;
+ const driveY=parkingCenter[1]+FREE_PARK_LENGTH;
+ const aisleWest=parkingCenter[0]-accessHalf;
  const accessPath=[
-  [parkingCenter[0]-accessHalf,accessTop],[parkingCenter[0]+accessHalf,accessTop],
-  [parkingCenter[0]+accessHalf,accessBottom],[parkingCenter[0]-accessHalf,accessBottom]
+  [block.left,driveY-accessHalf],[aisleWest,driveY-accessHalf],
+  [aisleWest,driveY+accessHalf],[block.left,driveY+accessHalf]
  ];
- const crossingY=block.top+inset;
- const pedestrianCrossing={id:'northWestDrivewayCrossing',center:[parkingCenter[0],crossingY],
+ const crossingX=block.left+inset;
+ const pedestrianCrossing={id:'westDrivewayCrossing',center:[crossingX,driveY],
   width:FREE_PARK_LENGTH,depth:48,kind:'raised-crossing'};
  const parkingCourts=[{id:'northWestPerpendicular',kind:'perpendicular',bay,
   maneuverAisle:bay.maneuverAisle,accessPath,pedestrianCrossing,

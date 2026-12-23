@@ -1563,7 +1563,25 @@ function makeFreeCityIntersectionTrafficGraph(node){
     reason:distance<1e-6?'crossing':'clearance'});
   }
  }
- return {nodeId:node.id,routes,conflictPairs,crosswalkConflicts,conflictDistance};
+ // Жадная раскраска графа конфликтов: в одной фазе не бывает двух
+ // маршрутов, чьи траектории пересекаются или имеют малый интервал.
+ const adjacent=new Map(routes.map(r=>[r.id,new Set()]));
+ for(const pair of conflictPairs){adjacent.get(pair.routeA).add(pair.routeB);adjacent.get(pair.routeB).add(pair.routeA);}
+ const ordered=routes.slice().sort((a,b)=>adjacent.get(b.id).size-adjacent.get(a.id).size||a.id.localeCompare(b.id));
+ const phaseByRoute=new Map();
+ for(const route of ordered){
+  const used=new Set([...adjacent.get(route.id)].map(id=>phaseByRoute.get(id)).filter(v=>v!==undefined));
+  let phase=0;while(used.has(phase))phase++;
+  phaseByRoute.set(route.id,phase);
+ }
+ const phases=[];
+ for(const route of routes){
+  const phase=phaseByRoute.get(route.id);
+  if(!phases[phase])phases[phase]=[];
+  phases[phase].push(route.id);
+ }
+ const pedestrianPhase={crossingIds:crosswalks.map(c=>c.id),vehicleRouteIds:[]};
+ return {nodeId:node.id,routes,conflictPairs,crosswalkConflicts,conflictDistance,phases,pedestrianPhase};
 }
 // Изолированный 2D-preview квартала: не меняет активную карту и использует
 // исключительно канонические полигоны runtime.
@@ -1681,6 +1699,8 @@ function makeFreeCityQuarterRuntime(quarter){
  const trafficRoutes=trafficGraphs.flatMap(g=>g.routes);
  const trafficConflicts=trafficGraphs.flatMap(g=>g.conflictPairs);
  const trafficCrosswalkConflicts=trafficGraphs.flatMap(g=>g.crosswalkConflicts);
+ const trafficPhases=trafficGraphs.flatMap(g=>g.phases.map((routeIds,phaseIndex)=>({nodeId:g.nodeId,phaseIndex,routeIds})));
+ const pedestrianPhases=trafficGraphs.map(g=>({nodeId:g.nodeId,...g.pedestrianPhase}));
  addSurface('courtyard-ground','courtyard-ground',[
   [block.left,block.top],[block.right,block.top],[block.right,block.bottom],[block.left,block.bottom]
  ]);
@@ -1722,7 +1742,7 @@ function makeFreeCityQuarterRuntime(quarter){
  const obstacles=buildings.map(b=>({...b,type:'building'}));
  return {bounds:{left:quarter.block.left,top:quarter.block.top,right:quarter.block.right,bottom:quarter.block.bottom},
   roads:quarter.roads,nodes:quarter.nodes,surfaces,markings,crossings,noParkingZones,parkingSlots,
-  buildings,obstacles,pedestrianRoutes,drivablePolygons,trafficGraphs,trafficRoutes,trafficConflicts,trafficCrosswalkConflicts,publicSpace:interior.publicSpace,source:quarter};
+  buildings,obstacles,pedestrianRoutes,drivablePolygons,trafficGraphs,trafficRoutes,trafficConflicts,trafficCrosswalkConflicts,trafficPhases,pedestrianPhases,publicSpace:interior.publicSpace,source:quarter};
 }
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeTrafficQueue=[];

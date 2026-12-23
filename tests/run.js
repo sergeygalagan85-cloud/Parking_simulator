@@ -292,7 +292,8 @@ test('четырёхсторонний перекрёсток связывает
 test('каждая сторона четырёх улиц квартала получает параллельные места в парковочной полосе', () => {
  const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
  for(const road of quarter.roads){
-  assert.strictEqual(road.parkingBays.length,8,road.id+': ожидается по четыре места с каждой стороны');
+  assert.strictEqual(road.parkingBays.length,road.id==='west'?7:8,road.id+': створ въезда должен резервировать одно место на западной стороне');
+  if(road.id==='west')assert.strictEqual(road.parkingBays.filter(b=>b.side===-1).length,3,'на западной стороне улицы одно место уступает въезду');
   const g=road.geometry,ux=(g.end[0]-g.start[0])/g.length,uy=(g.end[1]-g.start[1])/g.length;
   const nx=-uy,ny=ux,half=game.FREE_CITY_ROAD.parkingWidth/2;
   for(const bay of road.parkingBays){
@@ -415,7 +416,7 @@ test('дворовая перпендикулярная парковка име�
   assert.strictEqual(court.bay.depth,132);
   const rect=b=>[[b.x-b.w/2,b.y-b.h/2],[b.x+b.w/2,b.y-b.h/2],[b.x+b.w/2,b.y+b.h/2],[b.x-b.w/2,b.y+b.h/2]];
   const obstacles=plan.buildings.map(rect).concat([rect(plan.publicSpace)]);
-  for(const name of ['slot','maneuverAisle','accessPath']){
+  for(const name of ['slot','maneuverAisle','accessPath','streetApron']){
     const polygon=name==='slot'?court.bay.slot:court[name];
     assert.strictEqual(polygon.length,4,name+': ожидается четырёхугольник');
     for(const obstacle of obstacles)
@@ -435,6 +436,12 @@ test('дворовая перпендикулярная парковка име�
     'въезд должен выходить на прямой участок западной улицы, а не в перекрёсток');
   assert.ok(Math.abs(access[0][0]-quarter.block.left)<1e-6,
     'въезд должен начинаться от внутреннего края тротуара');
+  const apron=court.streetApron;
+  assert.ok(Math.abs(Math.max(...apron.map(p=>p[0]))-quarter.block.left)<1e-6,
+    'уличный въезд должен стыковаться с внутренним въездным коридором');
+  const westRoad=quarter.roads.find(r=>r.id==='west');
+  for(const bay of westRoad.parkingBays)
+    assert.strictEqual(polygonsOverlap(bay.slot,apron),false,'уличное парковочное место перекрывает въезд');
   const aisle=court.maneuverAisle;
   const aisleMinX=Math.min(...aisle.map(p=>p[0]));
   const aisleMinY=Math.min(...aisle.map(p=>p[1])),aisleMaxY=Math.max(...aisle.map(p=>p[1]));

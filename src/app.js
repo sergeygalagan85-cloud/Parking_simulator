@@ -1173,6 +1173,53 @@ function makeFreeCityCorner(a,b,c,radius,samples=12){
  }
  return {vertex:b.slice(),radius,angle,turn:sweep>0?'left':'right',tangentDistance:tangent,center,start,end,arc};
 }
+// Геометрическая модель четырёхстороннего узла. Парковка заканчивается
+// до переходов; центральная проезжая часть и четыре закруглённых бордюра общие.
+function makeFreeCityIntersection(center,armLength=600,curbRadius=48,samples=12){
+ if(!Array.isArray(center)||center.length!==2||!center.every(Number.isFinite))throw new Error('Центр перекрёстка задан некорректно');
+ if(!(armLength>FREE_CITY_ROAD.fullWidth)||!Number.isFinite(armLength))throw new Error('Длина подхода должна быть больше ширины улицы');
+ const half=FREE_CITY_ROAD.carriagewayWidth/2;
+ if(!(curbRadius>0)||curbRadius>=half)throw new Error('Радиус бордюра должен быть меньше половины проезжей части');
+ const [x,y]=center;
+ const approaches=[
+  {id:'north',from:[x,y-armLength],to:[x,y]},
+  {id:'east',from:[x+armLength,y],to:[x,y]},
+  {id:'south',from:[x,y+armLength],to:[x,y]},
+  {id:'west',from:[x-armLength,y],to:[x,y]}
+ ];
+ const roads=approaches.map(p=>({id:p.id,...makeFreeCityRoadSegment(p.from,p.to)}));
+ const corners=[
+  makeFreeCityCorner([x+half+curbRadius,y-half],[x+half,y-half],[x+half,y-half-curbRadius],curbRadius,samples),
+  makeFreeCityCorner([x-half,y-half-curbRadius],[x-half,y-half],[x-half-curbRadius,y-half],curbRadius,samples),
+  makeFreeCityCorner([x-half-curbRadius,y+half],[x-half,y+half],[x-half,y+half+curbRadius],curbRadius,samples),
+  makeFreeCityCorner([x+half,y+half+curbRadius],[x+half,y+half],[x+half+curbRadius,y+half],curbRadius,samples)
+ ];
+ const crosswalkOffset=half+FREE_CITY_ROAD.parkingWidth+FREE_CITY_ROAD.curbWidth+24;
+ const crosswalkHalfWidth=24;
+ const crosswalks=[
+  {id:'north',a:[x-half,y-crosswalkOffset],b:[x+half,y-crosswalkOffset],depth:crosswalkHalfWidth*2},
+  {id:'east',a:[x+crosswalkOffset,y-half],b:[x+crosswalkOffset,y+half],depth:crosswalkHalfWidth*2},
+  {id:'south',a:[x-half,y+crosswalkOffset],b:[x+half,y+crosswalkOffset],depth:crosswalkHalfWidth*2},
+  {id:'west',a:[x-crosswalkOffset,y-half],b:[x-crosswalkOffset,y+half],depth:crosswalkHalfWidth*2}
+ ];
+ const parkingSetbacks=approaches.map(p=>({
+  id:p.id,
+  polygon:p.id==='north'||p.id==='south'
+   ?[[x-FREE_CITY_ROAD.parkingWidth/2,y+(p.id==='north'?-crosswalkOffset-48:crosswalkOffset+48)],
+     [x+FREE_CITY_ROAD.parkingWidth/2,y+(p.id==='north'?-crosswalkOffset-48:crosswalkOffset+48)],
+     [x+FREE_CITY_ROAD.parkingWidth/2,y+(p.id==='north'?-half-12:half+12)],
+     [x-FREE_CITY_ROAD.parkingWidth/2,y+(p.id==='north'?-half-12:half+12)]]
+   :[[x+(p.id==='west'?-crosswalkOffset-48:crosswalkOffset+48),y-FREE_CITY_ROAD.parkingWidth/2],
+     [x+(p.id==='west'?-crosswalkOffset-48:crosswalkOffset+48),y+FREE_CITY_ROAD.parkingWidth/2],
+     [x+(p.id==='west'?-half-12:half+12),y+FREE_CITY_ROAD.parkingWidth/2],
+     [x+(p.id==='west'?-half-12:half+12),y-FREE_CITY_ROAD.parkingWidth/2]]
+ }));
+ return {
+  center:[x,y],armLength,carriagewayHalfWidth:half,roads,corners,crosswalks,parkingSetbacks,
+  centralCarriageway:[ [x-half,y-armLength],[x+half,y-armLength],[x+half,y+armLength],[x-half,y+armLength],
+   [x+armLength,y-half],[x-armLength,y-half] ]
+ };
+}
 function makeFreeCityRoadSegment(a,b){
  const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
  if(length<1e-6)throw new Error('Длина уличного сегмента должна быть больше нуля');
@@ -2590,7 +2637,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

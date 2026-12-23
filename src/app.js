@@ -1669,19 +1669,23 @@ gLine([c[0], c[1], c[2], c[3], c[0]], 2.5, 'rgba(241,245,249,0.85)', null);
 function drawFreeParkingDynamic(){
  if(!freeMode||!freeCity.parkingSlots.length)return;
  const is3D=activeGPoly!==gPoly2D, line=is3D?gLine3D:gLine;
+ const tiles=is3D?freeTileOffsets():[{x:worldDrawOffset.x,y:worldDrawOffset.y}];
  for(const slot of freeCity.parkingSlots){
-  const ox=is3D?0:worldDrawOffset.x,oy=is3D?0:worldDrawOffset.y;
-  const c=toPts(getRectCorners(slot.x+ox,slot.y+oy,slot.w,slot.h,slot.angle||0));
-  const status=slot.status||(slot.parkedByPlayer?'player':slot.occupied?'bot':'free');
-  const color=status==='player'?'#facc15':status==='bot'?'#ef4444':'#22c55e';
-  line([c[0],c[1],c[2],c[3],c[0]],3.4,color);
-  if(!is3D&&slot.kind){
-   const label=slot.kind==='parallel'?'ПАРАЛЛ.':slot.kind==='angled'?'КОСАЯ':'ПЕРПЕНД.';
-   ctx.save();ctx.translate(slot.x+ox,slot.y+oy);ctx.rotate(slot.angle||0);
-   ctx.fillStyle='rgba(15,23,42,.78)';ctx.fillRect(-slot.w/2+3,-8,slot.w-6,16);
-   ctx.fillStyle='#fff';ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,0,0);ctx.restore();
+  for(const tile of tiles){
+   const ox=tile.x,oy=tile.y,cx=slot.x+ox,cy=slot.y+oy;
+   if(is3D&&!is3DInView(cx,cy,2,80))continue;
+   const c=toPts(getRectCorners(cx,cy,slot.w,slot.h,slot.angle||0));
+   const status=slot.status||(slot.parkedByPlayer?'player':slot.occupied?'bot':'free');
+   const color=status==='player'?'#facc15':status==='bot'?'#ef4444':'#22c55e';
+   line([c[0],c[1],c[2],c[3],c[0]],3.4,color);
+   if(!is3D&&slot.kind){
+    const label=slot.kind==='parallel'?'ПАРАЛЛ.':slot.kind==='angled'?'КОСАЯ':'ПЕРПЕНД.';
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(slot.angle||0);
+    ctx.fillStyle='rgba(15,23,42,.78)';ctx.fillRect(-slot.w/2+3,-8,slot.w-6,16);
+    ctx.fillStyle='#fff';ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,0,0);ctx.restore();
+   }
+   if(!slot.occupied&&!slot.playerInside)line([c[0],c[1],c[2],c[3],c[0]],1.2,'rgba(34,197,94,.42)',[7,5]);
   }
-  if(!slot.occupied&&!slot.playerInside)line([c[0],c[1],c[2],c[3],c[0]],1.2,'rgba(34,197,94,.42)',[7,5]);
  }
 }
 function addParkingBot(slot,index){

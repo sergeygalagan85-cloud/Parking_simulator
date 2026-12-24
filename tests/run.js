@@ -624,7 +624,7 @@ test('контроль красного сигнала срабатывает т
  assert.strictEqual(detect({x:640,y:260},{x:640,y:280},red).lineId,'south-entry');
  assert.strictEqual(detect({x:520,y:380},{x:532,y:380},{mode:'green',axis:'horizontal'}),null,'зелёный по направлению разрешает проезд');
  assert.strictEqual(detect({x:520,y:380},{x:532,y:380},{mode:'yellow',axis:'horizontal'}),null,'жёлтый пока не штрафуется, чтобы избежать спорных случаев');
- assert.strictEqual(detect({x:520,y:380},{x:532,y:380},{mode:'green',axis:'vertical'}),null);
+ assert.strictEqual(detect({x:520,y:380},{x:532,y:380},{mode:'green',axis:'vertical'}).axis,'horizontal','зелёный для пересекающего потока означает красный для горизонтального');
 });
 test('светофорный контроллер последовательно открывает безопасные автофазы и пешеходную фазу',()=>{
  const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);

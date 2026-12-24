@@ -584,7 +584,7 @@ test('польский taryfikator: превышение скорости воз
  assert.strictEqual(game.getPolishSpeedingFine(61,50).points,2);assert.strictEqual(game.getPolishSpeedingFine(121,50).points,15);
  assert.strictEqual(game.getPolishSpeedingFine(30,50),null);assert.strictEqual(game.getPolishSpeedingFine(NaN,50),null);
  const pedestrianFine=game.getPolishPedestrianCollisionFine();assert.strictEqual(pedestrianFine.finePLN,1500);assert.strictEqual(pedestrianFine.points,15);
- assert.strictEqual(game.getPolishSpeedingFine(90,50).points,15);
+ assert.strictEqual(game.getPolishSpeedingFine(90,50).points,9);
  let episode=null;
  let result=game.updatePolishSpeedingEpisode(episode,61,50);episode=result.episode;
  assert.strictEqual(result.ticket,null);assert.strictEqual(episode.points,2);

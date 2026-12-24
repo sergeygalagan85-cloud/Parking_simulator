@@ -585,6 +585,15 @@ test('польский taryfikator: превышение скорости воз
  assert.strictEqual(game.getPolishSpeedingFine(30,50),null);assert.strictEqual(game.getPolishSpeedingFine(NaN,50),null);
  const pedestrianFine=game.getPolishPedestrianCollisionFine();assert.strictEqual(pedestrianFine.finePLN,1500);assert.strictEqual(pedestrianFine.points,15);
  assert.strictEqual(game.getPolishSpeedingFine(90,50).points,15);
+ let episode=null;
+ let result=game.updatePolishSpeedingEpisode(episode,61,50);episode=result.episode;
+ assert.strictEqual(result.ticket,null);assert.strictEqual(episode.points,2);
+ result=game.updatePolishSpeedingEpisode(episode,82,50);episode=result.episode;
+ assert.strictEqual(result.ticket,null);assert.strictEqual(episode.points,7);
+ result=game.updatePolishSpeedingEpisode(episode,50,50);
+ assert.strictEqual(result.episode,null);assert.strictEqual(result.ticket.points,7);
+ result=game.updatePolishSpeedingEpisode(null,50,50);
+ assert.strictEqual(result.ticket,null);
 });
 
 test('светофорный контроллер последовательно открывает безопасные автофазы и пешеходную фазу',()=>{

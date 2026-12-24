@@ -589,9 +589,9 @@ test('польский taryfikator: превышение скорости воз
  let result=game.updatePolishSpeedingEpisode(episode,61,50);episode=result.episode;
  assert.strictEqual(result.ticket,null);assert.strictEqual(episode.points,2);
  result=game.updatePolishSpeedingEpisode(episode,82,50);episode=result.episode;
- assert.strictEqual(result.ticket,null);assert.strictEqual(episode.points,7);
+ assert.strictEqual(result.ticket,null);assert.strictEqual(episode.points,9);
  result=game.updatePolishSpeedingEpisode(episode,50,50);
- assert.strictEqual(result.episode,null);assert.strictEqual(result.ticket.points,7);
+ assert.strictEqual(result.episode,null);assert.strictEqual(result.ticket.points,9);
  result=game.updatePolishSpeedingEpisode(null,50,50);
  assert.strictEqual(result.ticket,null);
 });

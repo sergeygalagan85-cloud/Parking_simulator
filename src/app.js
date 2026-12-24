@@ -776,6 +776,35 @@ function clearTrafficAroundPlayer(lvl) {
   if (!moved) { t.v = 0; t.blockedT = 0; }
  }
 }
+// Польский taryfikator mandatów: wykroczenie przekroczenia prędkości.
+const POLISH_SPEEDING_TIERS=[
+ {max:10,fine:50,points:1},{max:15,fine:100,points:2},{max:20,fine:200,points:3},
+ {max:25,fine:300,points:5},{max:30,fine:400,points:7},{max:40,fine:800,points:9},
+ {max:50,fine:1000,points:11},{max:60,fine:1500,points:13},{max:70,fine:2000,points:14},
+ {max:Infinity,fine:2500,points:15}
+];
+function getPolishSpeedingFine(speedKmh,limitKmh=50){
+ if(!Number.isFinite(speedKmh)||!Number.isFinite(limitKmh)||limitKmh<0)return null;
+ const excess=Math.floor(speedKmh-limitKmh+1e-9);if(excess<=0)return null;
+ const tier=POLISH_SPEEDING_TIERS.find(item=>excess<=item.max);
+ return {id:'speeding-'+tier.max,offence:'Przekroczenie dozwolonej prędkości',
+ summary:'Przekroczenie limitu o '+excess+' km/h',finePLN:tier.fine,points:tier.points,
+ legalBasis:'Taryfikator mandatów — Dz.U. 2021 poz. 2484 z późn. zm.'};
+}
+let lastSpeedingFineId=null,trafficFineToast=null,trafficFineToastTimer=0;
+function showTrafficFineNotice(fine){
+ if(!fine||typeof document==='undefined')return;
+ if(trafficFineToastTimer)clearTimeout(trafficFineToastTimer);
+ if(!trafficFineToast){trafficFineToast=document.createElement('div');trafficFineToast.setAttribute('role','alert');
+  trafficFineToast.style.cssText='position:fixed;z-index:10000;top:calc(env(safe-area-inset-top,0px) + 76px);left:50%;transform:translateX(-50%);width:min(340px,calc(100vw - 28px));box-sizing:border-box;padding:12px 15px;border-radius:14px;background:rgba(28,35,43,.96);color:#fff;border:1px solid rgba(255,255,255,.2);box-shadow:0 8px 28px rgba(0,0,0,.32);font:600 14px/1.4 system-ui,sans-serif;text-align:left;pointer-events:none;';document.body.appendChild(trafficFineToast);}
+ trafficFineToast.textContent='';
+ const add=(tag,txt,css)=>{const el=document.createElement(tag);el.textContent=txt;if(css)el.style.cssText=css;trafficFineToast.appendChild(el);};
+ add('div','NARUSZENIE PRZEPISÓW','font-size:11px;letter-spacing:.08em;color:#ffcc70;margin-bottom:4px');
+ add('div',fine.offence);add('div',fine.summary,'font-weight:400;margin-top:3px');
+ add('div','Mandat: '+fine.finePLN+' zł · '+fine.points+' pkt','margin-top:7px;font-size:16px;color:#ffcc70');
+ add('div',fine.legalBasis,'font-size:10px;font-weight:400;opacity:.72;margin-top:4px');
+ trafficFineToast.style.display='block';trafficFineToastTimer=setTimeout(()=>{if(trafficFineToast)trafficFineToast.style.display='none';trafficFineToastTimer=0;},4200);
+}
 function stepPhysics(dt) {
 const lvl = LEVELS[levelIdx];
 if (state.hitCooldown > 0) state.hitCooldown -= dt;
@@ -783,7 +812,13 @@ if (state.hitFlash > 0) state.hitFlash -= dt;
 if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 3);
 if (state.timerRunning && !state.won && !freeMode) state.time += dt;
 if (online.active && online.started && !state.timerRunning && !state.won && Date.now() >= online.startAt) state.timerRunning = true;
-if (!state.won) { updateTraffic(dt); updatePedestrians(dt); updateSteering(dt); updateSpeed(dt); moveCar(dt, lvl); }
+if (!state.won) { updateTraffic(dt); updatePedestrians(dt); updateSteering(dt); updateSpeed(dt);
+ if(freeMode){const speeding=getPolishSpeedingFine(Math.abs(state.speed)/PPM*3.6,50);
+  if(!speeding)lastSpeedingFineId=null;
+  else if(speeding.id!==lastSpeedingFineId){lastSpeedingFineId=speeding.id;showTrafficFineNotice(speeding);}
+ }
+ moveCar(dt, lvl);
+ }
 if (online.active) tickOnline(dt);
 updateSensors(lvl);
 if (!state.won) evaluateParking(lvl);
@@ -3330,7 +3365,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

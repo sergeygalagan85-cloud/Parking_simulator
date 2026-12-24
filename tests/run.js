@@ -624,6 +624,8 @@ test('контроль красного сигнала срабатывает т
  assert.strictEqual(detect({x:640,y:500},{x:640,y:480},red).lineId,'north-entry');
  assert.strictEqual(detect({x:640,y:260},{x:640,y:280},red).lineId,'south-entry');
  assert.strictEqual(detect({x:520,y:380},{x:532,y:380},{mode:'green',axis:'horizontal'}),null,'зелёный по направлению разрешает проезд');
+ assert.strictEqual(detect({x:520,y:380},{x:532,y:380},{mode:'red',axis:null}).lineId,'west-entry','красный должен запрещать въезд');
+ assert.strictEqual(detect({x:520,y:380},{x:532,y:380},{mode:'pedestrian',axis:null}).lineId,'west-entry','пешеходная фаза запрещает автомобильный въезд');
  assert.strictEqual(detect({x:520,y:380},{x:532,y:380},{mode:'yellow',axis:'horizontal'}),null,'жёлтый пока не штрафуется, чтобы избежать спорных случаев');
  assert.strictEqual(detect({x:520,y:380},{x:532,y:380},{mode:'green',axis:'vertical'}).axis,'horizontal','зелёный для пересекающего потока означает красный для горизонтального');
 });

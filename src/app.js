@@ -808,7 +808,7 @@ function getPolishSpeedingFine(speedKmh,limitKmh=50){
  summary:'Przekroczenie limitu o '+excess+' km/h',finePLN:tier.fine,points:tier.points,
  legalBasis:'Taryfikator mandatów — Dz.U. 2021 poz. 2484 z późn. zm.'};
 }
-let lastSpeedingFineId=null,lastSpeedingPointsAwarded=0,trafficFineToast=null,trafficFineToastTimer=0;
+let speedingEpisode=null,trafficFineToast=null,trafficFineToastTimer=0;
 function showTrafficFineNotice(fine){
  if(!fine||typeof document==='undefined')return;
  if(trafficFineToastTimer)clearTimeout(trafficFineToastTimer);
@@ -831,14 +831,14 @@ if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 3);
 if (state.timerRunning && !state.won && !freeMode) state.time += dt;
 if (online.active && online.started && !state.timerRunning && !state.won && Date.now() >= online.startAt) state.timerRunning = true;
 if (!state.won) { updateTraffic(dt); updatePedestrians(dt); updateSteering(dt); updateSpeed(dt);
- if(freeMode){const speeding=getPolishSpeedingFine(Math.abs(state.speed)/PPM*3.6,50);
-  if(!speeding){lastSpeedingFineId=null;lastSpeedingPointsAwarded=0;}
-  else if(speeding.id!==lastSpeedingFineId){
-   const pointsDelta=Math.max(0,speeding.points-lastSpeedingPointsAwarded);
-   if(pointsDelta)recordPolishPenaltyPoints(pointsDelta);
-   lastSpeedingPointsAwarded=Math.max(lastSpeedingPointsAwarded,speeding.points);
-   lastSpeedingFineId=speeding.id;showTrafficFineNotice(speeding);
-  }
+ const speeding=freeMode?getPolishSpeedingFine(Math.abs(state.speed)/PPM*3.6,50):null;
+ if(speeding){
+  // Один эпизод превышения = один штраф по самой высокой достигнутой категории.
+  if(!speedingEpisode||speeding.points>speedingEpisode.points)speedingEpisode=speeding;
+ }else if(speedingEpisode){
+  recordPolishPenaltyPoints(speedingEpisode.points);
+  showTrafficFineNotice(speedingEpisode);
+  speedingEpisode=null;
  }
  moveCar(dt, lvl);
  }

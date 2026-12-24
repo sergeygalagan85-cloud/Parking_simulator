@@ -583,6 +583,7 @@ test('польский taryfikator: превышение скорости воз
  for(const [speed,limit,fine] of cases){const result=game.getPolishSpeedingFine(speed,limit);assert.strictEqual(result?result.finePLN:null,fine,'speed='+speed);}
  assert.strictEqual(game.getPolishSpeedingFine(61,50).points,2);assert.strictEqual(game.getPolishSpeedingFine(121,50).points,15);
  assert.strictEqual(game.getPolishSpeedingFine(30,50),null);assert.strictEqual(game.getPolishSpeedingFine(NaN,50),null);
+ assert.strictEqual(game.getPolishSpeedingFine(90,50).points,15);
 });
 
 test('светофорный контроллер последовательно открывает безопасные автофазы и пешеходную фазу',()=>{
@@ -610,7 +611,7 @@ test('светофорный контроллер последовательно
  const pedestrian=game.getFreeCitySignalState(controller,pedestrianAt);
  assert.strictEqual(pedestrian.mode,'pedestrian');
  assert.strictEqual(pedestrian.phaseIndex,null);
- assert.deepStrictEqual(pedestrian.allowedRouteIds,[]);
+ assert.deepStrictEqual(Array.from(pedestrian.allowedRouteIds),[]);
  assert.deepStrictEqual(Array.from(pedestrian.crossingIds),Array.from(graph.pedestrianPhase.crossingIds));
  assert.strictEqual(pedestrian.remainingSeconds,6);
  const wrapped=game.getFreeCitySignalState(controller,controller.cycleSeconds+0.5);

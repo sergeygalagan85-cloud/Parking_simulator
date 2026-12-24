@@ -613,6 +613,19 @@ test('светофоры действующего свободного горо�
  assert.strictEqual(game.getActiveFreeCitySignalState(c,28).axis,'horizontal','цикл должен повторяться');
  assert.throws(()=>game.getActiveFreeCitySignalState(c,-1),/Некорректный/);
 });
+test('контроль красного сигнала срабатывает только при фактическом пересечении стоп-линии в своей полосе',()=>{
+ const detect=game.detectActiveFreeCityRedLightViolation;
+ const red={mode:'all-red',axis:null};
+ assert.deepStrictEqual(detect({x:520,y:380},{x:532,y:380},red),{lineId:'west-entry',axis:'horizontal',direction:1});
+ assert.strictEqual(detect({x:520,y:300},{x:532,y:300},red),null,'пересечение вне полосы не должно штрафоваться');
+ assert.strictEqual(detect({x:520,y:380},{x:524,y:380},red),null,'приближение без пересечения не должно штрафоваться');
+ assert.strictEqual(detect({x:760,y:380},{x:748,y:380},red).lineId,'east-entry','встречное направление должно проверять свою стоп-линию');
+ assert.strictEqual(detect({x:640,y:500},{x:640,y:480},red).lineId,'north-entry');
+ assert.strictEqual(detect({x:640,y:260},{x:640,y:280},red).lineId,'south-entry');
+ assert.strictEqual(detect({x:520,y:380},{x:532,y:380},{mode:'green',axis:'horizontal'}),null,'зелёный по направлению разрешает проезд');
+ assert.strictEqual(detect({x:520,y:380},{x:532,y:380},{mode:'yellow',axis:'horizontal'}),null,'жёлтый пока не штрафуется, чтобы избежать спорных случаев');
+ assert.strictEqual(detect({x:520,y:380},{x:532,y:380},{mode:'green',axis:'vertical'}),null);
+});
 test('светофорный контроллер последовательно открывает безопасные автофазы и пешеходную фазу',()=>{
  const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
  const graph=game.makeFreeCityIntersectionTrafficGraph(quarter.nodes[0]);

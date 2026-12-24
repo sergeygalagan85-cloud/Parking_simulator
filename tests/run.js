@@ -1098,9 +1098,6 @@ test('на каждом уровне есть декорации за преде
   }
 });
 
-console.log(failed ? `\nПровалено тестов: ${failed}` : '\nВсе тесты прошли');
-process.exitCode = failed ? 1 : 0;
-
 test('очки городской парковки сохраняются и одно событие не начисляется повторно', () => {
   const before = Number(game.progress.cityParkingScore) || 0;
   const first = game.recordCityParkingScore(73, 'local', 'test-event-unique');
@@ -1113,3 +1110,7 @@ test('очки городской парковки сохраняются и о�
   assert.strictEqual(other.awarded, false, 'очки другого игрока не должны попадать в локальный счёт');
   assert.strictEqual(game.progress.cityParkingScore, before + 73);
 });
+
+console.log(failed ? `\nПровалено тестов: ${failed}` : '\nВсе тесты прошли');
+process.exitCode = failed ? 1 : 0;
+

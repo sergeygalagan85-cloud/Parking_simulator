@@ -513,6 +513,7 @@ state.angle = a0 + dA;
 state.x = rx + Math.cos(state.angle) * half; state.y = ry + Math.sin(state.angle) * half;
 if(freeMode){const rawX=state.x,rawY=state.y,nx=freeWrap(rawX,FREE_W),ny=freeWrap(rawY,FREE_H);if(Math.abs(nx-rawX)>FREE_W/2||Math.abs(ny-rawY)>FREE_H/2)state.trail=[];state.x=nx;state.y=ny;}
  if (collides(lvl)) {
+ const pedestrianCollision=freeMode&&pedestrianHit(state.x,state.y,state.angle);
  // После аварии возвращаем автомобиль на безопасную дорогу.
  const respawns=freeMode?[
   {x:lvl.start.x,y:lvl.start.y,angle:lvl.start.angle},
@@ -528,7 +529,9 @@ if(freeMode){const rawX=state.x,rawY=state.y,nx=freeWrap(rawX,FREE_W),ny=freeWra
  }
  if(!placed){state.x=lvl.start.x;state.y=lvl.start.y;state.angle=lvl.start.angle;}
  state.speed=0;state.steer=0;state.wheelAngle=0;state.trail=[];
- registerHit(); if (online.active) sendOnline({type:'crash',target:'all'}); break;
+ registerHit();
+ if(pedestrianCollision){const fine=getPolishPedestrianCollisionFine();recordPolishPenaltyPoints(fine.points);showTrafficFineNotice(fine);}
+ if (online.active) sendOnline({type:'crash',target:'all'}); break;
 }
 }
 const half2 = CAR.wheelBase / 2;
@@ -792,6 +795,11 @@ const POLISH_SPEEDING_TIERS=[
  {max:50,fine:1000,points:11},{max:60,fine:1500,points:13},{max:70,fine:2000,points:14},
  {max:Infinity,fine:2500,points:15}
 ];
+function getPolishPedestrianCollisionFine(){
+ return {id:'pedestrian-collision',offence:'Не уступил дорогу пешеходу',
+  summary:'Столкновение с пешеходом',finePLN:1500,points:15,
+  legalBasis:'Art. 86b §1 Kodeks wykroczeń; taryfikator Dz.U. 2021 poz. 2484; punkty Dz.U. 2026 poz. 724.'};
+}
 function getPolishSpeedingFine(speedKmh,limitKmh=50){
  if(!Number.isFinite(speedKmh)||!Number.isFinite(limitKmh)||limitKmh<0)return null;
  const excess=Math.floor(speedKmh-limitKmh+1e-9);if(excess<=0)return null;
@@ -992,7 +1000,8 @@ wrap.dataset.level = m < 0.4 ? 'danger' : (m < 1.0 ? 'warn' : 'ok');
 }
 function updateHud() {
 setText(dom.hudSpeed, `${Math.round(Math.abs(state.speed) / PPM * 3.6)} км/ч`);
-setText(dom.hudPenaltyPoints, `${Number(progress.cityPenaltyPoints)||0} / ${MAX_POLISH_PENALTY_POINTS}`);
+setText(dom.hudPenaltyPoints, `⚠️ ${Number(progress.cityPenaltyPoints)||0} / ${MAX_POLISH_PENALTY_POINTS} pkt`);
+dom.hudPenaltyPoints.classList.toggle('at-limit',(Number(progress.cityPenaltyPoints)||0)>=MAX_POLISH_PENALTY_POINTS);
 setText(dom.hudGear, state.gear);
 setText(dom.hudWheel, `${Math.round(state.wheelAngle * 180 / Math.PI)}°`);
 setText(dom.hudTime, formatTime(state.time));
@@ -3381,7 +3390,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, getPolishPedestrianCollisionFine, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

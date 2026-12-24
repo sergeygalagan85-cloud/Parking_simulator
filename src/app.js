@@ -2044,6 +2044,8 @@ function getActiveFreeCitySignalState(controller,elapsedSeconds){
 }
 function detectActiveFreeCityRedLightViolation(prev,next,signal){
  if(!prev||!next||!signal||!['red','green','all-red','pedestrian'].includes(signal.mode))return null;
+ // Телепортация при зацикливании карты не является пересечением стоп-линии.
+ if(Math.abs(next.x-prev.x)>100||Math.abs(next.y-prev.y)>100)return null;
  const cross=(a,b,line)=>((a<line&&b>=line)||(a>line&&b<=line));
  const interpolate=(a,b,line)=>a+(b-a)*((line-a)/(b-a));
  const candidates=[

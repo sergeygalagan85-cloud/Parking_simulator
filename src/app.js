@@ -808,6 +808,11 @@ function getPolishSpeedingFine(speedKmh,limitKmh=50){
  summary:'Przekroczenie limitu o '+excess+' km/h',finePLN:tier.fine,points:tier.points,
  legalBasis:'Taryfikator mandatów — Dz.U. 2021 poz. 2484 z późn. zm.'};
 }
+function updatePolishSpeedingEpisode(episode,speedKmh,limitKmh=50){
+ const current=getPolishSpeedingFine(speedKmh,limitKmh);
+ if(current)return {episode:!episode||current.points>episode.points?current:episode,ticket:null};
+ return {episode:null,ticket:episode||null};
+}
 let speedingEpisode=null,trafficFineToast=null,trafficFineToastTimer=0;
 function showTrafficFineNotice(fine){
  if(!fine||typeof document==='undefined')return;
@@ -831,14 +836,12 @@ if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 3);
 if (state.timerRunning && !state.won && !freeMode) state.time += dt;
 if (online.active && online.started && !state.timerRunning && !state.won && Date.now() >= online.startAt) state.timerRunning = true;
 if (!state.won) { updateTraffic(dt); updatePedestrians(dt); updateSteering(dt); updateSpeed(dt);
- const speeding=freeMode?getPolishSpeedingFine(Math.abs(state.speed)/PPM*3.6,50):null;
- if(speeding){
+ const speedingState=updatePolishSpeedingEpisode(speedingEpisode,freeMode?Math.abs(state.speed)/PPM*3.6:0,50);
+ speedingEpisode=speedingState.episode;
+ if(speedingState.ticket){
   // Один эпизод превышения = один штраф по самой высокой достигнутой категории.
-  if(!speedingEpisode||speeding.points>speedingEpisode.points)speedingEpisode=speeding;
- }else if(speedingEpisode){
-  recordPolishPenaltyPoints(speedingEpisode.points);
-  showTrafficFineNotice(speedingEpisode);
-  speedingEpisode=null;
+  recordPolishPenaltyPoints(speedingState.ticket.points);
+  showTrafficFineNotice(speedingState.ticket);
  }
  moveCar(dt, lvl);
  }
@@ -3390,7 +3393,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, getPolishPedestrianCollisionFine, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

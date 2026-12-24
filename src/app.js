@@ -2062,9 +2062,12 @@ function detectActiveFreeCityRedLightViolation(prev,next,signal){
   {id:'south-entry',axis:'vertical',line:271,from:'y',span:'x',direction:1,min:586,max:694}
  ];
  for(const c of candidates){
-  const a=prev[c.from],b=next[c.from],delta=b-a;
+  const projection=c.from==='x'?Math.abs(Math.cos(Number.isFinite(prev.angle)?prev.angle:0)):Math.abs(Math.sin(Number.isFinite(prev.angle)?prev.angle:0));
+  const leadOffset=(CAR.length/2)*projection*c.direction;
+  const a=prev[c.from]+leadOffset,b=next[c.from]+leadOffset,delta=b-a;
   if(!cross(a,b,c.line)||Math.sign(delta)!==c.direction)continue;
-  const lateral=interpolate(prev[c.span],next[c.span],c.line);
+  const fraction=(c.line-a)/(b-a);
+  const lateral=prev[c.span]+(next[c.span]-prev[c.span])*fraction;
   if(lateral<c.min||lateral>c.max)continue;
   if(signal.mode==='green'&&signal.axis===c.axis)return null;
   return {lineId:c.id,axis:c.axis,direction:c.direction};

@@ -830,6 +830,7 @@ function showTrafficFineNotice(fine){
 }
 function stepPhysics(dt) {
 const lvl = LEVELS[levelIdx];
+if(freeMode)freeCitySignalElapsed+=Math.max(0,dt);
 if (state.hitCooldown > 0) state.hitCooldown -= dt;
 if (state.hitFlash > 0) state.hitFlash -= dt;
 if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 3);
@@ -2004,6 +2005,61 @@ function makeFreeCityQuarterRuntime(quarter){
   roads:quarter.roads,nodes:quarter.nodes,surfaces,markings,crossings,noParkingZones,parkingSlots,
   buildings,obstacles,pedestrianRoutes,drivablePolygons,trafficGraphs,trafficRoutes,trafficConflicts,trafficCrosswalkConflicts,trafficPhases,pedestrianPhases,signalControllers,publicSpace:interior.publicSpace,source:quarter};
 }
+
+// Действующий центральный перекрёсток компактного свободного города.
+// Фазы разделяют пересекающиеся потоки по осям; между зелёными — жёлтый
+// и короткий all-red, затем отдельная пешеходная фаза.
+const ACTIVE_FREE_CITY_SIGNAL_PLAN=[
+ {axis:'horizontal',green:8,yellow:2,allRed:1},
+ {axis:'vertical',green:8,yellow:2,allRed:1}
+];
+const ACTIVE_FREE_CITY_PEDESTRIAN_SECONDS=6;
+let freeCitySignalElapsed=0;
+function makeActiveFreeCitySignalController(){
+ const cycleSeconds=ACTIVE_FREE_CITY_SIGNAL_PLAN.reduce((sum,p)=>sum+p.green+p.yellow+p.allRed,0)+ACTIVE_FREE_CITY_PEDESTRIAN_SECONDS;
+ return {phases:ACTIVE_FREE_CITY_SIGNAL_PLAN.map(p=>({...p})),pedestrianSeconds:ACTIVE_FREE_CITY_PEDESTRIAN_SECONDS,cycleSeconds};
+}
+function getActiveFreeCitySignalState(controller,elapsedSeconds){
+ if(!controller||!Array.isArray(controller.phases)||!controller.phases.length||
+  !Number.isFinite(elapsedSeconds)||elapsedSeconds<0||!Number.isFinite(controller.cycleSeconds)||controller.cycleSeconds<=0)
+  throw new Error('Некорректный контроллер действующего перекрёстка');
+ let time=elapsedSeconds%controller.cycleSeconds;
+ for(let i=0;i<controller.phases.length;i++){
+  const p=controller.phases[i];
+  if(time<p.green)return {mode:'green',axis:p.axis,phaseIndex:i,remainingSeconds:p.green-time};
+  time-=p.green;
+  if(time<p.yellow)return {mode:'yellow',axis:p.axis,phaseIndex:i,remainingSeconds:p.yellow-time};
+  time-=p.yellow;
+  if(time<p.allRed)return {mode:'all-red',axis:null,phaseIndex:i,remainingSeconds:p.allRed-time};
+  time-=p.allRed;
+ }
+ return {mode:'pedestrian',axis:null,phaseIndex:null,remainingSeconds:controller.pedestrianSeconds-time};
+}
+const activeFreeCitySignalController=makeActiveFreeCitySignalController();
+function drawFreeCitySignals(is3D){
+ const poly=is3D?gPoly3DLevel:gPoly,line=is3D?gLine3D:gLine;
+ const signal=getActiveFreeCitySignalState(activeFreeCitySignalController,freeCitySignalElapsed);
+ const lamps=axis=>signal.mode==='pedestrian'?'red':signal.axis===axis?(signal.mode==='yellow'?'yellow':signal.mode==='green'?'green':'red'):'red';
+ const heads=[
+  {x:548,y:300,axis:'horizontal'},{x:732,y:460,axis:'horizontal'},
+  {x:732,y:300,axis:'vertical'},{x:548,y:460,axis:'vertical'}
+ ];
+ const colors={red:'#ed4444',yellow:'#f5c542',green:'#39c66b'};
+ const circle=(x,y,r)=>Array.from({length:12},(_,i)=>[x+Math.cos(i*Math.PI/6)*r,y+Math.sin(i*Math.PI/6)*r]);
+ for(const h of heads){
+  const c=lamps(h.axis),lit=c==='green'?'green':c==='yellow'?'yellow':'red';
+  line([[h.x,h.y+10],[h.x,h.y+34]],3,'#59636d');
+  poly([[h.x-5,h.y-13],[h.x+5,h.y-13],[h.x+5,h.y+12],[h.x-5,h.y+12]],'#303943');
+  poly(circle(h.x,h.y-6,3.2),colors[lit]);
+ }
+ // Стоп-линии привязаны к тем же координатам, что и сигнальные головы.
+ const stop=nightMode?'#f7f1d0':'#fffdf2';
+ line([[526,326],[526,434]],4,stop);
+ line([[754,326],[754,434]],4,stop);
+ line([[586,271],[694,271]],4,stop);
+ line([[586,489],[694,489]],4,stop);
+}
+
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeTrafficQueue=[];
 let freeParkingResultShown=false;
@@ -2399,6 +2455,7 @@ function drawFreeCityMarkings(is3D){
   line([[100,434],[530,434]],2,curb);line([[750,434],[1180,434]],2,curb);
   line([[586,100],[586,275]],2,curb);line([[694,100],[694,275]],2,curb);
   line([[586,485],[586,660]],2,curb);line([[694,485],[694,660]],2,curb);
+  if(freeMode)drawFreeCitySignals(is3D);
 }
 
 // Туман: дальние объекты в 3D смешиваются с цветом горизонта
@@ -3393,7 +3450,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeActiveFreeCitySignalController, getActiveFreeCitySignalState, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

@@ -588,7 +588,11 @@ test('светофорный контроллер последовательно
   const at=game.getFreeCitySignalState(controller,index*8);
   assert.strictEqual(at.mode,'vehicle');
   assert.strictEqual(at.phaseIndex,index);
-  assert.deepStrictEqual(at.allowedRouteIds,phase);
+  assert.deepStrictEqual(Array.from(at.allowedRouteIds),Array.from(phase));
+  for(const conflict of graph.conflictPairs){
+   assert.ok(!(at.allowedRouteIds.includes(conflict.routeA)&&at.allowedRouteIds.includes(conflict.routeB)),
+    'в одной зелёной фазе не должны одновременно открываться конфликтующие маршруты');
+  }
   assert.strictEqual(at.crossingIds.length,0,'пешеходы не должны получать зелёный одновременно с автомобилями');
   assert.strictEqual(game.getFreeCitySignalState(controller,index*8+4).remainingSeconds,4);
   seen.push(...at.allowedRouteIds);
@@ -600,7 +604,7 @@ test('светофорный контроллер последовательно
  assert.strictEqual(pedestrian.mode,'pedestrian');
  assert.strictEqual(pedestrian.phaseIndex,null);
  assert.deepStrictEqual(pedestrian.allowedRouteIds,[]);
- assert.deepStrictEqual(pedestrian.crossingIds,graph.pedestrianPhase.crossingIds);
+ assert.deepStrictEqual(Array.from(pedestrian.crossingIds),Array.from(graph.pedestrianPhase.crossingIds));
  assert.strictEqual(pedestrian.remainingSeconds,6);
  const wrapped=game.getFreeCitySignalState(controller,controller.cycleSeconds+0.5);
  assert.strictEqual(wrapped.mode,'vehicle');

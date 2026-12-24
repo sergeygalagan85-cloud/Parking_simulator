@@ -159,7 +159,7 @@ btnReset: $('btnReset'), btnRandom: $('btnRandom'), btnFree: $('btnFree'), btnTr
 btnSettings: $('btnSettings'), settingsMenu: $('settingsMenu'),
 btnReplay: $('btnReplay'), btnNext: $('btnNext'), btnCloseTrophies: $('btnCloseTrophies'),
 btnGas: $('btnGas'), btnRev: $('btnRev'), btnBrake: $('btnBrake'),
-hudLevel: $('hudLevel'), hudGear: $('hudGear'), hudSpeed: $('hudSpeed'), hudWheel: $('hudWheel'),
+hudLevel: $('hudLevel'), hudGear: $('hudGear'), hudSpeed: $('hudSpeed'), hudPenaltyPoints: $('hudPenaltyPoints'), hudWheel: $('hudWheel'),
 hudTime: $('hudTime'), hudHits: $('hudHits'), hudManeuvers: $('hudManeuvers'), hudOverlap: $('hudOverlap'),
 hudStraight: $('hudStraight'), hudWheelBar: $('hudWheelBar'), hudDist: $('hudDist'), hudDistBar: $('hudDistBar'),
 sensF: $('sensF'), sensR: $('sensR'), statusDot: $('statusDot'), statusText: $('statusText'),
@@ -200,7 +200,7 @@ const old = localStorage.getItem(OLD_STORAGE_KEY);
 if (old) {
 const data = JSON.parse(old);
 if (data && typeof data === 'object' && data.best) {
-const migrated = { best: {}, paint: data.paint || 0 };
+const migrated = { best: {}, paint: data.paint || 0, cityParkingScore:0, cityParkingEvents:[], cityPenaltyPoints:0 };
 for (const k in data.best) {
 const b = data.best[k];
 migrated.best[k] = { hits: b.hits || 0, time: b.time || 0, maneuvers: b.maneuvers || 0, smoothness: b.smoothness || 0 };
@@ -215,12 +215,20 @@ const data = JSON.parse(raw);
 if (data && typeof data === 'object' && data.best) {
  if(!Number.isFinite(data.cityParkingScore))data.cityParkingScore=0;
  if(!Array.isArray(data.cityParkingEvents))data.cityParkingEvents=[];
+ if(!Number.isFinite(data.cityPenaltyPoints))data.cityPenaltyPoints=0;
+ data.cityPenaltyPoints=clamp(Math.round(data.cityPenaltyPoints),0,24);
  return data;
 }
 } catch (e) {}
 return { best: {}, paint: 0 };
 }
 function saveProgress() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (e) {} }
+const MAX_POLISH_PENALTY_POINTS=24;
+function recordPolishPenaltyPoints(points){
+ if(!Number.isFinite(points)||points<=0)return Number(progress.cityPenaltyPoints)||0;
+ progress.cityPenaltyPoints=clamp((Number(progress.cityPenaltyPoints)||0)+Math.round(points),0,MAX_POLISH_PENALTY_POINTS);
+ saveProgress();return progress.cityPenaltyPoints;
+}
 function recordCityParkingScore(score, ownerId, eventId) {
  if(!Number.isFinite(score)||score<0||!eventId)return {awarded:false,total:Number(progress.cityParkingScore)||0};
  const localId=online.active?online.id:'local';
@@ -466,10 +474,11 @@ let gas = keys.ArrowUp || keys.KeyW || touch.gas;
 let rev = keys.ArrowDown || keys.KeyS || touch.rev;
 if (invertControl) { [gas, rev] = [rev, gas]; }
 const brake = keys.Space || touch.brake;
+const forwardSpeedLimit = (freeMode ? 25 : 6) * PPM; // свободный город: до 90 км/ч, парковочные уровни: 21,6 км/ч
 if (brake) { state.speed = approachZero(state.speed, CAR.brake * dt); if (Math.abs(state.speed) < 0.05) state.speed = 0; }
 else if (gas) {
 if (state.speed < 0) state.speed = approachZero(state.speed, CAR.shiftBrake * dt);
-else state.speed = clamp(state.speed + CAR.accelFwd * dt, 0, CAR.maxSpeedFwd);
+else state.speed = clamp(state.speed + CAR.accelFwd * dt, 0, forwardSpeedLimit);
 } else if (rev) {
 if (state.speed > 0) state.speed = approachZero(state.speed, CAR.shiftBrake * dt);
 else state.speed = clamp(state.speed - CAR.accelRev * dt, -CAR.maxSpeedRev, 0);
@@ -477,7 +486,7 @@ else state.speed = clamp(state.speed - CAR.accelRev * dt, -CAR.maxSpeedRev, 0);
 state.speed = approachZero(state.speed, CAR.rollingResistance * dt);
 if (Math.abs(state.speed) < 0.05) state.speed = 0;
 }
-state.speed = clamp(state.speed, -CAR.maxSpeedRev, CAR.maxSpeedFwd);
+state.speed = clamp(state.speed, -CAR.maxSpeedRev, forwardSpeedLimit);
 let newGear;
 if (rev) newGear = 'R'; else if (gas) newGear = 'D';
 else newGear = state.speed > 5 ? 'D' : (state.speed < -5 ? 'R' : 'N');
@@ -791,7 +800,7 @@ function getPolishSpeedingFine(speedKmh,limitKmh=50){
  summary:'Przekroczenie limitu o '+excess+' km/h',finePLN:tier.fine,points:tier.points,
  legalBasis:'Taryfikator mandatów — Dz.U. 2021 poz. 2484 z późn. zm.'};
 }
-let lastSpeedingFineId=null,trafficFineToast=null,trafficFineToastTimer=0;
+let lastSpeedingFineId=null,lastSpeedingPointsAwarded=0,trafficFineToast=null,trafficFineToastTimer=0;
 function showTrafficFineNotice(fine){
  if(!fine||typeof document==='undefined')return;
  if(trafficFineToastTimer)clearTimeout(trafficFineToastTimer);
@@ -802,6 +811,7 @@ function showTrafficFineNotice(fine){
  add('div','NARUSZENIE PRZEPISÓW','font-size:11px;letter-spacing:.08em;color:#ffcc70;margin-bottom:4px');
  add('div',fine.offence);add('div',fine.summary,'font-weight:400;margin-top:3px');
  add('div','Mandat: '+fine.finePLN+' zł · '+fine.points+' pkt','margin-top:7px;font-size:16px;color:#ffcc70');
+ add('div','Punkty karne: '+(Number(progress.cityPenaltyPoints)||0)+' / '+MAX_POLISH_PENALTY_POINTS,'font-size:12px;margin-top:3px;color:#fff');
  add('div',fine.legalBasis,'font-size:10px;font-weight:400;opacity:.72;margin-top:4px');
  trafficFineToast.style.display='block';trafficFineToastTimer=setTimeout(()=>{if(trafficFineToast)trafficFineToast.style.display='none';trafficFineToastTimer=0;},4200);
 }
@@ -814,8 +824,13 @@ if (state.timerRunning && !state.won && !freeMode) state.time += dt;
 if (online.active && online.started && !state.timerRunning && !state.won && Date.now() >= online.startAt) state.timerRunning = true;
 if (!state.won) { updateTraffic(dt); updatePedestrians(dt); updateSteering(dt); updateSpeed(dt);
  if(freeMode){const speeding=getPolishSpeedingFine(Math.abs(state.speed)/PPM*3.6,50);
-  if(!speeding)lastSpeedingFineId=null;
-  else if(speeding.id!==lastSpeedingFineId){lastSpeedingFineId=speeding.id;showTrafficFineNotice(speeding);}
+  if(!speeding){lastSpeedingFineId=null;lastSpeedingPointsAwarded=0;}
+  else if(speeding.id!==lastSpeedingFineId){
+   const pointsDelta=Math.max(0,speeding.points-lastSpeedingPointsAwarded);
+   if(pointsDelta)recordPolishPenaltyPoints(pointsDelta);
+   lastSpeedingPointsAwarded=Math.max(lastSpeedingPointsAwarded,speeding.points);
+   lastSpeedingFineId=speeding.id;showTrafficFineNotice(speeding);
+  }
  }
  moveCar(dt, lvl);
  }
@@ -977,6 +992,7 @@ wrap.dataset.level = m < 0.4 ? 'danger' : (m < 1.0 ? 'warn' : 'ok');
 }
 function updateHud() {
 setText(dom.hudSpeed, `${Math.round(Math.abs(state.speed) / PPM * 3.6)} км/ч`);
+setText(dom.hudPenaltyPoints, `${Number(progress.cityPenaltyPoints)||0} / ${MAX_POLISH_PENALTY_POINTS}`);
 setText(dom.hudGear, state.gear);
 setText(dom.hudWheel, `${Math.round(state.wheelAngle * 180 / Math.PI)}°`);
 setText(dom.hudTime, formatTime(state.time));

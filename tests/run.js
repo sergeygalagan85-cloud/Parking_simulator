@@ -578,6 +578,13 @@ test('граф перекрёстка создаёт допустимые тра
   }
 });
 
+test('польский taryfikator: превышение скорости возвращает правильный штраф и punkty karne',()=>{
+ const cases=[[50,50,null],[51,50,50],[60,50,50],[61,50,100],[65,50,100],[66,50,200],[70,50,200],[71,50,300],[75,50,300],[76,50,400],[80,50,400],[81,50,800],[90,50,800],[91,50,1000],[100,50,1000],[101,50,1500],[110,50,1500],[111,50,2000],[120,50,2000],[121,50,2500]];
+ for(const [speed,limit,fine] of cases){const result=game.getPolishSpeedingFine(speed,limit);assert.strictEqual(result?result.finePLN:null,fine,'speed='+speed);}
+ assert.strictEqual(game.getPolishSpeedingFine(61,50).points,2);assert.strictEqual(game.getPolishSpeedingFine(121,50).points,15);
+ assert.strictEqual(game.getPolishSpeedingFine(30,50),null);assert.strictEqual(game.getPolishSpeedingFine(NaN,50),null);
+});
+
 test('светофорный контроллер последовательно открывает безопасные автофазы и пешеходную фазу',()=>{
  const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
  const graph=game.makeFreeCityIntersectionTrafficGraph(quarter.nodes[0]);

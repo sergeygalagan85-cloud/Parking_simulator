@@ -578,6 +578,37 @@ test('граф перекрёстка создаёт допустимые тра
   }
 });
 
+test('светофорный контроллер последовательно открывает безопасные автофазы и пешеходную фазу',()=>{
+ const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
+ const graph=game.makeFreeCityIntersectionTrafficGraph(quarter.nodes[0]);
+ const controller=game.makeFreeCitySignalController(graph,8,6);
+ assert.strictEqual(controller.cycleSeconds,graph.phases.length*8+6);
+ const seen=[];
+ graph.phases.forEach((phase,index)=>{
+  const at=game.getFreeCitySignalState(controller,index*8);
+  assert.strictEqual(at.mode,'vehicle');
+  assert.strictEqual(at.phaseIndex,index);
+  assert.deepStrictEqual(at.allowedRouteIds,phase);
+  assert.strictEqual(at.crossingIds.length,0,'пешеходы не должны получать зелёный одновременно с автомобилями');
+  assert.strictEqual(game.getFreeCitySignalState(controller,index*8+4).remainingSeconds,4);
+  seen.push(...at.allowedRouteIds);
+ });
+ assert.deepStrictEqual(seen.slice().sort(),graph.routes.map(r=>r.id).sort(),
+  'за цикл каждый автомобильный маршрут должен получить ровно одну фазу');
+ const pedestrianAt=graph.phases.length*8;
+ const pedestrian=game.getFreeCitySignalState(controller,pedestrianAt);
+ assert.strictEqual(pedestrian.mode,'pedestrian');
+ assert.strictEqual(pedestrian.phaseIndex,null);
+ assert.deepStrictEqual(pedestrian.allowedRouteIds,[]);
+ assert.deepStrictEqual(pedestrian.crossingIds,graph.pedestrianPhase.crossingIds);
+ assert.strictEqual(pedestrian.remainingSeconds,6);
+ const wrapped=game.getFreeCitySignalState(controller,controller.cycleSeconds+0.5);
+ assert.strictEqual(wrapped.mode,'vehicle');
+ assert.strictEqual(wrapped.phaseIndex,0,'цикл должен повторяться без скачка');
+ assert.ok(Math.abs(wrapped.remainingSeconds-7.5)<1e-9);
+ assert.throws(()=>game.makeFreeCitySignalController(graph,0,6),/Длительность/);
+ assert.throws(()=>game.getFreeCitySignalState(controller,-1),/Некорректный/);
+});
 test('все четыре перекрёстка квартала сохраняют касательные дуги для каждого направления', () => {
   const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
   const vectors={north:[0,1],east:[-1,0],south:[0,-1],west:[1,0]};
@@ -715,6 +746,8 @@ test('runtime квартала собирает поверхности, парк
   assert.strictEqual(world.trafficPhases.length,world.trafficGraphs.reduce((n,g)=>n+g.phases.length,0),
     'runtime потерял фазы управления перекрёстками');
   assert.strictEqual(world.pedestrianPhases.length,4,'у каждого перекрёстка должна быть отдельная пешеходная фаза');
+  assert.strictEqual(world.signalControllers.length,4,'у каждого перекрёстка должен быть свой светофорный цикл');
+  assert.ok(world.signalControllers.every(c=>c.cycleSeconds>0),'runtime потерял длительность циклов светофоров');
   assert.ok(world.trafficCrosswalkConflicts.length>=128,'runtime потерял конфликты с пешеходными переходами');
   assert.strictEqual(new Set(world.trafficRoutes.map(r=>r.id)).size,64,'идентификаторы маршрутов должны быть уникальными');
   assert.strictEqual(world.parkingSlots.length,32,'31 уличное место и один дворовый слот');

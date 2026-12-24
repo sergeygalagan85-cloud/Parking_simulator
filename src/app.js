@@ -2043,7 +2043,7 @@ function getActiveFreeCitySignalState(controller,elapsedSeconds){
  return {mode:'pedestrian',axis:null,phaseIndex:null,remainingSeconds:controller.pedestrianSeconds-time};
 }
 function detectActiveFreeCityRedLightViolation(prev,next,signal){
- if(!prev||!next||!signal||!['red','all-red','pedestrian'].includes(signal.mode))return null;
+ if(!prev||!next||!signal||!['red','green','all-red','pedestrian'].includes(signal.mode))return null;
  const cross=(a,b,line)=>((a<line&&b>=line)||(a>line&&b<=line));
  const interpolate=(a,b,line)=>a+(b-a)*((line-a)/(b-a));
  const candidates=[
@@ -2057,6 +2057,7 @@ function detectActiveFreeCityRedLightViolation(prev,next,signal){
   if(!cross(a,b,c.line)||Math.sign(delta)!==c.direction)continue;
   const lateral=interpolate(prev[c.span],next[c.span],c.line);
   if(lateral<c.min||lateral>c.max)continue;
+  if(signal.mode==='green'&&signal.axis===c.axis)return null;
   return {lineId:c.id,axis:c.axis,direction:c.direction};
  }
  return null;

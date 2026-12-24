@@ -596,6 +596,23 @@ test('польский taryfikator: превышение скорости воз
  assert.strictEqual(result.ticket,null);
 });
 
+test('светофоры действующего свободного города чередуют оси, жёлтый, all-red и пешеходную фазу',()=>{
+ const c=game.makeActiveFreeCitySignalController();
+ assert.strictEqual(c.cycleSeconds,28,'длительность полного цикла должна быть стабильной');
+ assert.deepStrictEqual(c.phases.map(p=>p.axis),['horizontal','vertical']);
+ assert.strictEqual(game.getActiveFreeCitySignalState(c,0).mode,'green');
+ assert.strictEqual(game.getActiveFreeCitySignalState(c,0).axis,'horizontal');
+ assert.strictEqual(game.getActiveFreeCitySignalState(c,8).mode,'yellow');
+ assert.strictEqual(game.getActiveFreeCitySignalState(c,10).mode,'all-red');
+ assert.strictEqual(game.getActiveFreeCitySignalState(c,11).mode,'green');
+ assert.strictEqual(game.getActiveFreeCitySignalState(c,11).axis,'vertical');
+ assert.strictEqual(game.getActiveFreeCitySignalState(c,19).mode,'yellow');
+ assert.strictEqual(game.getActiveFreeCitySignalState(c,21).mode,'all-red');
+ assert.strictEqual(game.getActiveFreeCitySignalState(c,22).mode,'pedestrian');
+ assert.strictEqual(game.getActiveFreeCitySignalState(c,27).remainingSeconds,1);
+ assert.strictEqual(game.getActiveFreeCitySignalState(c,28).axis,'horizontal','цикл должен повторяться');
+ assert.throws(()=>game.getActiveFreeCitySignalState(c,-1),/Некорректный/);
+});
 test('светофорный контроллер последовательно открывает безопасные автофазы и пешеходную фазу',()=>{
  const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
  const graph=game.makeFreeCityIntersectionTrafficGraph(quarter.nodes[0]);

@@ -512,6 +512,13 @@ const rx = rearX0 + Math.cos(aMid) * d; const ry = rearY0 + Math.sin(aMid) * d;
 state.angle = a0 + dA;
 state.x = rx + Math.cos(state.angle) * half; state.y = ry + Math.sin(state.angle) * half;
 if(freeMode){const rawX=state.x,rawY=state.y,nx=freeWrap(rawX,FREE_W),ny=freeWrap(rawY,FREE_H);if(Math.abs(nx-rawX)>FREE_W/2||Math.abs(ny-rawY)>FREE_H/2)state.trail=[];state.x=nx;state.y=ny;}
+if(freeMode){
+ const violation=detectActiveFreeCityRedLightViolation(prev,state,getActiveFreeCitySignalState(activeFreeCitySignalController,freeCitySignalElapsed));
+ if(violation){
+  const fine={offence:'Проезд на запрещающий сигнал светофора',summary:'Пересечена стоп-линия при красном сигнале.',finePLN:500,points:15,legalBasis:'Art. 92 § 1 k.w. · taryfikator: 500 zł'};
+  recordPolishPenaltyPoints(fine.points);showTrafficFineNotice(fine);
+ }
+}
  if (collides(lvl)) {
  const pedestrianCollision=freeMode&&pedestrianHit(state.x,state.y,state.angle);
  // После аварии возвращаем автомобиль на безопасную дорогу.
@@ -2035,6 +2042,25 @@ function getActiveFreeCitySignalState(controller,elapsedSeconds){
  }
  return {mode:'pedestrian',axis:null,phaseIndex:null,remainingSeconds:controller.pedestrianSeconds-time};
 }
+function detectActiveFreeCityRedLightViolation(prev,next,signal){
+ if(!prev||!next||!signal||!['red','all-red','pedestrian'].includes(signal.mode))return null;
+ const cross=(a,b,line)=>((a<line&&b>=line)||(a>line&&b<=line));
+ const interpolate=(a,b,line)=>a+(b-a)*((line-a)/(b-a));
+ const candidates=[
+  {id:'west-entry',axis:'horizontal',line:526,from:'x',span:'y',direction:1,min:326,max:434},
+  {id:'east-entry',axis:'horizontal',line:754,from:'x',span:'y',direction:-1,min:326,max:434},
+  {id:'north-entry',axis:'vertical',line:489,from:'y',span:'x',direction:-1,min:586,max:694},
+  {id:'south-entry',axis:'vertical',line:271,from:'y',span:'x',direction:1,min:586,max:694}
+ ];
+ for(const c of candidates){
+  const a=prev[c.from],b=next[c.from],delta=b-a;
+  if(!cross(a,b,c.line)||Math.sign(delta)!==c.direction)continue;
+  const lateral=interpolate(prev[c.span],next[c.span],c.line);
+  if(lateral<c.min||lateral>c.max)continue;
+  return {lineId:c.id,axis:c.axis,direction:c.direction};
+ }
+ return null;
+}
 const activeFreeCitySignalController=makeActiveFreeCitySignalController();
 function drawFreeCitySignals(is3D){
  const poly=is3D?gPoly3DLevel:gPoly,line=is3D?gLine3D:gLine;
@@ -3450,7 +3476,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeActiveFreeCitySignalController, getActiveFreeCitySignalState, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeActiveFreeCitySignalController, getActiveFreeCitySignalState, detectActiveFreeCityRedLightViolation, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

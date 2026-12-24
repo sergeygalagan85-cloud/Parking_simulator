@@ -604,7 +604,7 @@ test('светофорный контроллер последовательно
   assert.strictEqual(game.getFreeCitySignalState(controller,index*8+4).remainingSeconds,4);
   seen.push(...at.allowedRouteIds);
  });
- assert.deepStrictEqual(seen.slice().sort(),graph.routes.map(r=>r.id).sort(),
+ assert.deepStrictEqual(seen.slice().sort(),Array.from(graph.routes,r=>r.id).sort(),
   'за цикл каждый автомобильный маршрут должен получить ровно одну фазу');
  const pedestrianAt=graph.phases.length*8;
  const pedestrian=game.getFreeCitySignalState(controller,pedestrianAt);

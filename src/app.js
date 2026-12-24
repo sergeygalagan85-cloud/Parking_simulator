@@ -513,10 +513,16 @@ state.angle = a0 + dA;
 state.x = rx + Math.cos(state.angle) * half; state.y = ry + Math.sin(state.angle) * half;
 if(freeMode){const rawX=state.x,rawY=state.y,nx=freeWrap(rawX,FREE_W),ny=freeWrap(rawY,FREE_H);if(Math.abs(nx-rawX)>FREE_W/2||Math.abs(ny-rawY)>FREE_H/2)state.trail=[];state.x=nx;state.y=ny;}
 if(freeMode){
- const violation=detectActiveFreeCityRedLightViolation(prev,state,getActiveFreeCitySignalState(activeFreeCitySignalController,freeCitySignalElapsed));
- if(violation){
-  const fine={offence:'Проезд на запрещающий сигнал светофора',summary:'Пересечена стоп-линия при красном сигнале.',finePLN:500,points:15,legalBasis:'Art. 92 § 1 k.w. · taryfikator: 500 zł'};
-  recordPolishPenaltyPoints(fine.points);showTrafficFineNotice(fine);
+ // Один штраф на въезд в перекрёсток: не повторяем его во время манёвра.
+ const insideIntersection=state.x>=500&&state.x<=780&&state.y>=245&&state.y<=515;
+ if(freeCitySignalViolationLock&&!insideIntersection)freeCitySignalViolationLock=false;
+ if(!freeCitySignalViolationLock){
+  const violation=detectActiveFreeCityRedLightViolation(prev,state,getActiveFreeCitySignalState(activeFreeCitySignalController,freeCitySignalElapsed));
+  if(violation){
+   freeCitySignalViolationLock=true;
+   const fine={offence:'Проезд на запрещающий сигнал светофора',summary:'Пересечена стоп-линия при красном сигнале.',finePLN:500,points:15,legalBasis:'Art. 92 § 1 k.w. · taryfikator: 500 zł'};
+   recordPolishPenaltyPoints(fine.points);showTrafficFineNotice(fine);
+  }
  }
 }
  if (collides(lvl)) {
@@ -2022,6 +2028,7 @@ const ACTIVE_FREE_CITY_SIGNAL_PLAN=[
 ];
 const ACTIVE_FREE_CITY_PEDESTRIAN_SECONDS=6;
 let freeCitySignalElapsed=0;
+let freeCitySignalViolationLock=false;
 function makeActiveFreeCitySignalController(){
  const cycleSeconds=ACTIVE_FREE_CITY_SIGNAL_PLAN.reduce((sum,p)=>sum+p.green+p.yellow+p.allRed,0)+ACTIVE_FREE_CITY_PEDESTRIAN_SECONDS;
  return {phases:ACTIVE_FREE_CITY_SIGNAL_PLAN.map(p=>({...p})),pedestrianSeconds:ACTIVE_FREE_CITY_PEDESTRIAN_SECONDS,cycleSeconds};

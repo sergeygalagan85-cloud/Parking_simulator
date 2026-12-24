@@ -619,6 +619,7 @@ test('контроль красного сигнала срабатывает т
  assert.deepStrictEqual(detect({x:520,y:380},{x:532,y:380},red),{lineId:'west-entry',axis:'horizontal',direction:1});
  assert.strictEqual(detect({x:520,y:300},{x:532,y:300},red),null,'пересечение вне полосы не должно штрафоваться');
  assert.strictEqual(detect({x:520,y:380},{x:524,y:380},red),null,'приближение без пересечения не должно штрафоваться');
+ assert.strictEqual(detect({x:1270,y:380},{x:0,y:380},red),null,'телепортация при зацикливании карты не должна считаться проездом');
  assert.strictEqual(detect({x:760,y:380},{x:748,y:380},red).lineId,'east-entry','встречное направление должно проверять свою стоп-линию');
  assert.strictEqual(detect({x:640,y:500},{x:640,y:480},red).lineId,'north-entry');
  assert.strictEqual(detect({x:640,y:260},{x:640,y:280},red).lineId,'south-entry');

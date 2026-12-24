@@ -1633,6 +1633,41 @@ function makeFreeCityIntersectionTrafficGraph(node){
  const pedestrianPhase={crossingIds:crosswalks.map(c=>c.id),vehicleRouteIds:[]};
  return {nodeId:node.id,routes,conflictPairs,crosswalkConflicts,conflictDistance,phases,pedestrianPhase};
 }
+function makeFreeCitySignalController(graph,vehicleGreenSeconds=8,pedestrianGreenSeconds=6){
+ if(!graph||!Array.isArray(graph.phases)||!graph.phases.length||
+  !graph.pedestrianPhase||!Array.isArray(graph.pedestrianPhase.crossingIds))
+  throw new Error('Для светофорного цикла нужен полный граф перекрёстка');
+ if(!Number.isFinite(vehicleGreenSeconds)||vehicleGreenSeconds<=0||
+  !Number.isFinite(pedestrianGreenSeconds)||pedestrianGreenSeconds<=0)
+  throw new Error('Длительность фаз должна быть положительной');
+ const phases=graph.phases.map(ids=>ids.slice());
+ if(phases.some(ids=>!ids.length))throw new Error('Пустая автомобильная фаза недопустима');
+ return {nodeId:graph.nodeId,phases,pedestrianPhase:{
+  crossingIds:graph.pedestrianPhase.crossingIds.slice(),
+  vehicleRouteIds:graph.pedestrianPhase.vehicleRouteIds.slice()
+ },vehicleGreenSeconds,pedestrianGreenSeconds,
+ cycleSeconds:phases.length*vehicleGreenSeconds+pedestrianGreenSeconds};
+}
+function getFreeCitySignalState(controller,elapsedSeconds){
+ if(!controller||!Array.isArray(controller.phases)||!controller.phases.length||
+  !Number.isFinite(elapsedSeconds)||elapsedSeconds<0)
+  throw new Error('Некорректный контроллер или время светофора');
+ const cycle=controller.cycleSeconds;
+ if(!Number.isFinite(cycle)||cycle<=0)throw new Error('Некорректная длительность цикла');
+ const time=elapsedSeconds%cycle;
+ const vehicleCycle=controller.phases.length*controller.vehicleGreenSeconds;
+ if(time<vehicleCycle){
+  const phaseIndex=Math.min(controller.phases.length-1,Math.floor(time/controller.vehicleGreenSeconds));
+  const phaseElapsed=time-phaseIndex*controller.vehicleGreenSeconds;
+  return {nodeId:controller.nodeId,mode:'vehicle',phaseIndex,
+   allowedRouteIds:controller.phases[phaseIndex].slice(),crossingIds:[],
+   remainingSeconds:controller.vehicleGreenSeconds-phaseElapsed,cyclePosition:time};
+ }
+ const pedestrianElapsed=time-vehicleCycle;
+ return {nodeId:controller.nodeId,mode:'pedestrian',phaseIndex:null,
+  allowedRouteIds:[],crossingIds:controller.pedestrianPhase.crossingIds.slice(),
+  remainingSeconds:controller.pedestrianGreenSeconds-pedestrianElapsed,cyclePosition:time};
+}
 function makeFreeCityLineSegmentPolygons(points,width,closed=false){
  if(!Array.isArray(points)||points.length<2||!(width>0))return [];
  const segments=points.length-(closed?0:1),polygons=[];
@@ -1857,6 +1892,7 @@ function makeFreeCityQuarterRuntime(quarter){
  const trafficConflicts=trafficGraphs.flatMap(g=>g.conflictPairs);
  const trafficCrosswalkConflicts=trafficGraphs.flatMap(g=>g.crosswalkConflicts);
  const trafficPhases=trafficGraphs.flatMap(g=>g.phases.map((routeIds,phaseIndex)=>({nodeId:g.nodeId,phaseIndex,routeIds})));
+  const signalControllers=trafficGraphs.map(g=>makeFreeCitySignalController(g));
  const pedestrianPhases=trafficGraphs.map(g=>({nodeId:g.nodeId,...g.pedestrianPhase}));
  addSurface('courtyard-ground','courtyard-ground',[
   [block.left,block.top],[block.right,block.top],[block.right,block.bottom],[block.left,block.bottom]
@@ -1903,7 +1939,7 @@ function makeFreeCityQuarterRuntime(quarter){
  return {bounds,blockBounds:{left:quarter.block.left,top:quarter.block.top,
   right:quarter.block.right,bottom:quarter.block.bottom},
   roads:quarter.roads,nodes:quarter.nodes,surfaces,markings,crossings,noParkingZones,parkingSlots,
-  buildings,obstacles,pedestrianRoutes,drivablePolygons,trafficGraphs,trafficRoutes,trafficConflicts,trafficCrosswalkConflicts,trafficPhases,pedestrianPhases,publicSpace:interior.publicSpace,source:quarter};
+  buildings,obstacles,pedestrianRoutes,drivablePolygons,trafficGraphs,trafficRoutes,trafficConflicts,trafficCrosswalkConflicts,trafficPhases,pedestrianPhases,signalControllers,publicSpace:interior.publicSpace,source:quarter};
 }
 const freeCity={obstacles:[],parkingSlots:[],built:false};
 let freeTrafficQueue=[];
@@ -3294,7 +3330,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

@@ -3293,7 +3293,7 @@ else if (e.code === 'Minus' || e.code === 'NumpadSubtract') zoomOut();
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 window.addEventListener('blur', resetInput);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { resetInput(); if (engineGain) engineGain.gain.value = 0; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { resetInput(); if (engineGain) engineGain.gain.value = 0; lastTime=performance.now(); acc=0; } else { lastTime=performance.now(); acc=0; requestAnimationFrame(frame); } });
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) b.blur(); });
 function bindPedal(btn, key) {
 const on = (e) => { e.preventDefault(); touch[key] = true; btn.classList.add('pressed'); try { btn.setPointerCapture(e.pointerId); } catch (err) {} };
@@ -3374,6 +3374,7 @@ let lastTime = performance.now();
 let acc = 0;
 const FIXED_DT = 1 / 60;
 function frame(now) {
+if(document.hidden)return;
 const dt = Math.min(0.1, (now - lastTime) / 1000);
 lastTime = now;
 acc += dt;
@@ -3387,7 +3388,7 @@ steps++;
 if (steps === 4) acc = 0;
 updateSparks(dt);
 render();
-requestAnimationFrame(frame);
+if(!document.hidden)requestAnimationFrame(frame);
 }
 
  // 21a. ПЕШЕХОДЫ И ОНЛАЙН-СОРЕВНОВАНИЕ

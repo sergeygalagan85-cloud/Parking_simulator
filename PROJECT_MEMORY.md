@@ -2,6 +2,10 @@
 
 Главный вход в документацию проекта. Читать в начале каждой сессии вместе с DEVELOPMENT.md и открытыми GitHub Issues.
 
+## Контрольные Issues
+- [#16 — постоянная память проекта](https://github.com/sergeygalagan85-cloud/Parking_simulator/issues/16)
+- [#15 — Playwright browser smoke tests](https://github.com/sergeygalagan85-cloud/Parking_simulator/issues/15)
+
 ## Карта проекта
 - docs/PRODUCT_SPEC.md — требования к игре, физике, городу, парковке, трафику, пешеходам, полиции, мультиплееру и UI.
 - docs/DECISIONS.md — согласованные решения, ограничения и история заменённых решений.

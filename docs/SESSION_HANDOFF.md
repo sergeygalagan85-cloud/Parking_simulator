@@ -8,6 +8,8 @@
 - Изменения: пауза скрытой вкладки; мобильный рендер около 30 FPS при физике 60 Гц; отсечение невидимых тайлов 2D-города.
 - index.html и parking_simulator_v74.html ранее совпадали по SHA и соответствовали src/.
 - Добавлен tests/release-sync.js и подключён к workflow tests.
+- Добавлен tests/browser-smoke.js: Chromium desktop + Android-like viewport, проверка запуска, canvas, уровней, HUD, камеры, города и педалей. Issue #15 отслеживает его принятие.
+- Playwright 1.56.1 и Chromium устанавливаются в GitHub Actions; успешный запуск ещё требуется подтвердить.
 - README, DEVELOPMENT и CHANGELOG обновлены под v74.
 - После последних изменений документации/CI запущены новые Actions. Перед продолжением проверить последний workflow и Pages deploy на текущем HEAD.
 - Ручной тест на Android не подтверждён.

@@ -2224,6 +2224,16 @@ function freeTileOffsets(){
  for(let tx=ix-2;tx<=ix+2;tx++)for(let ty=iy-2;ty<=iy+2;ty++)out.push({x:tx*FREE_W,y:ty*FREE_H});
  return out;
 }
+// Для 2D не рисуем копии города, которые целиком находятся за пределами кадра.
+function visibleFreeTileOffsets2D(){
+ const halfW=viewW/(2*Math.max(cam.scale,.05)),halfH=viewH/(2*Math.max(cam.scale,.05));
+ const margin=120;
+ const minX=Math.floor((cam.x-halfW-margin)/FREE_W),maxX=Math.floor((cam.x+halfW+margin)/FREE_W);
+ const minY=Math.floor((cam.y-halfH-margin)/FREE_H),maxY=Math.floor((cam.y+halfH+margin)/FREE_H);
+ const out=[];
+ for(let tx=minX;tx<=maxX;tx++)for(let ty=minY;ty<=maxY;ty++)out.push({x:tx*FREE_W,y:ty*FREE_H});
+ return out;
+}
 function is3DInView(x,y,z=40,margin=180){
  const p=toCam([x,y,z]),depth=p[2];
  if(depth < -100 || depth > FOG.far)return false;
@@ -2369,7 +2379,7 @@ function makeFreeCityRuntime(lvl){
 }
 
 function drawFreeCopies2D(draw){
- for(const offset of freeTileOffsets())draw(offset.x,offset.y);
+ for(const offset of visibleFreeTileOffsets2D())draw(offset.x,offset.y);
 }
 
 // 13. ЗАГРУЗКА УРОВНЯ
@@ -3018,7 +3028,7 @@ ctx.save(); ctx.translate(viewW / 2 + shakeX, viewH / 2 + shakeY); ctx.scale(s, 
 activeGPoly = gPoly2D;
 drawGroundOuter();
 const layer=ensureStaticLayer(lvl);
-if(freeMode)drawFreeCopies2D((ox,oy)=>ctx.drawImage(layer,ox-LAYER_PAD,oy-LAYER_PAD,WORLD_W+2*LAYER_PAD,WORLD_H+2*LAYER_PAD));else ctx.drawImage(layer,-LAYER_PAD,-LAYER_PAD,WORLD_W+2*LAYER_PAD,WORLD_H+2*LAYER_PAD);
+if(freeMode)for(const tile of visibleFreeTileOffsets2D())ctx.drawImage(layer,tile.x-LAYER_PAD,tile.y-LAYER_PAD,WORLD_W+2*LAYER_PAD,WORLD_H+2*LAYER_PAD);else ctx.drawImage(layer,-LAYER_PAD,-LAYER_PAD,WORLD_W+2*LAYER_PAD,WORLD_H+2*LAYER_PAD);
 if(freeMode)worldDrawOffset={x:nearestFreeCopy(state.x,cam.x,FREE_W)-state.x,y:nearestFreeCopy(state.y,cam.y,FREE_H)-state.y};drawGroundDynamic(lvl);worldDrawOffset={x:0,y:0};
 if (nightMode) {
 const c = Math.cos(state.angle), sn = Math.sin(state.angle);
@@ -3556,7 +3566,7 @@ traffic: () => traffic,
 get levelIdx() { return levelIdx; },
 get freeMode() { return freeMode; },
 loadLevel, loadFreeMode, leaveFreeModeIfNeeded, stepPhysics, updateCamera, render, cam, cycleView, resumeFreeParking, moveCar,
-get viewW() { return viewW; }, get viewH() { return viewH; }, get viewMode() { return viewMode; }, pointInScreenPolygon, freeBuildingCutawayAlpha
+get viewW() { return viewW; }, get viewH() { return viewH; }, get viewMode() { return viewMode; }, pointInScreenPolygon, freeBuildingCutawayAlpha, visibleFreeTileOffsets2D
 };
 }
 })();

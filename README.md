@@ -20,11 +20,20 @@
 
 Открыть игру: `index.html` (GitHub Pages) или любой файл `parking_simulator_vNN.html` двойным кликом.
 
+## Документация проекта и память
+
+- [PROJECT_MEMORY.md](PROJECT_MEMORY.md) — главная карта документации и правило сохранения всех идей.
+- [Product Spec](docs/PRODUCT_SPEC.md) — полный список требований к игре.
+- [Decisions](docs/DECISIONS.md) — принятые решения и их история.
+- [Roadmap](docs/ROADMAP.md) — приоритеты и зависимости.
+- [Session Handoff](docs/SESSION_HANDOFF.md) — точка продолжения между сессиями.
+- [City Quarter Design](docs/city-quarter-design.md) — геометрия квартала и соединений.
+
 ## Структура
 - `src/` — актуальные исходники: `head.html`, `style.css`, `body.html`, `app.js`, `pwa.js`, `version.json`. Старые модули `src/js/` сохранены как архив v34 и не участвуют в сборке.
 - `build/build.js` — склеивает `src/` в один HTML. Пишет `parking_simulator_<версия>.html` и `index.html` в корень.
-- `tests/run.js` — проверки физики, трафика, парковки и кадрирования; `tests/build-guard.js` — защита от отката версии; `tests/release-sync.js` — побайтовая сверка production HTML с исходниками (Node 20+, без зависимостей).
-- `.github/workflows/tests.yml` — автоматический запуск всех трёх проверок при push/PR.
+- `tests/run.js` — проверки физики, трафика, парковки и кадрирования; `tests/build-guard.js` — защита от отката версии; `tests/release-sync.js` — сверка production HTML с исходниками; `tests/browser-smoke.js` — Playwright smoke test в Chromium для desktop и мобильного viewport.
+- `.github/workflows/tests.yml` — автоматический запуск логических, release-sync и браузерных проверок при push/PR.
 - `CHANGELOG.md` — что изменилось в каждой версии.
 
 ## Выпуск версии

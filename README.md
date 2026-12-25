@@ -23,15 +23,16 @@
 ## Структура
 - `src/` — актуальные исходники: `head.html`, `style.css`, `body.html`, `app.js`, `pwa.js`, `version.json`. Старые модули `src/js/` сохранены как архив v34 и не участвуют в сборке.
 - `build/build.js` — склеивает `src/` в один HTML. Пишет `parking_simulator_<версия>.html` и `index.html` в корень.
-- `tests/run.js` — проверки физики, трафика, парковки и кадрирования; `tests/build-guard.js` — проверка защиты сборки (Node 20+, без зависимостей).
-- `.github/workflows/tests.yml` — автоматический запуск обоих наборов тестов при push/PR.
+- `tests/run.js` — проверки физики, трафика, парковки и кадрирования; `tests/build-guard.js` — защита от отката версии; `tests/release-sync.js` — побайтовая сверка production HTML с исходниками (Node 20+, без зависимостей).
+- `.github/workflows/tests.yml` — автоматический запуск всех трёх проверок при push/PR.
 - `CHANGELOG.md` — что изменилось в каждой версии.
 
 ## Выпуск версии
 1. Изменить актуальные файлы `src/` и повысить `src/version.json`.
 2. `node tests/run.js` — все тесты должны пройти.
-3. `node build/build.js` — обновятся `parking_simulator_<версия>.html` и `index.html`.
-
+3. `node build/build.js` — единственная разрешённая сборка; она обновит `parking_simulator_<версия>.html` и `index.html` из `src/`.
+4. `node tests/release-sync.js` — проверить точное соответствие исходников и обоих production HTML.
+5. Обновить `CHANGELOG.md`, закоммитить изменения и дождаться зелёного CI и успешного GitHub Pages.
 
 ## Кэш
 GitHub Pages отдаёт `index.html` с кэшем примерно 10 минут. Если после пуша видна старая версия, подождите и обновите страницу жёстко (Ctrl+Shift+R, на телефоне закройте вкладку и откройте снова). Версия видна в заголовке страницы и в шапке игры. Прогресс хранится в `localStorage` и при обновлении сохраняется.

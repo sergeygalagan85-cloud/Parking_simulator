@@ -6,6 +6,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const root = path.join(__dirname, '..');
+const expectedVersion = JSON.parse(fs.readFileSync(path.join(root, 'src', 'version.json'), 'utf8')).version;
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
   const pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
@@ -38,7 +39,7 @@ const server = http.createServer((req, res) => {
       await page.route('https://unpkg.com/**', route => route.abort());
       const response = await page.goto('http://127.0.0.1:' + address.port + '/', { waitUntil: 'domcontentloaded' });
       assert.equal(response.status(), 200, profile.name + ': index.html must load');
-      await page.waitForFunction(() => document.querySelector('#brandName')?.textContent.includes('v74'), null, { timeout: 10000 });
+      await page.waitForFunction(() => document.querySelector('#brandName')?.textContent.includes(expectedVersion), null, { timeout: 10000 });
       const canvas = page.locator('#gameCanvas');
       await canvas.waitFor({ state: 'visible' });
       const canvasBox = await canvas.boundingBox();

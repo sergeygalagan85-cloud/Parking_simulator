@@ -733,7 +733,7 @@ function updatePolicePursuit(t,dt,lvl){
   t.angle=a0+dA;t.x=rearX+Math.cos(a0+dA/2)*d+Math.cos(t.angle)*half;
   t.y=rearY+Math.sin(a0+dA/2)*d+Math.sin(t.angle)*half;
   if(Math.hypot(state.x-t.x,state.y-t.y)<CAR.length+CAR.width*.7){showPoliceArrest();return;}
-  if(trafficBlocked(t,lvl)){t.x=prev.x;t.y=prev.y;t.angle=prev.angle;t.v=0;break;}
+  const policeCorners=carCorners(t.x,t.y,t.angle);const policeObstacles=freeMode?freeObstacleCopies(t.x,t.y):lvl.obstacles;let policeBlocked=policeObstacles.some(o=>polygonsCollide(policeCorners,getRectCorners(o.x,o.y,o.w,o.h,o.angle||0)));for(const other of traffic){if(other!==t&&!other.parked&&polygonsCollide(policeCorners,carCorners(other.x,other.y,other.angle))){policeBlocked=true;break;}}if(policeBlocked){t.x=prev.x;t.y=prev.y;t.angle=prev.angle;t.v=0;break;}
  }
  policeDispatch.sirenTimer-=dt;
  if(policeDispatch.sirenTimer<=0){beep(Math.floor(performance.now()/550)%2?740:560,.11,'sawtooth',.045);policeDispatch.sirenTimer=.32;}

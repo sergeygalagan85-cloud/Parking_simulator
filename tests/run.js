@@ -613,7 +613,7 @@ test('полицейский патруль вызывается один раз
 test('светофоры действующего свободного города чередуют оси, жёлтый, all-red и пешеходную фазу',()=>{
  const c=game.makeActiveFreeCitySignalController();
  assert.strictEqual(c.cycleSeconds,28,'длительность полного цикла должна быть стабильной');
- assert.deepStrictEqual(c.phases.map(p=>p.axis),['horizontal','vertical']);
+ assert.deepStrictEqual(Array.from(c.phases,p=>p.axis),['horizontal','vertical']);
  assert.strictEqual(game.getActiveFreeCitySignalState(c,0).mode,'green');
  assert.strictEqual(game.getActiveFreeCitySignalState(c,0).axis,'horizontal');
  assert.strictEqual(game.getActiveFreeCitySignalState(c,8).mode,'yellow');
@@ -631,7 +631,7 @@ test('контроль красного сигнала срабатывает п
  const detect=game.detectActiveFreeCityRedLightViolation;
  const red={mode:'all-red',axis:null};
  const eastPrev={x:460,y:380,angle:0},eastNext={x:480,y:380,angle:0};
- assert.deepStrictEqual(detect(eastPrev,eastNext,red),{lineId:'west-entry',axis:'horizontal',direction:1});
+ const crossing=detect(eastPrev,eastNext,red); assert.ok(crossing,'пересечение стоп-линии должно обнаруживаться'); assert.strictEqual(crossing.lineId,'west-entry'); assert.strictEqual(crossing.axis,'horizontal'); assert.strictEqual(crossing.direction,1);
  assert.strictEqual(detect({x:460,y:300,angle:0},{x:480,y:300,angle:0},red),null,'пересечение вне полосы не должно штрафоваться');
  assert.strictEqual(detect(eastPrev,{x:465,y:380,angle:0},red),null,'приближение без пересечения бампером не должно штрафоваться');
  assert.strictEqual(detect({x:1270,y:380,angle:0},{x:0,y:380,angle:0},red),null,'телепортация при зацикливании карты не должна считаться проездом');

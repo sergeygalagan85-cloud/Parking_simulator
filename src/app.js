@@ -730,8 +730,8 @@ function updatePolicePursuit(t,dt,lvl){
   const prev={x:t.x,y:t.y,angle:t.angle},a0=t.angle;
   const rearX=t.x-Math.cos(a0)*half,rearY=t.y-Math.sin(a0)*half;
   const d=t.v*h,dA=(d/CAR.wheelBase)*Math.tan(t.steer);
-  t.angle=a0+dA;t.x=rearX+Math.cos(a0+dA/2)*d+Math.cos(t.angle)*half-Math.cos(a0)*half;
-  t.y=rearY+Math.sin(a0+dA/2)*d+Math.sin(t.angle)*half-Math.sin(a0)*half;
+  t.angle=a0+dA;t.x=rearX+Math.cos(a0+dA/2)*d+Math.cos(t.angle)*half;
+  t.y=rearY+Math.sin(a0+dA/2)*d+Math.sin(t.angle)*half;
   if(Math.hypot(state.x-t.x,state.y-t.y)<CAR.length+CAR.width*.7){showPoliceArrest();return;}
   if(trafficBlocked(t,lvl)){t.x=prev.x;t.y=prev.y;t.angle=prev.angle;t.v=0;break;}
  }
@@ -745,7 +745,7 @@ if(freeMode&&freeTrafficQueue.length){
  const entry=freeTrafficQueue[0];entry.wait-=dt;
  if(entry.wait<=0){
   const added=spawnTraffic({...lvl,traffic:[entry.cfg]},runtime[levelIdx]);
-  if(added.length){traffic.push(...added);freeTrafficQueue.shift();}
+  if(added.length){traffic.push(...added);freeTrafficQueue.shift();if(policeDispatch.pending)dispatchPolice(policeDispatch.lastReason||'нарушение ПДД');}
   else entry.wait=2;
  }
 }

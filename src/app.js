@@ -173,6 +173,7 @@ let difficulty = 'normal', autoZoom = true, zoomMul = 1, zoomStage = 0, baseZoom
 let viewMode = 0, viewW = 800, viewH = 500, dpr = 1;
 let shakeX = 0, shakeY = 0, camSnap = true, c3 = null, activeGPoly = null;
 let traffic = [], beepTimer = 0, confetti = [], freeMode = false;
+const policeDispatch={active:false,pending:false,target:null,arrested:false,arrestTimer:0,sirenTimer:0,lastReason:''};
 let lastStatusKey = '';
 const keys = Object.create(null);
 const touch = { gas: false, rev: false, brake: false };
@@ -227,7 +228,9 @@ const MAX_POLISH_PENALTY_POINTS=24;
 function recordPolishPenaltyPoints(points){
  if(!Number.isFinite(points)||points<=0)return Number(progress.cityPenaltyPoints)||0;
  progress.cityPenaltyPoints=clamp((Number(progress.cityPenaltyPoints)||0)+Math.round(points),0,MAX_POLISH_PENALTY_POINTS);
- saveProgress();return progress.cityPenaltyPoints;
+ saveProgress();
+ if(freeMode&&progress.cityPenaltyPoints>=6)dispatchPolice('накоплены штрафные баллы');
+ return progress.cityPenaltyPoints;
 }
 function recordCityParkingScore(score, ownerId, eventId) {
  if(!Number.isFinite(score)||score<0||!eventId)return {awarded:false,total:Number(progress.cityParkingScore)||0};
@@ -543,7 +546,7 @@ if(freeMode){
  if(!placed){state.x=lvl.start.x;state.y=lvl.start.y;state.angle=lvl.start.angle;}
  state.speed=0;state.steer=0;state.wheelAngle=0;state.trail=[];
  registerHit();
- if(pedestrianCollision){const fine=getPolishPedestrianCollisionFine();recordPolishPenaltyPoints(fine.points);showTrafficFineNotice(fine);}
+ if(pedestrianCollision){const fine=getPolishPedestrianCollisionFine();recordPolishPenaltyPoints(fine.points);showTrafficFineNotice(fine);dispatchPolice('наезд на пешехода');}
  if (online.active) sendOnline({type:'crash',target:'all'}); break;
 }
 }
@@ -693,6 +696,48 @@ left-=len;x=p[0];y=p[1];
 }
 return path[t.wp];
 }
+function dispatchPolice(reason='нарушение ПДД'){
+ if(!freeMode||policeDispatch.active||policeDispatch.arrested)return false;
+ let patrol=traffic.filter(t=>!t.parked).sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y))[0];
+ if(!patrol){policeDispatch.pending=true;policeDispatch.lastReason=reason;return false;}
+ patrol.police=true;patrol.color='#f4f6f8';patrol.v=Math.max(patrol.v||0,4*PPM);patrol.base=Math.max(patrol.base||0,13*PPM);
+ policeDispatch.active=true;policeDispatch.pending=false;policeDispatch.target=patrol;policeDispatch.lastReason=reason;policeDispatch.sirenTimer=0;
+ return true;
+}
+function showPoliceArrest(){
+ if(policeDispatch.arrested)return;
+ policeDispatch.arrested=true;policeDispatch.arrestTimer=3.8;state.speed=0;state.steer=0;state.wheelAngle=0;state.trail=[];
+ const old=document.getElementById('police-arrest-overlay');if(old)old.remove();
+ const overlay=document.createElement('div');overlay.id='police-arrest-overlay';
+ overlay.style.cssText='position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at center,rgba(18,30,48,.84),rgba(0,0,0,.96));color:white;text-align:center;font-family:system-ui,sans-serif;backdrop-filter:blur(5px)';
+ overlay.innerHTML='<div style="max-width:420px;border:2px solid #60a5fa;border-radius:20px;padding:26px 24px;background:linear-gradient(145deg,#17263b,#080d16);box-shadow:0 0 45px rgba(37,99,235,.45)"><div style="font-size:42px;letter-spacing:8px">🔴 🔵</div><div style="font-size:28px;font-weight:900;margin:12px 0">POLICJA</div><div style="font-size:22px;font-weight:800;color:#fca5a5">АРЕСТ!</div><div style="font-size:15px;line-height:1.5;margin-top:10px">Патруль настиг ваш автомобиль. Нарушения зафиксированы, движение остановлено.</div><div style="margin-top:18px;font-size:12px;letter-spacing:2px;color:#93c5fd">ПРОВЕРКА ДОКУМЕНТОВ…</div></div>';
+ document.body.appendChild(overlay);beep(220,0.28,'sawtooth',0.15);vibrate(180);
+}
+function finishPoliceArrest(){
+ policeDispatch.arrested=false;policeDispatch.arrestTimer=0;policeDispatch.active=false;policeDispatch.pending=false;
+ policeDispatch.target=null;progress.cityPenaltyPoints=0;saveProgress();
+ const overlay=document.getElementById('police-arrest-overlay');if(overlay)overlay.remove();
+ state.speed=0;state.steer=0;state.wheelAngle=0;clearTrafficAroundPlayer(LEVELS[levelIdx]);
+}
+function updatePolicePursuit(t,dt,lvl){
+ const dx=state.x-t.x,dy=state.y-t.y,distance=Math.hypot(dx,dy);
+ if(distance<CAR.length+CAR.width*0.7){showPoliceArrest();return;}
+ const desired=Math.atan2(dy,dx),err=angleDiff(t.angle,desired);
+ t.steer+=(clamp(err*1.7,-CAR.maxWheelAngle*.85,CAR.maxWheelAngle*.85)-t.steer)*Math.min(1,dt*2.8);
+ const target=clamp(12*PPM,8*PPM,16*PPM);t.v+=clamp(target-t.v,-110*dt,55*dt);t.braking=false;
+ const half=CAR.wheelBase/2,SUB=2,h=dt/SUB;
+ for(let i=0;i<SUB;i++){
+  const prev={x:t.x,y:t.y,angle:t.angle},a0=t.angle;
+  const rearX=t.x-Math.cos(a0)*half,rearY=t.y-Math.sin(a0)*half;
+  const d=t.v*h,dA=(d/CAR.wheelBase)*Math.tan(t.steer);
+  t.angle=a0+dA;t.x=rearX+Math.cos(a0+dA/2)*d+Math.cos(t.angle)*half-Math.cos(a0)*half;
+  t.y=rearY+Math.sin(a0+dA/2)*d+Math.sin(t.angle)*half-Math.sin(a0)*half;
+  if(Math.hypot(state.x-t.x,state.y-t.y)<CAR.length+CAR.width*.7){showPoliceArrest();return;}
+  if(trafficBlocked(t,lvl)){t.x=prev.x;t.y=prev.y;t.angle=prev.angle;t.v=0;break;}
+ }
+ policeDispatch.sirenTimer-=dt;
+ if(policeDispatch.sirenTimer<=0){beep(Math.floor(performance.now()/550)%2?740:560,.11,'sawtooth',.045);policeDispatch.sirenTimer=.32;}
+}
 function updateTraffic(dt) {
 const lvl = LEVELS[levelIdx];
 updateFreeParking(dt);
@@ -706,6 +751,7 @@ if(freeMode&&freeTrafficQueue.length){
 }
 for(const t of traffic){
 if(t.parked)continue;
+if(t.police&&policeDispatch.active&&policeDispatch.target===t){updatePolicePursuit(t,dt,lvl);continue;}
 const ahead=aheadDistance(t,lvl);
 let target=t.base;
 if(ahead<40)target=0;else if(ahead<120)target=t.base*0.5;
@@ -774,7 +820,8 @@ if(!rt||(!rt.lane&&!rt.lanes))return[];
   if(obstacles.some(o=>polygonsCollide(carCorners(probe.x,probe.y,probe.angle),getRectCorners(o.x,o.y,o.w,o.h,o.angle||0))))continue;
   if([...traffic,...spawned].some(o=>Math.hypot(o.x-probe.x,o.y-probe.y)<CAR.length*1.7))continue;
   if(polygonsCollide(carCorners(probe.x,probe.y,probe.angle),carCorners(state.x,state.y,state.angle)))continue;
-  chosen={...probe,v:cfg.v*0.6,base:cfg.v*(0.9+Math.random()*0.2),wp:(i+1)%n,path};break;
+  const isPolice=freeMode&&spawned.length%4===0;
+  chosen={...probe,color:isPolice?'#f4f6f8':cfg.color,police:isPolice,v:cfg.v*0.6,base:cfg.v*(0.9+Math.random()*0.2),wp:(i+1)%n,path};break;
  }
  if(chosen)spawned.push(chosen);
 }
@@ -842,6 +889,7 @@ function showTrafficFineNotice(fine){
  trafficFineToast.style.display='block';trafficFineToastTimer=setTimeout(()=>{if(trafficFineToast)trafficFineToast.style.display='none';trafficFineToastTimer=0;},4200);
 }
 function stepPhysics(dt) {
+if(policeDispatch.arrested){policeDispatch.arrestTimer-=dt;if(policeDispatch.arrestTimer<=0)finishPoliceArrest();updateHud();return;}
 const lvl = LEVELS[levelIdx];
 if(freeMode)freeCitySignalElapsed+=Math.max(0,dt);
 if (state.hitCooldown > 0) state.hitCooldown -= dt;
@@ -2826,6 +2874,13 @@ const gas = keys.ArrowUp || keys.KeyW || touch.gas;
 const rev = keys.ArrowDown || keys.KeyS || touch.rev;
 return !!(touch.brake || keys.Space);
 }
+function drawPoliceCarOverlay2D(x,y,angle){
+ const pulse=Math.floor(performance.now()/180)%2===0;ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+ ctx.fillStyle='#1d4ed8';ctx.fillRect(-18,-5,CAR.length*.72,10);ctx.fillStyle='#f8fafc';ctx.font='bold 8px sans-serif';ctx.textAlign='center';ctx.fillText('POLICJA',-2,3);
+ ctx.fillStyle='#111827';ctx.fillRect(-7,-CAR.width/2-2,19,4);
+ ctx.fillStyle=pulse?'#2563eb':'#dc2626';ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=12;ctx.fillRect(-5,-CAR.width/2-4,8,5);
+ ctx.fillStyle=pulse?'#dc2626':'#2563eb';ctx.shadowColor=ctx.fillStyle;ctx.fillRect(4,-CAR.width/2-4,8,5);ctx.restore();
+}
 function drawCarBody2D(x, y, w, h, angle, color, isPlayer = false, steer = 0, brake = false, signal = 0, reverse = false) {
 ctx.save();ctx.translate(x,y);ctx.rotate(angle);
 const hl=w/2,hw=h/2;
@@ -2980,7 +3035,7 @@ ctx.lineTo(fx + Math.cos(a2) * lightLen, fy + Math.sin(a2) * lightLen);
 ctx.closePath(); ctx.fill();
 }
 }
-for(const t of traffic){const drawAt=(ox,oy)=>drawCarBody2D(t.x+ox,t.y+oy,CAR.length,CAR.width,t.angle,t.color,false,t.steer,!!t.braking,Math.abs(t.steer)>.15?Math.sign(t.steer):0);if(freeMode)drawFreeCopies2D(drawAt);else drawAt(0,0);}
+for(const t of traffic){const drawAt=(ox,oy)=>{drawCarBody2D(t.x+ox,t.y+oy,CAR.length,CAR.width,t.angle,t.color,false,t.steer,!!t.braking,Math.abs(t.steer)>.15?Math.sign(t.steer):0);if(t.police)drawPoliceCarOverlay2D(t.x+ox,t.y+oy,t.angle);};if(freeMode)drawFreeCopies2D(drawAt);else drawAt(0,0);}
 const px=freeMode?nearestFreeCopy(state.x,cam.x,FREE_W):state.x,py=freeMode?nearestFreeCopy(state.y,cam.y,FREE_H):state.y;drawCarBody2D(px,py,CAR.length,CAR.width,state.angle,playerPaint(),true,state.steer,computeBraking(),0,state.gear==='R');
 for (const [pid,p] of Object.entries(online.players)) if (pid!==online.id && p) { drawCarBody2D(p.x,p.y,CAR.length,CAR.width,p.angle,p.color||'#e879f9',false,0); ctx.save();ctx.fillStyle='#fff';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText(p.name||'Игрок',p.x,p.y-CAR.width);ctx.restore(); }
 drawPedestrians2D();
@@ -3052,7 +3107,7 @@ const playerX=freeMode?nearestFreeCopy(state.x,cam.x,FREE_W):state.x,playerY=fre
 const groups=[];
 if(rt){if(freeMode){for(const g0 of rt.groups){for(const tile of freeTileOffsets()){const x=g0.x+tile.x,y=g0.y+tile.y;if(!is3DInView(x,y,45,220))continue;const ox=tile.x,oy=tile.y;groups.push({...g0,x,y,specs:g0.specs.map(sp=>{const sx=sp.x+ox,sy=sp.y+oy;const cutawayAlpha=freeBuildingCutawayAlpha(sx,sy);return {...sp,x:sx,y:sy,...(sp.roof&&cutawayAlpha<1?{alpha:cutawayAlpha}:{})};})});}}}else{groups.push(...rt.groups);for(const p of rt.props)groups.push(p);}}
 const sigOf = (steer) => (Math.abs(steer) > 0.15 ? Math.sign(steer) : 0);
-for(const t of traffic){if(freeMode){for(const tile of freeTileOffsets()){const x=t.x+tile.x,y=t.y+tile.y;if(is3DInView(x,y,20,90))groups.push(makeCarGroup(x,y,t.angle,t.color,t.steer,!!t.braking,sigOf(t.steer)));}}else groups.push(makeCarGroup(t.x,t.y,t.angle,t.color,t.steer,!!t.braking,sigOf(t.steer)));}
+for(const t of traffic){const addPoliceGroup=(x,y)=>{const g=makeCarGroup(x,y,t.angle,t.police?'#f4f6f8':t.color,t.steer,!!t.braking,sigOf(t.steer));if(t.police){const c=Math.cos(t.angle),s=Math.sin(t.angle),at=(lx,ly)=>[x+lx*c-ly*s,y+lx*s+ly*c];const add=(lx,ly,color)=>{const p=at(lx,ly);g.specs.push({x:p[0],y:p[1],ang:t.angle,base:rectLocal(5,2.8),top:null,z0:36,z1:42,color});};add(-3,-7,'#2563eb');add(-3,7,Math.floor(performance.now()/180)%2?'#dc2626':'#2563eb');g.specs.push({x:x-8*c,y:y-8*s,ang:t.angle,base:rectLocal(25,1.6),top:null,z0:21,z1:23,color:'#1d4ed8'});}groups.push(g);};if(freeMode){for(const tile of freeTileOffsets()){const x=t.x+tile.x,y=t.y+tile.y;if(is3DInView(x,y,20,90))addPoliceGroup(x,y);}}else addPoliceGroup(t.x,t.y);}
 for(const [pid,p] of Object.entries(online.players))if(pid!==online.id&&p){const x=freeMode?nearestFreeCopy(p.x,cam.x,FREE_W):p.x,y=freeMode?nearestFreeCopy(p.y,cam.y,FREE_H):p.y;groups.push(makeCarGroup(x,y,p.angle,p.color||'#e879f9',0,false,0));}
 
 const braking = computeBraking();
@@ -3489,7 +3544,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeActiveFreeCitySignalController, getActiveFreeCitySignalState, detectActiveFreeCityRedLightViolation, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, dispatchPolice, showPoliceArrest, finishPoliceArrest, policeDispatch, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeActiveFreeCitySignalController, getActiveFreeCitySignalState, detectActiveFreeCityRedLightViolation, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

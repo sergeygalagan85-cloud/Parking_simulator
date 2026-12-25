@@ -39,7 +39,7 @@ const server = http.createServer((req, res) => {
       await page.route('https://unpkg.com/**', route => route.abort());
       const response = await page.goto('http://127.0.0.1:' + address.port + '/', { waitUntil: 'domcontentloaded' });
       assert.equal(response.status(), 200, profile.name + ': index.html must load');
-      await page.waitForFunction(() => document.querySelector('#brandName')?.textContent.includes(expectedVersion), null, { timeout: 10000 });
+      await page.waitForFunction(version => document.querySelector('#brandName')?.textContent.includes(version), expectedVersion, { timeout: 10000 });
       const canvas = page.locator('#gameCanvas');
       await canvas.waitFor({ state: 'visible' });
       const canvasBox = await canvas.boundingBox();

@@ -3293,7 +3293,7 @@ else if (e.code === 'Minus' || e.code === 'NumpadSubtract') zoomOut();
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 window.addEventListener('blur', resetInput);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { resetInput(); if (engineGain) engineGain.gain.value = 0; lastTime=performance.now(); acc=0; } else { lastTime=performance.now(); acc=0; requestAnimationFrame(frame); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { resetInput(); if (engineGain) engineGain.gain.value = 0; lastTime=performance.now(); acc=0; } else { lastTime=performance.now(); acc=0; scheduleFrame(); } });
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) b.blur(); });
 function bindPedal(btn, key) {
 const on = (e) => { e.preventDefault(); touch[key] = true; btn.classList.add('pressed'); try { btn.setPointerCapture(e.pointerId); } catch (err) {} };
@@ -3372,8 +3372,11 @@ setText(dom.statusText, text);
 // 21. ИГРОВОЙ ЦИКЛ
 let lastTime = performance.now();
 let acc = 0;
+let frameRequestPending=false;
 const FIXED_DT = 1 / 60;
+function scheduleFrame(){if(!frameRequestPending&&!document.hidden){frameRequestPending=true;requestAnimationFrame(frame);}}
 function frame(now) {
+frameRequestPending=false;
 if(document.hidden)return;
 const dt = Math.min(0.1, (now - lastTime) / 1000);
 lastTime = now;
@@ -3388,7 +3391,7 @@ steps++;
 if (steps === 4) acc = 0;
 updateSparks(dt);
 render();
-if(!document.hidden)requestAnimationFrame(frame);
+scheduleFrame();
 }
 
  // 21a. ПЕШЕХОДЫ И ОНЛАЙН-СОРЕВНОВАНИЕ
@@ -3536,7 +3539,7 @@ buildLevelButtons();
 setDifficulty('normal');
 resizeView();
 loadLevel(0);
-requestAnimationFrame(frame);
+scheduleFrame();
 
 // Разблокировка звука по первому взаимодействию
 const unlockAudio = () => { ensureAudio(); if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {}); window.removeEventListener('pointerdown', unlockAudio); window.removeEventListener('keydown', unlockAudio); };

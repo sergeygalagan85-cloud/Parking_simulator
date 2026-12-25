@@ -48,6 +48,23 @@ test('в сборке 7 обычных уровней и CAMPAIGN_COUNT совп
   assert.strictEqual(LEVELS.length, 7);
 });
 
+test('2D-рендер свободного города рисует только тайлы в пределах видимой области', () => {
+  game.loadFreeMode();
+  const original = { x: game.cam.x, y: game.cam.y, scale: game.cam.scale };
+  for (const scale of [0.25, 0.6, 1, 2]) {
+    game.cam.scale = scale;
+    const tiles = game.visibleFreeTileOffsets2D();
+    assert.ok(tiles.length > 0, 'видимая область не содержит ни одного тайла');
+    assert.ok(tiles.length < 25, 'отрисовка по-прежнему перебирает все 25 тайлов');
+    const centerX = Math.round(game.cam.x / 1280) * 1280;
+    const centerY = Math.round(game.cam.y / 760) * 760;
+    assert.ok(tiles.some(t => Math.abs(t.x-centerX)<=1280 && Math.abs(t.y-centerY)<=760),
+      'рядом с камерой отсутствует копия города');
+  }
+  Object.assign(game.cam, original);
+  game.leaveFreeModeIfNeeded();
+});
+
 test('прозрачность зданий одинакова по порогу и значению в 2D и 3D', () => {
   game.loadFreeMode();
   assert.strictEqual(game.freeBuildingCutawayAlpha(game.state.x,game.state.y),0.18,'рядом с игроком крыша должна быть прозрачной');

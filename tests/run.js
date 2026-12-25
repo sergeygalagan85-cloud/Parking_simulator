@@ -596,6 +596,20 @@ test('польский taryfikator: превышение скорости воз
  assert.strictEqual(result.ticket,null);
 });
 
+test('полицейский патруль вызывается один раз, получает цель и завершает арест со сбросом штрафных баллов',()=>{
+ game.loadFreeMode();
+ const bots=game.traffic();
+ assert.ok(bots.length>0,'в свободном городе должны быть машины для патруля');
+ assert.strictEqual(game.dispatchPolice('тестовый вызов'),true,'первый вызов должен отправить патруль');
+ assert.strictEqual(game.policeDispatch.active,true);
+ assert.ok(game.policeDispatch.target&&game.policeDispatch.target.police,'целевая машина должна получить полицейскую раскраску');
+ assert.strictEqual(game.dispatchPolice('повторный вызов'),false,'повторный вызов не должен создавать второй патруль');
+ game.progress.cityPenaltyPoints=12;
+ game.finishPoliceArrest();
+ assert.strictEqual(game.policeDispatch.active,false,'после ареста погоня должна завершиться');
+ assert.strictEqual(game.progress.cityPenaltyPoints,0,'после ареста серия штрафных баллов должна сбрасываться');
+ game.leaveFreeModeIfNeeded();
+});
 test('светофоры действующего свободного города чередуют оси, жёлтый, all-red и пешеходную фазу',()=>{
  const c=game.makeActiveFreeCitySignalController();
  assert.strictEqual(c.cycleSeconds,28,'длительность полного цикла должна быть стабильной');

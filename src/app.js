@@ -3293,7 +3293,7 @@ else if (e.code === 'Minus' || e.code === 'NumpadSubtract') zoomOut();
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 window.addEventListener('blur', resetInput);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { resetInput(); if (engineGain) engineGain.gain.value = 0; lastTime=performance.now(); acc=0; } else { lastTime=performance.now(); acc=0; scheduleFrame(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { resetInput(); if (engineGain) engineGain.gain.value = 0; lastTime=performance.now(); acc=0; lastRenderAt=0; } else { lastTime=performance.now(); acc=0; lastRenderAt=0; scheduleFrame(); } });
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button'); if (b) b.blur(); });
 function bindPedal(btn, key) {
 const on = (e) => { e.preventDefault(); touch[key] = true; btn.classList.add('pressed'); try { btn.setPointerCapture(e.pointerId); } catch (err) {} };
@@ -3375,6 +3375,8 @@ let acc = 0;
 let frameRequestPending=false;
 const FIXED_DT = 1 / 60;
 function scheduleFrame(){if(!frameRequestPending&&!document.hidden){frameRequestPending=true;requestAnimationFrame(frame);}}
+const MOBILE_RENDER_INTERVAL_MS = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 1000/30 : 0;
+let lastRenderAt = 0;
 function frame(now) {
 frameRequestPending=false;
 if(document.hidden)return;
@@ -3390,7 +3392,7 @@ steps++;
 }
 if (steps === 4) acc = 0;
 updateSparks(dt);
-render();
+if(!MOBILE_RENDER_INTERVAL_MS || now-lastRenderAt>=MOBILE_RENDER_INTERVAL_MS){render();lastRenderAt=now;}
 scheduleFrame();
 }
 

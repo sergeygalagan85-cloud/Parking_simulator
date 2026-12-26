@@ -380,6 +380,22 @@ test('прототип одного квартала соединяет четы
     'нельзя создавать квартал без места для прямых соединений');
 });
 
+test('аудит проверяет все восемь швов квартала и обнаруживает смещение любой границы', () => {
+  for(const origin of [[100,200],[-850,-420]]){
+    const quarter=game.makeFreeCityQuarterPrototype(origin,2400,2200,600,120);
+    const audit=game.makeFreeCityQuarterJoinAudit(quarter);
+    assert.strictEqual(audit.passed,true,'швы квартала не прошли геометрический аудит: '+JSON.stringify(audit.errors));
+    assert.strictEqual(audit.checkedJoins,8,'должны проверяться все четыре угла с двух сторон');
+    assert.ok(audit.joins.every(join=>join.profilePoints>=10&&join.maxError<=.01&&join.offsetError<=.01),
+      'каждая граница профиля должна совпадать без щелей и ступенек');
+  }
+  const broken=game.makeFreeCityQuarterPrototype([0,0],2400,2200,600,120);
+  broken.joins[0]={...broken.joins[0],segmentSection:broken.joins[0].segmentSection.map((p,i)=>i===0?[p[0]+2,p[1]]:p)};
+  const audit=game.makeFreeCityQuarterJoinAudit(broken);
+  assert.strictEqual(audit.passed,false,'аудит должен выявить искусственно внесённый разрыв');
+  assert.ok(audit.errors.length>0,'аудит должен вернуть понятный список проблемных швов');
+});
+
 test('внутренняя планировка квартала сохраняет здания вне пешеходных осей и площади', () => {
   const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
   const plan=quarter.interior;

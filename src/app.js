@@ -16,7 +16,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v84';
+ const VERSION = 'v85';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1579,6 +1579,36 @@ function makeFreeCityQuarterPrototype(origin=[0,0],width=2400,height=2200,armLen
   return Math.abs(bayT-drivewayT)>=FREE_PARK_LENGTH;
  });
  return {origin:origin.slice(),width,height,armLength,cornerRadius,nodes,roads,block,joins,interior};
+}
+// Проверка каждого шва квартала по всем границам профиля: асфальт,
+// парковочная полоса, бордюр и тротуар. Проверяем симметричное ближайшее
+// соответствие точек, а не только совпадение отсортированного набора координат.
+function makeFreeCityQuarterJoinAudit(quarter,tolerance=0.01){
+ if(!quarter||!Array.isArray(quarter.roads)||!Array.isArray(quarter.nodes)||
+  !Array.isArray(quarter.joins)||!(tolerance>=0)||!Number.isFinite(tolerance))
+  throw new Error('Для аудита швов нужна полная модель квартала и допустимая погрешность');
+ const joins=quarter.joins.map(join=>{
+  const road=quarter.roads.find(r=>r.id===join.road);
+  const node=quarter.nodes.find(n=>n.id===join.node);
+  const approach=node&&node.geometry.roads.find(r=>r.id===join.approach);
+  if(!road||!node||!approach)return {id:join.road+'/'+join.node,passed:false,error:'Не найден участок или подход'};
+  const segment=join.segmentEnd==='start'?road.geometry.startSection:road.geometry.endSection;
+  const junction=approach.startSection;
+  const offsetsA=road.geometry.sectionOffsets||[],offsetsB=approach.sectionOffsets||[];
+  if(segment.length!==junction.length||offsetsA.length!==offsetsB.length)
+   return {id:join.road+'/'+join.node,passed:false,error:'Разное число границ поперечного профиля'};
+  const nearest=(points,targets)=>points.map(p=>Math.min(...targets.map(q=>Math.hypot(p[0]-q[0],p[1]-q[1]))));
+  const distances=[...nearest(segment,junction),...nearest(junction,segment)];
+  const maxError=Math.max(0,...distances);
+  const offsetError=Math.max(0,...offsetsA.map((v,i)=>Math.abs(v-offsetsB[i])));
+  const passed=maxError<=tolerance&&offsetError<=tolerance;
+  return {id:join.road+'/'+join.node,road:join.road,node:join.node,approach:join.approach,
+   segmentEnd:join.segmentEnd,profilePoints:segment.length,maxError,offsetError,passed,
+   error:passed?null:'Граница профиля имеет разрыв или смещение'};
+ });
+ return {passed:joins.length===8&&joins.every(join=>join.passed),tolerance,
+  expectedJoins:8,checkedJoins:joins.length,joins,
+  errors:joins.filter(join=>!join.passed).map(join=>join.id+': '+join.error)};
 }
 function makeFreeCityCrosswalkPolygon(crosswalk){
  const dx=crosswalk.b[0]-crosswalk.a[0],dy=crosswalk.b[1]-crosswalk.a[1],length=Math.hypot(dx,dy);
@@ -3687,7 +3717,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, dispatchPolice, showPoliceArrest, finishPoliceArrest, updatePolicePursuit, policeDispatch, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, freeCitySignalHeadLayout, freeCitySignalFacePolygon, makeActiveFreeCitySignalController, getActiveFreeCitySignalState, updateSignalCrossingPedestrian, detectActiveFreeCityRedLightViolation, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityIntersectionMarkings, freeCityStaticMarkingGeometry, makeFreeCityCrosswalkPolygon, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, dispatchPolice, showPoliceArrest, finishPoliceArrest, updatePolicePursuit, policeDispatch, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, freeCitySignalHeadLayout, freeCitySignalFacePolygon, makeActiveFreeCitySignalController, getActiveFreeCitySignalState, updateSignalCrossingPedestrian, detectActiveFreeCityRedLightViolation, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityIntersectionMarkings, freeCityStaticMarkingGeometry, makeFreeCityCrosswalkPolygon, makeFreeCityQuarterPrototype, makeFreeCityQuarterJoinAudit, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

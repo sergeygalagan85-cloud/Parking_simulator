@@ -143,7 +143,8 @@
 @media(max-width:740px){.top-speed{order:2;min-width:116px;padding:3px 10px}.top-speed strong{font-size:34px}.brand{order:1}.levels{order:4}}
 </style>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-</head>\n<body>
+</head>
+<body>
 <header>
  <div class="brand">
  <span id="brandName">C5 Aircross</span>
@@ -3977,7 +3978,9 @@ get viewW() { return viewW; }, get viewH() { return viewH; }, get viewMode() { r
 };
 }
 })();
-</script>\n\n<script>
+</script>
+
+<script>
 if ('serviceWorker' in navigator) {
   let refreshing = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -3998,4 +4001,6 @@ if ('serviceWorker' in navigator) {
     if (document.visibilityState === 'visible') checkAppUpdate();
   });
 }
-</script>\n</body>\n</html>\n
+</script>
+</body>
+</html>

@@ -1918,7 +1918,7 @@ function makeFreeCityQuarterPreviewWorld(quarters){
  const parkingSlots=unique(worlds.map(w=>w.parkingSlots),p=>polygonKey(p.polygon),'slot');
  const buildings=worlds.flatMap((w,i)=>w.buildings.map(b=>({...b,id:'q'+i+'-'+b.id})));
  const pedestrianRoutes=unique(worlds.map(w=>w.pedestrianRoutes),r=>lineKey(r.points),'pedestrian');
- const trafficRoutes=unique(worlds.map(w=>w.trafficRoutes),r=>lineKey(r.points),'traffic');
+ const trafficRoutes=unique(worlds.map(w=>w.trafficRoutes),r=>r.points.map(pointKey).join('|'),'traffic');
  const allPoints=[...surfaces.flatMap(s=>s.polygon),...buildings.flatMap(b=>b.polygon)];
  const bounds={left:Math.min(...allPoints.map(p=>p[0])),top:Math.min(...allPoints.map(p=>p[1])),
   right:Math.max(...allPoints.map(p=>p[0])),bottom:Math.max(...allPoints.map(p=>p[1]))};

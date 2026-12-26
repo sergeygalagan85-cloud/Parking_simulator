@@ -1179,12 +1179,13 @@ test('полиция не создаёт дубликаты и после аре
 
 test('пешеходы свободного города ходят по своим тротуарам без циклического пересечения дорог', () => {
   game.loadFreeMode();
-  assert.strictEqual(game.pedestrians.length, 6, 'четыре дворовых пешехода и два переходящих по зебрам');
+  assert.strictEqual(game.pedestrians.length, 3, 'не более трёх пешеходов одновременно');
   const courtyardPedestrians=game.pedestrians.filter(p=>p.cityRoute);
   const speeds=courtyardPedestrians.map(p=>p.citySpeed);
-  assert.strictEqual(new Set(speeds).size,4,'скорости пешеходов должны различаться');
+  assert.strictEqual(courtyardPedestrians.length,2,'должно быть два пешехода во дворах');
+  assert.strictEqual(new Set(speeds).size,2,'скорости пешеходов должны различаться');
   const routes=courtyardPedestrians.map(p=>p.cityRoute);
-  assert.strictEqual(new Set(routes).size,4,'у кварталов должны быть независимые маршруты');
+  assert.strictEqual(new Set(routes).size,2,'дворовые пешеходы должны иметь независимые маршруты');
   for(const route of routes)for(let i=0;i<route.length-1;i++){
     const a=route[i],b=route[i+1];
     const crossesCentralRoad=(Math.min(a[0],b[0])<586&&Math.max(a[0],b[0])>694)||(Math.min(a[1],b[1])<326&&Math.max(a[1],b[1])>434);
@@ -1195,7 +1196,7 @@ test('пешеходы свободного города ходят по сво�
 
 test('пешеходы свободного города ходят по тротуарам и переходят только по зебрам', () => {
   game.loadFreeMode();
-  assert.strictEqual(game.pedestrians.length, 6, 'четыре дворовых пешехода и два пешехода у зебр');
+  assert.strictEqual(game.pedestrians.length, 3, 'в компактной сцене не более трёх пешеходов');
   assert.ok(game.pedestrians.filter(p=>p.cityRoute).every(p=>p.citySpeed>=4&&p.citySpeed<=8), 'скорость дворовых пешеходов вне разумного диапазона');
   assert.strictEqual(game.traffic().filter(t=>!t.parked).length, 1, 'первая машина должна появляться сразу, остальные позже');
   game.stepPhysics(9);
@@ -1215,8 +1216,8 @@ test('пешеходы свободного города ходят по тро�
     assert.strictEqual(game.pedestrianHit(p.x, p.y, 0), true, 'контакт пешехода с машиной не определяется');
   }
   const crossingPedestrians=game.pedestrians.filter(p=>p.signalCrossing);
-  assert.strictEqual(crossingPedestrians.length,2,'должно быть два редких перехода через уличные зебры');
-  assert.ok(crossingPedestrians.every(p=>p.signalCrossing.completed),'за 60 секунд оба пешехода должны завершить безопасный переход');
+  assert.strictEqual(crossingPedestrians.length,1,'должен быть один редкий пешеходный переход через уличную зебру');
+  assert.ok(crossingPedestrians.every(p=>p.signalCrossing.completed),'за 60 секунд пешеход должен завершить безопасный переход');
   assert.ok(crossingPedestrians.every(p=>Math.abs(p.y-p.signalCrossing.end[1])<1e-6),'пешеход не дошёл до противоположного тротуара');
   for (const want of [0, 1, 2]) {
     for (let k = 0; k < 3 && game.viewMode !== want; k++) game.cycleView();

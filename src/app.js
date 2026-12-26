@@ -16,7 +16,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v83';
+ const VERSION = 'v84';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -3526,11 +3526,8 @@ scheduleFrame();
  const routeLength=route=>route.slice(0,-1).reduce((sum,a,i)=>sum+Math.hypot(route[i+1][0]-a[0],route[i+1][1]-a[1]),0);
  const pedestrians=[
   {x:120,y:112,angle:0,cityRoute:freePedRoutes[0],cityRouteLength:routeLength(freePedRoutes[0]),cityDistance:0,citySpeed:5.2,cityPause:0,cityPauseDuration:22},
-  {x:1150,y:150,angle:Math.PI/2,cityRoute:freePedRoutes[1],cityRouteLength:routeLength(freePedRoutes[1]),cityDistance:95,citySpeed:7.1,cityPause:5,cityPauseDuration:31},
   {x:558,y:540,angle:Math.PI/2,cityRoute:freePedRoutes[2],cityRouteLength:routeLength(freePedRoutes[2]),cityDistance:245,citySpeed:4.6,cityPause:12,cityPauseDuration:27},
-  {x:730,y:608,angle:Math.PI,cityRoute:freePedRoutes[3],cityRouteLength:routeLength(freePedRoutes[3]),cityDistance:390,citySpeed:6.3,cityPause:19,cityPauseDuration:35},
-  {x:479.5,y:319,angle:Math.PI/2,waiting:true,signalCrossing:{start:[479.5,319],end:[479.5,429],speed:15.5,delay:4,progress:0,started:false,completed:false}},
-  {x:799.5,y:429,angle:-Math.PI/2,waiting:true,signalCrossing:{start:[799.5,429],end:[799.5,319],speed:15.5,delay:21,progress:0,started:false,completed:false}}
+  {x:479.5,y:319,angle:Math.PI/2,waiting:true,signalCrossing:{start:[479.5,319],end:[479.5,429],speed:15.5,delay:4,progress:0,started:false,completed:false}}
  ];
  let pedestrianClock=0;
  function updateSignalCrossingPedestrian(p,dt,signal,clock){

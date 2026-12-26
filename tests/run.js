@@ -1136,9 +1136,11 @@ test('пешеходы свободного города ходят по тро�
   assert.strictEqual(game.traffic().filter(t=>!t.parked).length, 2, 'вторая машина должна появиться с задержкой');
   assert.ok(586-511>=CAR.length/2&&768-694>=CAR.length/2, 'горизонтальные зебры расположены слишком близко к перекрёстку');
   assert.ok(326-251>=CAR.length/2&&508-434>=CAR.length/2, 'вертикальные зебры расположены слишком близко к перекрёстку');
-  const appSource = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
-  assert.ok(appSource.includes('const zebraAcrossHorizontal=(x)=>{for(let i=0;i<8;i++){const yy=332+i*12;line([[x,yy],[x+63,yy]]'), 'зебра на горизонтальной дороге не повёрнута вдоль дороги');
-  assert.ok(appSource.includes('const zebraAcrossVertical=(y)=>{for(let i=0;i<8;i++){const xx=592+i*12;line([[xx,y],[xx,y+63]]'), 'зебра на вертикальной дороге не повёрнута вдоль дороги');
+  const markingGeometry=game.freeCityStaticMarkingGeometry();
+  const horizontalCrossings=markingGeometry.zebraStripes.filter(s=>Math.abs(s[1][0]-s[0][0])===63&&s[1][1]===s[0][1]);
+  const verticalCrossings=markingGeometry.zebraStripes.filter(s=>s[1][0]===s[0][0]&&Math.abs(s[1][1]-s[0][1])===63);
+  assert.strictEqual(horizontalCrossings.length,16,'две горизонтальные зебры должны содержать по восемь полос');
+  assert.strictEqual(verticalCrossings.length,16,'две вертикальные зебры должны содержать по восемь полос');
   const buildings = game.freeCity.obstacles.filter(o => o.type === 'building');
   for (let i = 0; i < Math.round(60 / DT); i++) game.stepPhysics(DT);
   for (const p of game.pedestrians.filter(p=>p.cityRoute)) {
@@ -1207,7 +1209,7 @@ for (let i = 0; i < LEVELS.length; i++) {
   for (let f = 0; f < frames; f++) {
     game.stepPhysics(DT);
     cars.forEach((t, k) => {
-      const mm = m[k];
+      const mm = m[k] || (m[k] = { maxBlocked: 0, respawns: 0, maxDev: 0, prevX: null, prevY: null });
       mm.maxBlocked = Math.max(mm.maxBlocked, t.blockedT || 0);
       if (mm.prevX !== null && Math.hypot(t.x - mm.prevX, t.y - mm.prevY) > 15) mm.respawns++;
       mm.prevX = t.x; mm.prevY = t.y;

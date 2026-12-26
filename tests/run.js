@@ -908,6 +908,58 @@ test('четыре подхода перекрёстка сохраняют по
     }
   }
 });
+test('разметка перекрёстка останавливается перед зебрами и не проходит поперёк другой дороги', () => {
+  const center=[500,400],node=game.makeFreeCityIntersection(center,700,120,16);
+  const markings=game.makeFreeCityIntersectionMarkings(node);
+  const lane=markings.filter(m=>m.kind==='lane-boundary');
+  const stops=markings.filter(m=>m.kind==='stop-line');
+  assert.strictEqual(lane.length,20,'на четырёх подходах должны быть по пять продольных границ');
+  assert.strictEqual(stops.length,4,'у каждого подхода должна быть своя стоп-линия');
+  const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const intersects=(a,b,c,d)=>{
+    const cross=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
+    const x1=cross(a,b,c),x2=cross(a,b,d),x3=cross(c,d,a),x4=cross(c,d,b);
+    return ((x1>1e-7&&x2< -1e-7)||(x1< -1e-7&&x2>1e-7))&&
+      ((x3>1e-7&&x4< -1e-7)||(x3< -1e-7&&x4>1e-7));
+  };
+  const inPolygon=(p,poly)=>{
+    let inside=false;
+    for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+      const a=poly[i],b=poly[j];
+      if(((a[1]>p[1])!==(b[1]>p[1]))&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])inside=!inside;
+    }
+    return inside;
+  };
+  for(const marking of lane){
+    const road=node.roads.find(r=>r.id===marking.approach);
+    assert.ok(distance(marking.points[0],road.start)<1e-6,'линия должна начинаться на внешней границе подхода');
+    assert.ok(distance(marking.points[1],road.end)>node.carriagewayHalfWidth,
+      'продольная линия не должна доходить до центра перекрёстка');
+    for(const crossing of node.crosswalks){
+      const polygon=game.makeFreeCityCrosswalkPolygon(crossing);
+      assert.ok(!inPolygon(marking.points[1],polygon),'конец линии попал на зебру');
+      for(let i=0;i<polygon.length;i++)
+        assert.ok(!intersects(marking.points[0],marking.points[1],polygon[i],polygon[(i+1)%polygon.length]),
+          'продольная разметка пересекает зебру или поперечный подход');
+    }
+  }
+  for(const stop of stops){
+    const road=node.roads.find(r=>r.id===stop.approach);
+    const crosswalk=node.crosswalks.find(c=>c.id===stop.approach);
+    assert.ok(crosswalk,'для стоп-линии нет соответствующей зебры');
+    assert.strictEqual(stop.points.length,2);
+    assert.ok(stop.points.every(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])));
+    const midpoint=[(stop.points[0][0]+stop.points[1][0])/2,(stop.points[0][1]+stop.points[1][1])/2];
+    const c=game.makeFreeCityCrosswalkPolygon(crosswalk);
+    assert.ok(!inPolygon(midpoint,c),'стоп-линия должна находиться перед зеброй');
+    assert.ok(Math.abs(distance(stop.points[0],stop.points[1])-2*node.carriagewayHalfWidth)<1e-6,
+      'стоп-линия должна перекрывать только ширину проезжей части');
+    for(const other of stops.filter(m=>m!==stop)){
+      assert.ok(!intersects(stop.points[0],stop.points[1],other.points[0],other.points[1]),
+        'стоп-линии разных подходов не должны пересекаться в центре узла');
+    }
+  }
+});
 test('скругление угла улицы сохраняет радиус и касательность на всех четырёх поворотах', () => {
   const cases=[
     [[0,0],[1000,0],[1000,1000]],

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v74 — Парковка игрока</title>
+<title>Парковка C5 Aircross v75 — Парковка игрока</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -257,7 +257,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v74';
+ const VERSION = 'v75';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -1607,6 +1607,34 @@ function makeFreeCityIntersection(center,armLength=600,curbRadius=120,samples=12
  return {center:[x,y],armLength,carriagewayHalfWidth:half,roads,corners,cornerProfiles,crosswalks,parkingSetbacks,carriagewayArms};
 
 }
+// Разметка подходов к перекрёстку. Каждая продольная линия заканчивается
+// перед зеброй; стоп-линия строится поперёк только своего подхода.
+function makeFreeCityIntersectionMarkings(intersection){
+ if(!intersection||!Array.isArray(intersection.roads)||!Array.isArray(intersection.crosswalks))
+  throw new Error('Геометрия перекрёстка для разметки неполная');
+ const half=intersection.carriagewayHalfWidth;
+ const crosswalkHalf=intersection.crosswalks[0]?.depth/2;
+ if(!(half>0)||!(crosswalkHalf>0))throw new Error('Ширина проезжей части или зебры некорректна');
+ const stopDistance=half+2*crosswalkHalf+12;
+ if(!(stopDistance<intersection.armLength))throw new Error('Недостаточная длина подхода для стоп-линии');
+ const markings=[];
+ for(const road of intersection.roads){
+  const dx=road.end[0]-road.start[0],dy=road.end[1]-road.start[1];
+  const length=Math.hypot(dx,dy);
+  if(Math.abs(length-intersection.armLength)>1e-6)throw new Error('Длина подхода не совпадает с геометрией узла');
+  const ux=dx/length,uy=dy/length,nx=-uy,ny=ux;
+  const t=(length-stopDistance)/length;
+  road.laneBoundaries.forEach((boundary,index)=>{
+   const a=boundary[0],b=boundary[1];
+   const end=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+   markings.push({id:road.id+'-approach-lane-'+index,kind:'lane-boundary',approach:road.id,points:[a.slice(),end]});
+  });
+  const stopCenter=[road.end[0]-ux*stopDistance,road.end[1]-uy*stopDistance];
+  markings.push({id:road.id+'-stop-line',kind:'stop-line',approach:road.id,
+   points:[[stopCenter[0]-nx*half,stopCenter[1]-ny*half],[stopCenter[0]+nx*half,stopCenter[1]+ny*half]]});
+ }
+ return markings;
+}
 // Разметка параллельных мест внутри двух уличных парковочных полос.
 function makeFreeCityStreetParking(road,slotsPerSide=4){
  if(!road||!Array.isArray(road.start)||!Array.isArray(road.end)||!Number.isInteger(slotsPerSide)||slotsPerSide<1)throw new Error('Параметры уличной парковки заданы некорректно');
@@ -2249,6 +2277,9 @@ function makeFreeCityQuarterRuntime(quarter){
    crossings.push({id:node.id+'-'+c.id,kind:'street-crossing',polygon,depth:c.depth});
    addSurface(node.id+'-'+c.id+'-crossing','crossing',polygon);
   });
+  markings.push(...makeFreeCityIntersectionMarkings(g).map(marking=>({
+   ...marking,id:node.id+'-'+marking.id
+  })));
   noParkingZones.push(...g.parkingSetbacks.map(z=>({id:node.id+'-'+z.id,polygon:z.polygon})));
  }
  const interior=quarter.interior;
@@ -3822,7 +3853,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, dispatchPolice, showPoliceArrest, finishPoliceArrest, policeDispatch, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeActiveFreeCitySignalController, getActiveFreeCitySignalState, updateSignalCrossingPedestrian, detectActiveFreeCityRedLightViolation, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, dispatchPolice, showPoliceArrest, finishPoliceArrest, policeDispatch, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeActiveFreeCitySignalController, getActiveFreeCitySignalState, updateSignalCrossingPedestrian, detectActiveFreeCityRedLightViolation, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityIntersectionMarkings, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

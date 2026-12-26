@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v85 — Парковка игрока</title>
+<title>Парковка C5 Aircross v86 — Парковка игрока</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -267,7 +267,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v85';
+ const VERSION = 'v86';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -2141,6 +2141,44 @@ function makeFreeCityCrossingStripePolygons(polygon){
 }
 // Изолированный 2D-preview квартала: не меняет активную карту и использует
 // исключительно канонические полигоны runtime.
+// Собирает preview соседних кварталов как единую уличную сеть.
+// Совпадающие граничные улицы/узлы и их геометрия учитываются один раз.
+function makeFreeCityQuarterPreviewWorld(quarters){
+ if(!Array.isArray(quarters)||quarters.length<2)throw new Error('Для preview нужны минимум два соседних квартала');
+ const worlds=quarters.map(makeFreeCityQuarterRuntime);
+ const pointKey=p=>p.map(v=>Math.round(v*1e4)/1e4).join(',');
+ const polygonKey=poly=>poly.map(pointKey).sort().join('|');
+ const lineKey=points=>{
+  const a=points.map(pointKey).join('|'),b=points.slice().reverse().map(pointKey).join('|');
+  return a<b?a:b;
+ };
+ const unique=(items,keyOf,prefix)=>{
+  const seen=new Set(),out=[];
+  for(let wi=0;wi<items.length;wi++)for(const item of items[wi]){
+   const key=keyOf(item);
+   if(seen.has(key))continue;
+   seen.add(key);out.push({...item,id:prefix+'-'+out.length+'-'+item.id});
+  }
+  return out;
+ };
+ const roads=unique(worlds.map(w=>w.roads),r=>lineKey([r.geometry.start,r.geometry.end]),'road');
+ const nodes=unique(worlds.map(w=>w.nodes),n=>pointKey(n.center),'node');
+ const surfaces=unique(worlds.map(w=>w.surfaces),s=>polygonKey(s.polygon),'surface');
+ const markings=unique(worlds.map(w=>w.markings),m=>lineKey(m.points),'marking');
+ const crossings=unique(worlds.map(w=>w.crossings),c=>polygonKey(c.polygon),'crossing');
+ const parkingSlots=unique(worlds.map(w=>w.parkingSlots),p=>polygonKey(p.polygon),'slot');
+ const buildings=worlds.flatMap((w,i)=>w.buildings.map(b=>({...b,id:'q'+i+'-'+b.id})));
+ const pedestrianRoutes=unique(worlds.map(w=>w.pedestrianRoutes),r=>lineKey(r.points),'pedestrian');
+ const trafficRoutes=unique(worlds.map(w=>w.trafficRoutes),r=>r.points.map(pointKey).join('|'),'traffic');
+ const allPoints=[...surfaces.flatMap(s=>s.polygon),...buildings.flatMap(b=>b.polygon)];
+ const bounds={left:Math.min(...allPoints.map(p=>p[0])),top:Math.min(...allPoints.map(p=>p[1])),
+  right:Math.max(...allPoints.map(p=>p[0])),bottom:Math.max(...allPoints.map(p=>p[1]))};
+ return {bounds,roads,nodes,surfaces,markings,crossings,parkingSlots,buildings,
+  pedestrianRoutes,trafficRoutes,quarterCount:quarters.length,
+  sharedRoadCount:worlds.reduce((n,w)=>n+w.roads.length,0)-roads.length,
+  sharedNodeCount:worlds.reduce((n,w)=>n+w.nodes.length,0)-nodes.length,
+  sourceQuarters:quarters};
+}
 function makeFreeCityQuarterPreviewTransform(world,width,height,padding=20){
  if(!world||!world.bounds||!(width>0)||!(height>0)||padding<0||padding*2>=Math.min(width,height))
   throw new Error('Для масштабирования preview нужны границы мира и размер viewport');
@@ -3968,7 +4006,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, dispatchPolice, showPoliceArrest, finishPoliceArrest, updatePolicePursuit, policeDispatch, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, freeCitySignalHeadLayout, freeCitySignalFacePolygon, makeActiveFreeCitySignalController, getActiveFreeCitySignalState, updateSignalCrossingPedestrian, detectActiveFreeCityRedLightViolation, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityIntersectionMarkings, freeCityStaticMarkingGeometry, makeFreeCityCrosswalkPolygon, makeFreeCityQuarterPrototype, makeFreeCityQuarterJoinAudit, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, dispatchPolice, showPoliceArrest, finishPoliceArrest, updatePolicePursuit, policeDispatch, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, freeCitySignalHeadLayout, freeCitySignalFacePolygon, makeActiveFreeCitySignalController, getActiveFreeCitySignalState, updateSignalCrossingPedestrian, detectActiveFreeCityRedLightViolation, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityIntersectionMarkings, freeCityStaticMarkingGeometry, makeFreeCityCrosswalkPolygon, makeFreeCityQuarterPrototype, makeFreeCityQuarterJoinAudit, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, makeFreeCityQuarterPreviewWorld, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

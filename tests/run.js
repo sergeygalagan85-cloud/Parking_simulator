@@ -771,6 +771,7 @@ test('preview двух соседних кварталов объединяет 
  assert.strictEqual(world.sharedNodeCount,2,'два угловых узла общей границы должны объединиться');
  assert.strictEqual(world.roads.length,7,'две соседние сетки должны иметь семь уникальных участков улиц');
  assert.strictEqual(world.nodes.length,6,'две соседние сетки должны иметь шесть уникальных узлов');
+ assert.strictEqual(world.trafficRoutes.length,96,'нужно убрать дублирующие маршруты узлов, но сохранить встречные направления');
  const roadKeys=world.roads.map(r=>{
   const p=[r.geometry.start,r.geometry.end].map(v=>v.map(n=>Math.round(n*1e4)/1e4).join(','));
   return p.sort().join('|');

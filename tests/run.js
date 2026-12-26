@@ -1159,6 +1159,24 @@ test('свободный городской трафик не пересекае
   game.leaveFreeModeIfNeeded();
 });
 
+
+test('полиция не создаёт дубликаты и после ареста возвращает патруль в обычный трафик', () => {
+  game.loadFreeMode();
+  const cars=game.traffic().filter(t=>!t.parked);
+  assert.ok(cars.length>0,'для вызова полиции нужна обычная машина трафика');
+  assert.strictEqual(game.dispatchPolice('test'),true,'первый вызов полиции должен назначить патруль');
+  const patrol=game.policeDispatch.target;
+  assert.ok(patrol&&patrol.police,'патруль не получил статус полиции');
+  assert.strictEqual(game.dispatchPolice('повторное нарушение'),false,'повторный вызов не должен создавать второй патруль');
+  assert.strictEqual(game.traffic().filter(t=>t.police).length,1,'одновременно допускается только один патруль');
+  game.finishPoliceArrest();
+  assert.strictEqual(game.policeDispatch.active,false,'диспетчер не очищен после ареста');
+  assert.strictEqual(game.policeDispatch.target,null,'ссылка на патруль не очищена');
+  assert.strictEqual(patrol.police,false,'патруль остался полицейским после завершения');
+  assert.strictEqual(game.traffic().filter(t=>t.police).length,0,'полицейские машины накопились в трафике');
+  game.leaveFreeModeIfNeeded();
+});
+
 test('пешеходы свободного города ходят по своим тротуарам без циклического пересечения дорог', () => {
   game.loadFreeMode();
   assert.strictEqual(game.pedestrians.length, 6, 'четыре дворовых пешехода и два переходящих по зебрам');

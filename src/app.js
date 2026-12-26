@@ -16,7 +16,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v82';
+ const VERSION = 'v83';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -700,7 +700,7 @@ function dispatchPolice(reason='нарушение ПДД'){
  if(!freeMode||policeDispatch.active||policeDispatch.arrested)return false;
  let patrol=traffic.filter(t=>!t.parked).sort((a,b)=>Math.hypot(a.x-state.x,a.y-state.y)-Math.hypot(b.x-state.x,b.y-state.y))[0];
  if(!patrol){policeDispatch.pending=true;policeDispatch.lastReason=reason;return false;}
- patrol.police=true;patrol.color='#f4f6f8';patrol.v=Math.max(patrol.v||0,4*PPM);patrol.base=Math.max(patrol.base||0,13*PPM);
+ patrol.policeOriginalColor=patrol.color;patrol.policeOriginalBase=patrol.base;patrol.police=true;patrol.color='#f4f6f8';patrol.v=Math.max(patrol.v||0,4*PPM);patrol.base=Math.max(patrol.base||0,13*PPM);
  policeDispatch.active=true;policeDispatch.pending=false;policeDispatch.target=patrol;policeDispatch.lastReason=reason;policeDispatch.sirenTimer=0;
  return true;
 }
@@ -715,6 +715,7 @@ function showPoliceArrest(){
 }
 function finishPoliceArrest(){
  policeDispatch.arrested=false;policeDispatch.arrestTimer=0;policeDispatch.active=false;policeDispatch.pending=false;
+ const patrol=policeDispatch.target;if(patrol){patrol.police=false;if(patrol.policeOriginalColor)patrol.color=patrol.policeOriginalColor;if(Number.isFinite(patrol.policeOriginalBase))patrol.base=patrol.policeOriginalBase;delete patrol.policeOriginalColor;delete patrol.policeOriginalBase;patrol.v=Math.max(0,patrol.base||0);patrol.steer=0;}
  policeDispatch.target=null;progress.cityPenaltyPoints=0;saveProgress();
  const overlay=document.getElementById('police-arrest-overlay');if(overlay)overlay.remove();
  state.speed=0;state.steer=0;state.wheelAngle=0;clearTrafficAroundPlayer(LEVELS[levelIdx]);
@@ -722,7 +723,9 @@ function finishPoliceArrest(){
 function updatePolicePursuit(t,dt,lvl){
  const dx=state.x-t.x,dy=state.y-t.y,distance=Math.hypot(dx,dy);
  if(distance<CAR.length+CAR.width*0.7){showPoliceArrest();return;}
- const desired=Math.atan2(dy,dx),err=angleDiff(t.angle,desired);
+ // Патруль следует по своему дорожному маршруту, а не срезает путь к игроку через квартал.
+ const routeTarget=trafficLookahead(t,Math.max(75,t.v*1.6));
+ const desired=Math.atan2(routeTarget[1]-t.y,routeTarget[0]-t.x),err=angleDiff(t.angle,desired);
  t.steer+=(clamp(err*1.7,-CAR.maxWheelAngle*.85,CAR.maxWheelAngle*.85)-t.steer)*Math.min(1,dt*2.8);
  const target=clamp(12*PPM,8*PPM,16*PPM);t.v+=clamp(target-t.v,-110*dt,55*dt);t.braking=false;
  const half=CAR.wheelBase/2,SUB=2,h=dt/SUB;
@@ -3687,7 +3690,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, dispatchPolice, showPoliceArrest, finishPoliceArrest, policeDispatch, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, freeCitySignalHeadLayout, freeCitySignalFacePolygon, makeActiveFreeCitySignalController, getActiveFreeCitySignalState, updateSignalCrossingPedestrian, detectActiveFreeCityRedLightViolation, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityIntersectionMarkings, freeCityStaticMarkingGeometry, makeFreeCityCrosswalkPolygon, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, dispatchPolice, showPoliceArrest, finishPoliceArrest, updatePolicePursuit, policeDispatch, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, freeCitySignalHeadLayout, freeCitySignalFacePolygon, makeActiveFreeCitySignalController, getActiveFreeCitySignalState, updateSignalCrossingPedestrian, detectActiveFreeCityRedLightViolation, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityIntersectionMarkings, freeCityStaticMarkingGeometry, makeFreeCityCrosswalkPolygon, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

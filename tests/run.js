@@ -1083,6 +1083,21 @@ test('разметка действующего города не пересек
     assert.ok((Math.abs(dx-63)<1e-8&&dy===0)||(dx===0&&Math.abs(dy-63)<1e-8),
       'полоса зебры должна идти поперёк направления автомобильного потока');
   }
+  // Проверяем реальные пересечения отрезков, включая касание и коллинеарное наложение.
+  const orient=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  const onSegment=(a,b,p)=>Math.abs(orient(a,b,p))<1e-8&&
+    p[0]>=Math.min(a[0],b[0])-1e-8&&p[0]<=Math.max(a[0],b[0])+1e-8&&
+    p[1]>=Math.min(a[1],b[1])-1e-8&&p[1]<=Math.max(a[1],b[1])+1e-8;
+  const intersects=(a,b,c,d)=>{
+    const o1=orient(a,b,c),o2=orient(a,b,d),o3=orient(c,d,a),o4=orient(c,d,b);
+    if(((o1>1e-8&&o2< -1e-8)||(o1< -1e-8&&o2>1e-8))&&
+       ((o3>1e-8&&o4< -1e-8)||(o3< -1e-8&&o4>1e-8)))return true;
+    return onSegment(a,b,c)||onSegment(a,b,d)||onSegment(c,d,a)||onSegment(c,d,b);
+  };
+  for(const center of g.centerSeparators)for(const stripe of g.zebraStripes){
+    assert.ok(!intersects(center[0],center[1],stripe[0],stripe[1]),
+      'центральная линия дороги пересекает разметку пешеходного перехода');
+  }
 });
 test('свободный городской трафик не пересекается полными габаритами на поворотах', () => {
   game.loadFreeMode();

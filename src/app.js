@@ -16,7 +16,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v78';
+ const VERSION = 'v79';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -159,7 +159,7 @@ btnReset: $('btnReset'), btnRandom: $('btnRandom'), btnFree: $('btnFree'), btnTr
 btnSettings: $('btnSettings'), settingsMenu: $('settingsMenu'),
 btnReplay: $('btnReplay'), btnNext: $('btnNext'), btnCloseTrophies: $('btnCloseTrophies'),
 btnGas: $('btnGas'), btnRev: $('btnRev'), btnBrake: $('btnBrake'),
-hudLevel: $('hudLevel'), hudGear: $('hudGear'), hudSpeed: $('hudSpeed'), hudPenaltyPoints: $('hudPenaltyPoints'), hudWheel: $('hudWheel'),
+hudLevel: $('hudLevel'), hudGear: $('hudGear'), hudSpeed: $('hudSpeed'), hudSpeedTop: $('hudSpeedTop'), hudPenaltyPoints: $('hudPenaltyPoints'), hudWheel: $('hudWheel'),
 hudTime: $('hudTime'), hudHits: $('hudHits'), hudManeuvers: $('hudManeuvers'), hudOverlap: $('hudOverlap'),
 hudStraight: $('hudStraight'), hudWheelBar: $('hudWheelBar'), hudDist: $('hudDist'), hudDistBar: $('hudDistBar'),
 sensF: $('sensF'), sensR: $('sensR'), statusDot: $('statusDot'), statusText: $('statusText'),
@@ -1064,7 +1064,10 @@ bar.style.width = Math.round((1 - d / SENSOR_MAX) * 100) + '%';
 wrap.dataset.level = m < 0.4 ? 'danger' : (m < 1.0 ? 'warn' : 'ok');
 }
 function updateHud() {
-setText(dom.hudSpeed, `${Math.round(Math.abs(state.speed) / PPM * 3.6)} км/ч`);
+const speedKmh = Math.round(Math.abs(state.speed) / PPM * 3.6);
+setText(dom.hudSpeed, `${speedKmh} км/ч`);
+setText(dom.hudSpeedTop, String(speedKmh));
+dom.hudSpeedTop.parentElement?.classList.toggle('speeding', speedKmh > 50);
 setText(dom.hudPenaltyPoints, `⚠️ ${Number(progress.cityPenaltyPoints)||0} / ${MAX_POLISH_PENALTY_POINTS} pkt`);
 dom.hudPenaltyPoints.classList.toggle('at-limit',(Number(progress.cityPenaltyPoints)||0)>=MAX_POLISH_PENALTY_POINTS);
 setText(dom.hudGear, state.gear);

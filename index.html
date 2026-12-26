@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v78 — Парковка игрока</title>
+<title>Парковка C5 Aircross v79 — Парковка игрока</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -132,6 +132,15 @@
 .zoom-box button { width:36px; height:36px; min-width:36px; padding:0; font-size:23px; line-height:1; font-weight:700; }
 #btnZoomMode { width:auto; min-width:48px; font-size:10px; }
 @media (max-width:740px) { .levels { order:3; width:100%; flex:1 0 100%; } .levels select { min-height:40px; font-size:13px; } #btnFree,#btnView { min-height:42px; font-size:14px; padding:7px 10px; } .zoom-box { gap:5px; padding:3px 6px; } .zoom-box button { width:38px; height:38px; min-width:38px; font-size:24px; } #btnZoomMode { min-width:46px; font-size:10px; } }
+
+/* Крупный индикатор скорости всегда виден в верхней панели. */
+.top-speed{display:flex;align-items:baseline;justify-content:center;gap:5px;min-width:132px;padding:2px 13px;border:1px solid rgba(56,189,248,.55);border-radius:11px;background:linear-gradient(180deg,rgba(56,189,248,.16),rgba(15,20,27,.92));box-shadow:0 0 14px rgba(56,189,248,.12);white-space:nowrap;line-height:1}
+.top-speed span{align-self:center;color:var(--muted);font-size:9px;font-weight:800;letter-spacing:1px}
+.top-speed strong{font-size:clamp(27px,4vw,38px);font-weight:900;letter-spacing:-1.5px;font-variant-numeric:tabular-nums;color:#f8fafc;min-width:2ch;text-align:right}
+.top-speed small{font-size:12px;font-weight:800;color:var(--accent)}
+.top-speed.speeding{border-color:rgba(239,68,68,.8);background:linear-gradient(180deg,rgba(239,68,68,.22),rgba(15,20,27,.96));box-shadow:0 0 16px rgba(239,68,68,.2)}
+.top-speed.speeding strong,.top-speed.speeding small{color:#f87171}
+@media(max-width:740px){.top-speed{order:2;min-width:116px;padding:3px 10px}.top-speed strong{font-size:34px}.brand{order:1}.levels{order:4}}
 </style>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
@@ -143,6 +152,7 @@
  <span class="trophies" id="trophies">🏆 0/6</span>
  <span class="penalty-points" id="hudPenaltyPoints" title="Польский лимит: 24 штрафных балла">⚠️ 0 / 24 pkt</span>
  </div>
+ <div class="top-speed" role="status" aria-label="Текущая скорость"><span>СКОРОСТЬ</span><strong id="hudSpeedTop">0</strong><small>км/ч</small></div>
  <div class="levels"><select id="levelSelect" aria-label="Выбрать режим парковки"><option value="">🎯 Парковка по уровням</option></select></div>
  <div class="controls-bar">
  <div class="zoom-box" title="Щипок двумя пальцами или клавиши + и −">
@@ -257,7 +267,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v78';
+ const VERSION = 'v79';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -400,7 +410,7 @@ btnReset: $('btnReset'), btnRandom: $('btnRandom'), btnFree: $('btnFree'), btnTr
 btnSettings: $('btnSettings'), settingsMenu: $('settingsMenu'),
 btnReplay: $('btnReplay'), btnNext: $('btnNext'), btnCloseTrophies: $('btnCloseTrophies'),
 btnGas: $('btnGas'), btnRev: $('btnRev'), btnBrake: $('btnBrake'),
-hudLevel: $('hudLevel'), hudGear: $('hudGear'), hudSpeed: $('hudSpeed'), hudPenaltyPoints: $('hudPenaltyPoints'), hudWheel: $('hudWheel'),
+hudLevel: $('hudLevel'), hudGear: $('hudGear'), hudSpeed: $('hudSpeed'), hudSpeedTop: $('hudSpeedTop'), hudPenaltyPoints: $('hudPenaltyPoints'), hudWheel: $('hudWheel'),
 hudTime: $('hudTime'), hudHits: $('hudHits'), hudManeuvers: $('hudManeuvers'), hudOverlap: $('hudOverlap'),
 hudStraight: $('hudStraight'), hudWheelBar: $('hudWheelBar'), hudDist: $('hudDist'), hudDistBar: $('hudDistBar'),
 sensF: $('sensF'), sensR: $('sensR'), statusDot: $('statusDot'), statusText: $('statusText'),
@@ -1305,7 +1315,10 @@ bar.style.width = Math.round((1 - d / SENSOR_MAX) * 100) + '%';
 wrap.dataset.level = m < 0.4 ? 'danger' : (m < 1.0 ? 'warn' : 'ok');
 }
 function updateHud() {
-setText(dom.hudSpeed, `${Math.round(Math.abs(state.speed) / PPM * 3.6)} км/ч`);
+const speedKmh = Math.round(Math.abs(state.speed) / PPM * 3.6);
+setText(dom.hudSpeed, `${speedKmh} км/ч`);
+setText(dom.hudSpeedTop, String(speedKmh));
+dom.hudSpeedTop.parentElement?.classList.toggle('speeding', speedKmh > 50);
 setText(dom.hudPenaltyPoints, `⚠️ ${Number(progress.cityPenaltyPoints)||0} / ${MAX_POLISH_PENALTY_POINTS} pkt`);
 dom.hudPenaltyPoints.classList.toggle('at-limit',(Number(progress.cityPenaltyPoints)||0)>=MAX_POLISH_PENALTY_POINTS);
 setText(dom.hudGear, state.gear);

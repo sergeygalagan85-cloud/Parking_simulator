@@ -1050,6 +1050,16 @@ test('городские стрелки разметки совпадают с �
   game.leaveFreeModeIfNeeded();
 });
 
+
+test('крупный индикатор скорости присутствует в верхней панели и обновляется из текущей скорости', () => {
+  const bodySource=fs.readFileSync(path.join(__dirname,'..','src','body.html'),'utf8');
+  const appSource=fs.readFileSync(path.join(__dirname,'..','src','app.js'),'utf8');
+  const styleSource=fs.readFileSync(path.join(__dirname,'..','src','style.css'),'utf8');
+  assert.ok(bodySource.includes('class="top-speed"')&&bodySource.includes('id="hudSpeedTop"'),'верхний индикатор скорости отсутствует');
+  assert.ok(appSource.includes("hudSpeedTop: $('hudSpeedTop')")&&appSource.includes('setText(dom.hudSpeedTop, String(speedKmh))'),'верхний индикатор не связан с текущей скоростью');
+  assert.ok(styleSource.includes('.top-speed strong')&&styleSource.includes('.top-speed.speeding'),'крупное отображение и предупреждение о превышении должны иметь стили');
+});
+
 test('разметка действующего города не пересекает центральный узел, зебры вынесены на подходы', () => {
   const g=game.freeCityStaticMarkingGeometry();
   assert.strictEqual(g.dashedLane.length,8,'число внешних штриховых линий изменилось');

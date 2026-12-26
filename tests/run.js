@@ -932,7 +932,12 @@ test('разметка перекрёстка останавливается п�
   };
   for(const marking of lane){
     const road=node.roads.find(r=>r.id===marking.approach);
-    assert.ok(distance(marking.points[0],road.start)<1e-6,'линия должна начинаться на внешней границе подхода');
+    const ux=(road.end[0]-road.start[0])/road.length,uy=(road.end[1]-road.start[1])/road.length;
+    const startAlong=(marking.points[0][0]-road.start[0])*ux+(marking.points[0][1]-road.start[1])*uy;
+    assert.ok(Math.abs(startAlong)<1e-6,'линия должна начинаться на внешнем поперечнике подхода');
+    const startLateral=(marking.points[0][0]-road.start[0])*(-uy)+(marking.points[0][1]-road.start[1])*ux;
+    assert.ok(Math.abs(startLateral)<=node.carriagewayHalfWidth+1e-6,
+      'граница полосы должна находиться внутри ширины проезжей части');
     assert.ok(distance(marking.points[1],road.end)>node.carriagewayHalfWidth,
       'продольная линия не должна доходить до центра перекрёстка');
     for(const crossing of node.crosswalks){

@@ -762,6 +762,25 @@ test('все четыре перекрёстка квартала сохраня
   }
 });
 
+test('preview двух соседних кварталов объединяет общую улицу и узлы без дубликатов', () => {
+ const a=game.makeFreeCityQuarterPrototype([0,0],2400,2200,600,120);
+ const b=game.makeFreeCityQuarterPrototype([2400,0],2400,2200,600,120);
+ const world=game.makeFreeCityQuarterPreviewWorld([a,b]);
+ assert.strictEqual(world.quarterCount,2);
+ assert.strictEqual(world.sharedRoadCount,1,'общая граница должна содержать одну улицу, а не две копии');
+ assert.strictEqual(world.sharedNodeCount,2,'два угловых узла общей границы должны объединиться');
+ assert.strictEqual(world.roads.length,7,'две соседние сетки должны иметь семь уникальных участков улиц');
+ assert.strictEqual(world.nodes.length,6,'две соседние сетки должны иметь шесть уникальных узлов');
+ const roadKeys=world.roads.map(r=>{
+  const p=[r.geometry.start,r.geometry.end].map(v=>v.map(n=>Math.round(n*1e4)/1e4).join(','));
+  return p.sort().join('|');
+ });
+ assert.strictEqual(new Set(roadKeys).size,world.roads.length,'в preview остались дублирующиеся дороги');
+ const nodeKeys=world.nodes.map(n=>n.center.map(v=>Math.round(v*1e4)/1e4).join(','));
+ assert.strictEqual(new Set(nodeKeys).size,world.nodes.length,'в preview остались дублирующиеся узлы');
+ assert.ok(world.surfaces.length>0&&world.markings.length>0&&world.crossings.length>0);
+ assert.ok(world.bounds.right>world.bounds.left&&world.bounds.bottom>world.bounds.top);
+});
 test('2D preview рисует runtime квартала без изменения действующей карты', () => {
   const quarter=game.makeFreeCityQuarterPrototype([100,200],2400,2200,600,120);
   const world=game.makeFreeCityQuarterRuntime(quarter);

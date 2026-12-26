@@ -390,7 +390,7 @@ test('аудит проверяет все восемь швов квартал�
       'каждая граница профиля должна совпадать без щелей и ступенек');
   }
   const broken=game.makeFreeCityQuarterPrototype([0,0],2400,2200,600,120);
-  broken.joins[0]={...broken.joins[0],segmentSection:broken.joins[0].segmentSection.map((p,i)=>i===0?[p[0]+2,p[1]]:p)};
+  broken.roads[0].geometry.startSection=broken.roads[0].geometry.startSection.map((p,i)=>i===0?[p[0]+2,p[1]]:p);
   const audit=game.makeFreeCityQuarterJoinAudit(broken);
   assert.strictEqual(audit.passed,false,'аудит должен выявить искусственно внесённый разрыв');
   assert.ok(audit.errors.length>0,'аудит должен вернуть понятный список проблемных швов');

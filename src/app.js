@@ -2407,6 +2407,7 @@ setStatus('accent', 'Заедь в зелёную зону и остановис
 function loadFreeMode(){
  if(freeMode)return;
  buildFreeCity();freeMode=true;levelIdx=0;
+ freeCitySignalElapsed=0;freeCitySignalViolationLock=false;pedestrianClock=0;
  const lvl=LEVELS[0];
  Object.assign(state,{x:280,y:407,angle:0,speed:0,gear:'N',wheelAngle:0,steer:0,wheelGrabbed:false,wheelPointerId:null,wheelMoved:false,recenter:false,hits:0,hitCooldown:0,hitFlash:0,shake:0,won:false,overlapPct:0,trail:[],time:0,timerRunning:false,maneuvers:0,jerk:0,prevSpeed:0,turnSignal:0,distToTarget:0});
  const freeLvl={...lvl,start:{x:640,y:380,angle:0},obstacles:freeCity.obstacles,target:{x:0,y:0,angle:0,w:0,h:0},route:{corners:[[44,44],[1236,44],[1236,676],[44,676]],r:110},traffic:[

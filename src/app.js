@@ -1374,7 +1374,7 @@ function makeFreeCityIntersectionMarkings(intersection){
  const half=intersection.carriagewayHalfWidth;
  const crosswalkHalf=intersection.crosswalks[0]?.depth/2;
  if(!(half>0)||!(crosswalkHalf>0))throw new Error('Ширина проезжей части или зебры некорректна');
- const stopDistance=half+crosswalkHalf+12;
+ const stopDistance=half+2*crosswalkHalf+12;
  if(!(stopDistance<intersection.armLength))throw new Error('Недостаточная длина подхода для стоп-линии');
  const markings=[];
  for(const road of intersection.roads){

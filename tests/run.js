@@ -627,6 +627,28 @@ test('полицейский патруль вызывается один раз
  assert.strictEqual(game.progress.cityPenaltyPoints,0,'после ареста серия штрафных баллов должна сбрасываться');
  game.leaveFreeModeIfNeeded();
 });
+test('головки светофоров имеют четыре отдельных въезда и обращены к встречному потоку',()=>{
+ const heads=game.freeCitySignalHeadLayout();
+ assert.strictEqual(heads.length,4,'нужна отдельная головка для каждого въезда');
+ assert.deepStrictEqual(Array.from(heads,h=>h.id),['west-entry','east-entry','north-entry','south-entry']);
+ assert.strictEqual(new Set(heads.map(h=>h.id)).size,4,'идентификаторы въездов должны быть уникальными');
+ for(const h of heads){
+  assert.ok(Math.hypot(h.faceX,h.faceY)===1,'лицевая сторона должна иметь единичную нормаль');
+  assert.ok(Math.hypot(h.arrowX,h.arrowY)===1,'стрелка должна иметь единичное направление');
+  assert.strictEqual(h.faceX*h.arrowX+h.faceY*h.arrowY,-1,'лицевая сторона должна смотреть навстречу потоку');
+  assert.ok(['horizontal','vertical'].includes(h.axis),'головка должна быть привязана к своей фазе');
+ }
+ const expected={ 'west-entry':[1,0], 'east-entry':[-1,0], 'north-entry':[0,1], 'south-entry':[0,-1] };
+ for(const h of heads)assert.deepStrictEqual([h.arrowX,h.arrowY],expected[h.id],'стрелка не соответствует направлению въезда '+h.id);
+});
+test('лицевая панель светофора формируется в вертикальной плоскости перед водителем',()=>{
+ const h=game.freeCitySignalHeadLayout()[0],p=game.freeCitySignalFacePolygon(h,70,6,14,4.5);
+ assert.strictEqual(p.length,4);
+ assert.ok(p.every(v=>v.length===3&&v.every(Number.isFinite)));
+ assert.ok(p.every(v=>v[2]>=56&&v[2]<=84),'панель должна быть поднята над дорогой, а не лежать на асфальте');
+ const center=p.reduce((a,v)=>[a[0]+v[0]/4,a[1]+v[1]/4],[0,0]);
+ assert.ok((center[0]-h.x)*h.faceX+(center[1]-h.y)*h.faceY>0,'панель должна быть вынесена на лицевую сторону');
+});
 test('светофоры действующего свободного города чередуют оси, жёлтый, all-red и пешеходную фазу',()=>{
  const c=game.makeActiveFreeCitySignalController();
  assert.strictEqual(c.cycleSeconds,32,'цикл включает две автофазы и 10-секундную пешеходную фазу');

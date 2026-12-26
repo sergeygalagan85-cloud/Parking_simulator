@@ -1050,6 +1050,30 @@ test('городские стрелки разметки совпадают с �
   game.leaveFreeModeIfNeeded();
 });
 
+test('разметка действующего города не пересекает центральный узел, зебры вынесены на подходы', () => {
+  const g=game.freeCityStaticMarkingGeometry();
+  assert.strictEqual(g.dashedLane.length,8,'число внешних штриховых линий изменилось');
+  assert.strictEqual(g.curbEdges.length,24,'неожиданное число краевых линий');
+  assert.strictEqual(g.centerSeparators.length,4,'нужны четыре отдельные осевые линии подходов');
+  assert.strictEqual(g.zebraStripes.length,32,'четыре перехода должны состоять из восьми полос каждый');
+  const box={left:530,right:750,top:275,bottom:485};
+  const overlaps=(a,b)=>Math.max(Math.min(a[0],b[0]),box.left)<Math.min(Math.max(a[0],b[0]),box.right)-1e-8 &&
+    Math.max(Math.min(a[1],b[1]),box.top)<Math.min(Math.max(a[1],b[1]),box.bottom)-1e-8;
+  for(const [group,segments] of [['штриховая разметка',g.dashedLane],['бордюры/края',g.curbEdges],['осевые линии',g.centerSeparators],['зебры',g.zebraStripes]]){
+    for(const segment of segments){
+      assert.strictEqual(segment.length,2,group+': сегмент должен иметь две точки');
+      assert.ok(segment.flat().every(Number.isFinite),group+': координаты должны быть конечными');
+      assert.ok(Math.hypot(segment[1][0]-segment[0][0],segment[1][1]-segment[0][1])>0,
+        group+': нулевой сегмент');
+      assert.ok(!overlaps(...segment),group+': сегмент заходит в центральную область перекрёстка');
+    }
+  }
+  for(const stripe of g.zebraStripes){
+    const dx=Math.abs(stripe[1][0]-stripe[0][0]),dy=Math.abs(stripe[1][1]-stripe[0][1]);
+    assert.ok((Math.abs(dx-63)<1e-8&&dy===0)||(dx===0&&Math.abs(dy-63)<1e-8),
+      'полоса зебры должна идти поперёк направления автомобильного потока');
+  }
+});
 test('свободный городской трафик не пересекается полными габаритами на поворотах', () => {
   game.loadFreeMode();
   const cars = game.traffic().filter(t => !t.parked);

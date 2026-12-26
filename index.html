@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Парковка C5 Aircross v76 — Парковка игрока</title>
+<title>Парковка C5 Aircross v77 — Парковка игрока</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#0f141b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2791,40 +2791,57 @@ function freeCityLaneArrows(){
  });
  return out;
 }
+// Каноническая геометрия разметки действующего компактного города.
+// Рендер и тесты используют один набор сегментов: ни одна линия не должна
+// случайно продолжаться через центральную конфликтную область перекрёстка.
+function freeCityStaticMarkingGeometry(){
+ const dashedLane=[
+  [[105,44],[540,44]],[[740,44],[1175,44]],[[105,676],[540,676]],[[740,676],[1175,676]],
+  [[44,105],[44,275]],[[44,485],[44,655]],[[1236,105],[1236,275]],[[1236,485],[1236,655]]
+ ];
+ const curbEdges=[
+  [[100,2],[540,2]],[[740,2],[1180,2]],[[100,86],[540,86]],[[740,86],[1180,86]],
+  [[100,634],[540,634]],[[740,634],[1180,634]],[[100,718],[540,718]],[[740,718],[1180,718]],
+  [[2,100],[2,275]],[[2,485],[2,660]],[[86,100],[86,275]],[[86,485],[86,660]],
+  [[1194,100],[1194,275]],[[1194,485],[1194,660]],[[1278,100],[1278,275]],[[1278,485],[1278,660]],
+  [[100,326],[530,326]],[[750,326],[1180,326]],[[100,434],[530,434]],[[750,434],[1180,434]],
+  [[586,100],[586,275]],[[694,100],[694,275]],[[586,485],[586,660]],[[694,485],[694,660]]
+ ];
+ const centerSeparators=[
+  [[100,380],[530,380]],[[750,380],[1180,380]],
+  [[640,100],[640,275]],[[640,485],[640,660]]
+ ];
+ const zebraStripes=[];
+ for(const x of [448,768])for(let i=0;i<8;i++){
+  const y=332+i*12;zebraStripes.push([[x,y],[x+63,y]]);
+ }
+ for(const y of [188,508])for(let i=0;i<8;i++){
+  const x=592+i*12;zebraStripes.push([[x,y],[x,y+63]]);
+ }
+ return {dashedLane,curbEdges,centerSeparators,zebraStripes};
+}
 function drawFreeCityMarkings(is3D){
   const line=is3D?gLine3D:gLine;
   const curb=nightMode?'#87919b':'#aab4bf';
   const white=nightMode?'rgba(255,255,255,.92)':'rgba(250,250,250,.98)';
-  const faint=nightMode?'rgba(255,255,255,.45)':'rgba(255,255,255,.62)';
   const dash=(a,b,w=2.8)=>line([a,b],w,white,[20,17]);
-  for(const [a,b] of [[[105,44],[540,44]],[[740,44],[1175,44]],[[105,676],[540,676]],[[740,676],[1175,676]],[[44,105],[44,275]],[[44,485],[44,655]],[[1236,105],[1236,275]],[[1236,485],[1236,655]]])dash(a,b,3.2);
-  for(const [a,b] of [[[100,2],[540,2]],[[740,2],[1180,2]],[[100,86],[540,86]],[[740,86],[1180,86]],[[100,634],[540,634]],[[740,634],[1180,634]],[[100,718],[540,718]],[[740,718],[1180,718]],[[2,100],[2,275]],[[2,485],[2,660]],[[86,100],[86,275]],[[86,485],[86,660]],[[1194,100],[1194,275]],[[1194,485],[1194,660]],[[1278,100],[1278,275]],[[1278,485],[1278,660]]])line([a,b],2.2,curb);
-  dash([100,380],[530,380]);dash([750,380],[1180,380]);dash([640,100],[640,275]);dash([640,485],[640,660]);
+  const geometry=freeCityStaticMarkingGeometry();
+  for(const [a,b] of geometry.dashedLane)dash(a,b,3.2);
+  for(const segment of geometry.curbEdges)line(segment,2.2,curb);
+  for(const [a,b] of geometry.centerSeparators)dash(a,b);
   // Стрелки показывают направление каждого потока и подчёркивают правостороннее движение.
   for(const arrow of freeCityLaneArrows())gPoly(arrow.points,nightMode?'rgba(226,232,240,.62)':'rgba(248,250,252,.72)');
-  // Пониженные бордюры и тактильная плитка у подходов к переходам.
   drawFreeCityRampPads(is3D);
-  // Четыре зебры на подходах к перекрёстку; полосы перпендикулярны потоку.
-  // Полосы зебры идут вдоль оси дороги; повторяются поперёк направления пешехода.
-  const zebraAcrossHorizontal=(x)=>{for(let i=0;i<8;i++){const yy=332+i*12;line([[x,yy],[x+63,yy]],5.2,white);}};
-  const zebraAcrossVertical=(y)=>{for(let i=0;i<8;i++){const xx=592+i*12;line([[xx,y],[xx,y+63]],5.2,white);}};
-  // Полосы зебры перпендикулярны направлению машин; переходы вынесены
-  // за перекрёсток с зазором не менее половины длины автомобиля.
-  zebraAcrossHorizontal(448);zebraAcrossHorizontal(768);
-  zebraAcrossVertical(188);zebraAcrossVertical(508);
+  // Зебры строятся из того же набора сегментов, который проверяет CI.
+  for(const stripe of geometry.zebraStripes)line(stripe,5.2,white);
   for(const slot of freeCity.parkingSlots){
    const corners=getRectCorners(slot.x,slot.y,slot.w,slot.h,slot.angle||0).map(p=>[p.x,p.y]);
    line([...corners,corners[0]],2.8,white);
-   // Короткая поперечная отметка у въезда; обе линии повёрнуты вместе с местом.
    const c=Math.cos(slot.angle||0),sn=Math.sin(slot.angle||0),half=slot.w/2;
    const a=[slot.x+c*half-sn*slot.h/2,slot.y+sn*half+c*slot.h/2];
    const b=[slot.x+c*half+sn*slot.h/2,slot.y+sn*half-c*slot.h/2];
    line([a,b],2.8,white);
   }
-  line([[100,326],[530,326]],2,curb);line([[750,326],[1180,326]],2,curb);
-  line([[100,434],[530,434]],2,curb);line([[750,434],[1180,434]],2,curb);
-  line([[586,100],[586,275]],2,curb);line([[694,100],[694,275]],2,curb);
-  line([[586,485],[586,660]],2,curb);line([[694,485],[694,660]],2,curb);
   if(freeMode)drawFreeCitySignals(is3D);
 }
 
@@ -3853,7 +3870,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, dispatchPolice, showPoliceArrest, finishPoliceArrest, policeDispatch, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeActiveFreeCitySignalController, getActiveFreeCitySignalState, updateSignalCrossingPedestrian, detectActiveFreeCityRedLightViolation, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityIntersectionMarkings, makeFreeCityCrosswalkPolygon, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, dispatchPolice, showPoliceArrest, finishPoliceArrest, policeDispatch, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeActiveFreeCitySignalController, getActiveFreeCitySignalState, updateSignalCrossingPedestrian, detectActiveFreeCityRedLightViolation, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityIntersectionMarkings, freeCityStaticMarkingGeometry, makeFreeCityCrosswalkPolygon, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

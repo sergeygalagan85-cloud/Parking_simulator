@@ -16,7 +16,7 @@
   };
  }
  // 1. КОНСТАНТЫ
- const VERSION = 'v81';
+ const VERSION = 'v82';
  const STORAGE_KEY = 'c5_parking_progress_v9';
  const OLD_STORAGE_KEY = 'c5_parking_progress_v8';
  const ACH_KEY = 'c5_parking_achievements_v1';
@@ -2196,7 +2196,7 @@ function drawFreeCitySignals(is3D){
    const x=h.x+offset.x,y=h.y+offset.y,angle=Math.atan2(h.faceX,-h.faceY);
    drawPrism3D({x,y,ang:angle,base:rectLocal(1.7,1.7),top:null,z0:0,z1:55,color:'#59636d'});
    drawPrism3D({x,y,ang:angle,base:rectLocal(7.5,4.2),top:null,z0:48,z1:83,color:'#202a35'});
-   const panel=freeCitySignalFacePolygon({...h,x:x,y:y},73,5.9,14.7,4.35);
+   const panel=freeCitySignalFacePolygon({...h,x:x,y:y},65.5,5.9,17.5,4.35);
    const panelCam=panel.map(toCam),panelScreen=projectPoly(panelCam);
    if(panelScreen){const depth=panelCam.reduce((sum,p)=>sum+p[2],0)/panelCam.length;fillScreen(panelScreen,fogFill('#111923',depth),null);}
    drawFreeCitySignalFace3D({...h,x,y},76,active(h.axis)==='red'?colors.red:dim.red);

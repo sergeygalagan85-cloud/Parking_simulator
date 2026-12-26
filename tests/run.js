@@ -642,10 +642,11 @@ test('головки светофоров имеют четыре отдельн
  for(const h of heads)assert.deepStrictEqual([h.arrowX,h.arrowY],expected[h.id],'стрелка не соответствует направлению въезда '+h.id);
 });
 test('лицевая панель светофора формируется в вертикальной плоскости перед водителем',()=>{
- const h=game.freeCitySignalHeadLayout()[0],p=game.freeCitySignalFacePolygon(h,70,6,14,4.5);
+ const h=game.freeCitySignalHeadLayout()[0],p=game.freeCitySignalFacePolygon(h,65.5,5.9,17.5,4.5);
  assert.strictEqual(p.length,4);
  assert.ok(p.every(v=>v.length===3&&v.every(Number.isFinite)));
- assert.ok(p.every(v=>v[2]>=56&&v[2]<=84),'панель должна быть поднята над дорогой, а не лежать на асфальте');
+ assert.ok(p.every(v=>v[2]>=48&&v[2]<=83),'панель должна совпадать по высоте с корпусом светофора');
+ for(const lampZ of [56,66,76])assert.ok(lampZ>=Math.min(...p.map(v=>v[2]))&&lampZ<=Math.max(...p.map(v=>v[2])),'панель должна закрывать линзу на высоте '+lampZ);
  const center=p.reduce((a,v)=>[a[0]+v[0]/4,a[1]+v[1]/4],[0,0]);
  assert.ok((center[0]-h.x)*h.faceX+(center[1]-h.y)*h.faceY>0,'панель должна быть вынесена на лицевую сторону');
 });

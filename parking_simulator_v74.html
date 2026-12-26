@@ -2315,7 +2315,7 @@ const ACTIVE_FREE_CITY_SIGNAL_PLAN=[
  {axis:'horizontal',green:8,yellow:2,allRed:1},
  {axis:'vertical',green:8,yellow:2,allRed:1}
 ];
-const ACTIVE_FREE_CITY_PEDESTRIAN_SECONDS=6;
+const ACTIVE_FREE_CITY_PEDESTRIAN_SECONDS=10;
 let freeCitySignalElapsed=0;
 let freeCitySignalViolationLock=false;
 function makeActiveFreeCitySignalController(){
@@ -2648,6 +2648,7 @@ setStatus('accent', 'Заедь в зелёную зону и остановис
 function loadFreeMode(){
  if(freeMode)return;
  buildFreeCity();freeMode=true;levelIdx=0;
+ freeCitySignalElapsed=0;freeCitySignalViolationLock=false;pedestrianClock=0;
  const lvl=LEVELS[0];
  Object.assign(state,{x:280,y:407,angle:0,speed:0,gear:'N',wheelAngle:0,steer:0,wheelGrabbed:false,wheelPointerId:null,wheelMoved:false,recenter:false,hits:0,hitCooldown:0,hitFlash:0,shake:0,won:false,overlapPct:0,trail:[],time:0,timerRunning:false,maneuvers:0,jerk:0,prevSpeed:0,turnSignal:0,distToTarget:0});
  const freeLvl={...lvl,start:{x:640,y:380,angle:0},obstacles:freeCity.obstacles,target:{x:0,y:0,angle:0,w:0,h:0},route:{corners:[[44,44],[1236,44],[1236,676],[44,676]],r:110},traffic:[
@@ -3659,12 +3660,32 @@ scheduleFrame();
   {x:120,y:112,angle:0,cityRoute:freePedRoutes[0],cityRouteLength:routeLength(freePedRoutes[0]),cityDistance:0,citySpeed:5.2,cityPause:0,cityPauseDuration:22},
   {x:1150,y:150,angle:Math.PI/2,cityRoute:freePedRoutes[1],cityRouteLength:routeLength(freePedRoutes[1]),cityDistance:95,citySpeed:7.1,cityPause:5,cityPauseDuration:31},
   {x:558,y:540,angle:Math.PI/2,cityRoute:freePedRoutes[2],cityRouteLength:routeLength(freePedRoutes[2]),cityDistance:245,citySpeed:4.6,cityPause:12,cityPauseDuration:27},
-  {x:730,y:608,angle:Math.PI,cityRoute:freePedRoutes[3],cityRouteLength:routeLength(freePedRoutes[3]),cityDistance:390,citySpeed:6.3,cityPause:19,cityPauseDuration:35}
+  {x:730,y:608,angle:Math.PI,cityRoute:freePedRoutes[3],cityRouteLength:routeLength(freePedRoutes[3]),cityDistance:390,citySpeed:6.3,cityPause:19,cityPauseDuration:35},
+  {x:479.5,y:319,angle:Math.PI/2,waiting:true,signalCrossing:{start:[479.5,319],end:[479.5,429],speed:15.5,delay:4,progress:0,started:false,completed:false}},
+  {x:799.5,y:429,angle:-Math.PI/2,waiting:true,signalCrossing:{start:[799.5,429],end:[799.5,319],speed:15.5,delay:21,progress:0,started:false,completed:false}}
  ];
  let pedestrianClock=0;
+ function updateSignalCrossingPedestrian(p,dt,signal,clock){
+  if(!p||!p.signalCrossing||!Number.isFinite(dt)||dt<=0)return;
+  const crossing=p.signalCrossing;
+  if(crossing.completed){p.waiting=false;return;}
+  if(clock<(crossing.delay||0)){p.waiting=true;return;}
+  const distance=Math.hypot(crossing.end[0]-crossing.start[0],crossing.end[1]-crossing.start[1]);
+  const duration=distance/Math.max(1,crossing.speed||15.5);
+  if(!crossing.started){if(!signal||signal.mode!=='pedestrian'||signal.remainingSeconds<duration+0.2){p.waiting=true;return;}crossing.started=true;crossing.progress=0;}
+  if(!signal||signal.mode!=='pedestrian'){p.waiting=true;return;}
+  crossing.progress=Math.min(distance,crossing.progress+(crossing.speed||15.5)*dt);
+  const t=distance?crossing.progress/distance:1;
+  p.x=crossing.start[0]+(crossing.end[0]-crossing.start[0])*t;
+  p.y=crossing.start[1]+(crossing.end[1]-crossing.start[1])*t;
+  p.angle=Math.atan2(crossing.end[1]-crossing.start[1],crossing.end[0]-crossing.start[0]);p.waiting=false;
+  if(crossing.progress>=distance-1e-6){crossing.completed=true;p.x=crossing.end[0];p.y=crossing.end[1];}
+ }
  function updatePedestrians(dt){
   pedestrianClock+=dt;
+  const activePedestrianSignal=getActiveFreeCitySignalState(activeFreeCitySignalController,freeCitySignalElapsed);
   for(const p of pedestrians){
+   if(freeMode&&p.signalCrossing){updateSignalCrossingPedestrian(p,dt,activePedestrianSignal,pedestrianClock);continue;}
    if(freeMode&&p.cityRoute){
     const route=p.cityRoute,total=p.cityRouteLength||routeLength(route);
     const previous=((p.cityDistance||0)%total+total)%total;
@@ -3801,7 +3822,7 @@ window.addEventListener('keydown', unlockAudio);
 // Тестовый доступ к внутренностям игры: работает только если тест задал window.__C5_TEST__
 if (typeof window !== 'undefined' && window.__C5_TEST__) {
 window.__C5_TEST__.api = {
-LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, dispatchPolice, showPoliceArrest, finishPoliceArrest, policeDispatch, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeActiveFreeCitySignalController, getActiveFreeCitySignalState, detectActiveFreeCityRedLightViolation, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
+LEVELS, runtime, state, keys, CAR, PPM, MIN_TURN_R, POLISH_SPEEDING_TIERS, getPolishSpeedingFine, updatePolishSpeedingEpisode, getPolishPedestrianCollisionFine, dispatchPolice, showPoliceArrest, finishPoliceArrest, policeDispatch, CAMPAIGN_COUNT, FREE_CITY_ROAD, makeFreeCitySignalController, getFreeCitySignalState, makeActiveFreeCitySignalController, getActiveFreeCitySignalState, updateSignalCrossingPedestrian, detectActiveFreeCityRedLightViolation, makeFreeCityRoadSegment, makeFreeCityCorner, makeFreeCityIntersection, makeFreeCityQuarterPrototype, makeFreeCityQuarterInterior, makeFreeCityQuarterRuntime, makeFreeCityIntersectionTrafficGraph, makeFreeCityPolylineEnvelope, makeFreeCityLineSegmentPolygons, makeFreeCityCrossingStripePolygons, makeFreeCityQuarterPreviewTransform, drawFreeCityQuarterPreview, makeFreeCityQuarter3DGroups, makeFreeCityParkingBay, makeFreeCityStreetParking, freeCity, pedestrians, pedestrianHit, updatePedestrians, freeCityRampPads, recordCityParkingScore, freeCityLaneArrows, drawCarBody2D, makeCarGroup, online, handleOnlinePacket, awardOnlineScore, progress,
 get freeParkingResultShown() { return freeParkingResultShown; },
 traffic: () => traffic,
 get levelIdx() { return levelIdx; },

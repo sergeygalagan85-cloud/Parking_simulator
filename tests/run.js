@@ -629,7 +629,7 @@ test('полицейский патруль вызывается один раз
 });
 test('светофоры действующего свободного города чередуют оси, жёлтый, all-red и пешеходную фазу',()=>{
  const c=game.makeActiveFreeCitySignalController();
- assert.strictEqual(c.cycleSeconds,28,'длительность полного цикла должна быть стабильной');
+ assert.strictEqual(c.cycleSeconds,32,'цикл включает две автофазы и 10-секундную пешеходную фазу');
  assert.deepStrictEqual(Array.from(c.phases,p=>p.axis),['horizontal','vertical']);
  assert.strictEqual(game.getActiveFreeCitySignalState(c,0).mode,'green');
  assert.strictEqual(game.getActiveFreeCitySignalState(c,0).axis,'horizontal');
@@ -640,8 +640,9 @@ test('светофоры действующего свободного горо�
  assert.strictEqual(game.getActiveFreeCitySignalState(c,19).mode,'yellow');
  assert.strictEqual(game.getActiveFreeCitySignalState(c,21).mode,'all-red');
  assert.strictEqual(game.getActiveFreeCitySignalState(c,22).mode,'pedestrian');
- assert.strictEqual(game.getActiveFreeCitySignalState(c,27).remainingSeconds,1);
- assert.strictEqual(game.getActiveFreeCitySignalState(c,28).axis,'horizontal','цикл должен повторяться');
+ assert.strictEqual(game.getActiveFreeCitySignalState(c,22).mode,'pedestrian','после двух автофаз начинается пешеходная фаза');
+ assert.strictEqual(game.getActiveFreeCitySignalState(c,31).remainingSeconds,1,'пешеходная фаза длится 10 секунд');
+ assert.strictEqual(game.getActiveFreeCitySignalState(c,32).axis,'horizontal','после 32 секунд цикл должен повторяться');
  assert.throws(()=>game.getActiveFreeCitySignalState(c,-1),/Некорректный/);
 });
 test('контроль красного сигнала срабатывает по переднему бамперу только в своей полосе',()=>{
